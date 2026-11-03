@@ -55,3 +55,40 @@ presumido. A identidade da conta deve ser verificada pelo endpoint da própria
 chave: consulta por um ID constante não substitui essa prova. Quando a API
 Stripe não fornecer CNPJ, coincidência de razão social não comprova vínculo
 fiscal.
+
+O usuário autorizou o cadastro/vínculo dos casos seguros, mas não lançamentos,
+notas, cobranças ou sincronização automática. CPF/CNPJ ausente pode permanecer
+como pendência apenas se a configuração do Omie permitir.
+
+**Why:** A API rejeitou o cadastro brasileiro sem documento, mesmo com o
+faturamento bloqueado. A documentação orienta desmarcar “Obrigar o preenchimento
+do CNPJ/CPF no cadastro” em Configurações > Clientes e Fornecedores; essa opção
+afeta o aplicativo Omie inteiro, não só a integração.
+
+**How to apply:** Não prometa inclusão só porque a prévia encontrou nome e
+e-mail. Confirme a política do Omie; alteração dessa configuração geral exige
+ciência do responsável. Não invente documento, marque brasileiro como exterior
+nem use uma operação de atualização para contornar a validação.
+
+Códigos de integração enviados ao Omie precisam ser alfanuméricos; o namespace
+interno com dois-pontos não é um identificador aceito pelo provedor.
+
+**Why:** O Omie rejeitou explicitamente o caractere especial no código, inclusive
+numa consulta com identificador fictício. A documentação de tamanho da string
+não explicava essa restrição.
+
+**How to apply:** Gere uma referência determinística e isolada por conta, usando
+a mesma regra na escrita e na reconciliação. Preserve o reconhecimento de
+referências legadas e não sobrescreva códigos de outro integrador.
+
+Consultas idênticas do Omie têm janela de 60 segundos. O bloqueio por consumo
+redundante pode vir como HTTP 500 com SOAP-ENV:Client-6; uma nova tentativa
+prematura reinicia a janela. Repetições incorretas podem bloquear por 30 minutos.
+
+**Why:** Repetir listagens para “conferir antes de cada gravação” disparou esse
+bloqueio. A regra foi confirmada na documentação oficial de limites.
+
+**How to apply:** Reutilize uma leitura recente e incorpore gravações confirmadas
+no retrato local; respeite o intervalo antes da conferência global final. Examine
+o tipo de falha antes de repetir um HTTP 500, não trate todo 500 como indisponibilidade
+temporária. Nunca repita gravação de resposta incerta sem reconciliar a referência.

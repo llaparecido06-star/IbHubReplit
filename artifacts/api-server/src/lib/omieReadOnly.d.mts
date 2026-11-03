@@ -13,6 +13,7 @@ export function createOmieReader(options?: {
   key?: string; secret?: string; fetchImpl?: typeof fetch; deadlineMs?: number;
 }): (resource: OmieResource) => Promise<OmieRecord[]>;
 export function normalizeDocument(value: unknown): string;
+export function omieCustomerIntegrationCode(account: string, customerId: string | null | undefined): string | null;
 export interface OmieClientMatch {
   status: "matched" | "review" | "unmatched"; reason: string; ids: number[];
 }

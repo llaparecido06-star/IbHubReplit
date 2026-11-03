@@ -1,4 +1,5 @@
 // Canonical read-only boundary. Omie writes also use POST: HTTP verb is NOT a safety gate.
+import { createHash } from "node:crypto";
 const resources = Object.freeze({
   companies: ["geral/empresas/", "ListarEmpresas", "empresas_cadastro"],
   clients: ["geral/clientes/", "ListarClientes", "clientes_cadastro"],
@@ -63,6 +64,12 @@ export function createOmieReader({
   };
 }
 export const normalizeDocument = value => typeof value === "string" ? value.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+// Omie rejects ":" in external codes. Share the deterministic, account-scoped
+// alphanumeric code between real registration and the read-only reconciliation.
+export function omieCustomerIntegrationCode(account, customerId) {
+  if (!["new", "legacy"].includes(account) || !/^cus_[a-zA-Z0-9]+$/.test(customerId ?? "")) return null;
+  return `IBHUB${account.toUpperCase()}${createHash("sha256").update(`${account}:${customerId}`).digest("hex").slice(0, 40).toUpperCase()}`;
+}
 const email = value => String(value ?? "").trim().toLowerCase();
 const uniqueDocs = values => [...new Set((values ?? []).map(normalizeDocument).filter(Boolean))];
 const rowDoc = row => normalizeDocument(row.cnpj_cpf);
@@ -70,7 +77,9 @@ export function matchOmieClient({ account, customerId, documents = [], email: cu
   const docs = uniqueDocs(documents);
   if (docs.length > 1) return { status: "review", reason: "multiple_fiscal_identities", ids: [] };
   const integration = `ibhub:stripe:${account}:${customerId}`;
-  const external = clients.filter(c => c.codigo_cliente_integracao === integration);
+  const providerIntegration = omieCustomerIntegrationCode(account, customerId);
+  const external = clients.filter(c => c.codigo_cliente_integracao === integration ||
+    (providerIntegration && c.codigo_cliente_integracao === providerIntegration));
   const byDocument = docs.length ? clients.filter(c => rowDoc(c) === docs[0]) : [];
   if (external.length > 1 || byDocument.length > 1)
     return { status: "review", reason: "duplicate_customer_identity", ids: [] };
