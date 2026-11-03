@@ -26,3 +26,15 @@ sensíveis desnecessários para a integração.
 retorne somente campos necessários e preserve a empresa recebedora de cada
 pagamento. Não lance automaticamente receitas da conta Stripe antiga no
 Omie de outra pessoa jurídica.
+
+O usuário escolheu incluir novas vendas e histórico revisado.
+
+**Why:** A integração precisa contemplar a operação anterior, mas essa escolha
+não autoriza uma importação indiscriminada nem uma segunda cobrança.
+
+**How to apply:** Prepare uma prévia antes de gravar, diferencie correspondência
+comprovada de candidato manual e mantenha a origem empresarial do pagamento.
+E-mail ou nome isolado não provam identidade fiscal nem duplicidade de venda.
+Nas análises históricas, prefira o retrato fiscal do pagamento ao cadastro atual
+mutável do cliente. Saldo líquido registrado no Stripe não comprova depósito
+na conta bancária.
