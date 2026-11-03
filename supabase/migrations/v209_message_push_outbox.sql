@@ -104,8 +104,8 @@ begin
       and cp.user_id not in (p_actor_id, v_sender)
       and coalesce(p.user_id, cp.user_id) <> p_actor_id
       and (not v_group or not exists (
-        select 1 from public.group_mutes gm where gm.group_id = v_conversation
-          and gm.user_id in (cp.user_id, coalesce(p.user_id, cp.user_id))
+        select 1 from public.group_mutes gm where gm.group_id::text = v_conversation::text
+          and gm.user_id::text in (cp.user_id::text, coalesce(p.user_id, cp.user_id)::text)
       ))
   loop
     v_payload := jsonb_build_object(

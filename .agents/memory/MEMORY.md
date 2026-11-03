@@ -96,6 +96,7 @@
 - [Política de timeouts da API](api-timeout-policy.md) — toda chamada externa precisa de prazo por classe; preserve budgets longos para jobs, IA e uploads.
 - [Locks de jobs agendados](scheduled-job-leases.md) — crons em múltiplas instâncias exigem lease atômica, heartbeat e liberação condicionada ao proprietário.
 - [Fila persistente da API](persistent-api-queue.md) — use outbox transacional para eventos; entregas externas são at-least-once, com idempotência, lease, retry e dead-letter.
+- [Contrato SQL real do chat](chat-sql-contract.md) — validar instalação e tipos legados no banco; comparações inválidas em ramos de grupos também impedem mensagens diretas.
 - [Rate limit distribuído](distributed-rate-limit.md) — PostgreSQL aplica cotas globais; falhas degradam para memória local com circuit breaker half-open de uma sonda.
 - [Uploads grandes em streaming](large-upload-streaming.md) — multipart deve fluir direto ao Storage após validar 8 KiB; não use heap nem spool em disco para vídeos de até 2 GB.
 - [Analytics próprio com privacidade](first-party-page-analytics.md) — agregue rotas no servidor, gire IDs anônimos mensalmente, use fuso BRT e retenha eventos por no máximo 13 meses.

@@ -771,10 +771,14 @@ export default function PerfilUsuarioPage() {
   const handleMessage = async () => {
     if (!currentUserId || msgLoading || !targetId) return;
     setMsgLoading(true);
-    const convId = await getOrCreateWebConversation(currentUserId, targetId);
-    setMsgLoading(false);
-    if (convId) {
+    try {
+      const convId = await getOrCreateWebConversation(currentUserId, targetId);
+      if (!convId) throw new Error("conversation_unavailable");
       setLocation(`/app/mensagens?conv=${convId}`);
+    } catch {
+      alert(t("chat_screen.error_message_send", { defaultValue: "Não foi possível abrir a conversa. Tente novamente." }));
+    } finally {
+      setMsgLoading(false);
     }
   };
 

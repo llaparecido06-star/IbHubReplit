@@ -252,15 +252,8 @@ export async function getOrCreateDirectConversation(
   companyPageId?: string | null,
 ): Promise<string | null> {
   try {
-    // Use SECURITY DEFINER RPC to find existing conversation (bypasses cp_select RLS).
-    // The RPC also matches on company_page_id so personal and company threads stay separate.
-    const { data: existing } = await supabase.rpc("get_direct_conversation", {
-      p_user1:           userId1,
-      p_user2:           userId2,
-      p_company_page_id: companyPageId ?? null,
-    });
-    if (existing) return existing as string;
-
+    // Resolve both legacy identities and the inbox context on the authenticated
+    // server. The old client RPC is overloaded and bypasses that resolution.
     // Create the conversation via the API server using supabaseAdmin.
     // This ensures BOTH participant rows are inserted without RLS restrictions,
     // fixing the bug where the client-side RLS prevented inserting the recipient's row.

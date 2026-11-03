@@ -225,11 +225,17 @@ export default function PublicProfileScreen() {
   const messagePending  = !isCompany && connectionStatus !== "connected" && isFollowing;
 
   const handleMessage = async () => {
-    if (!currentUser?.id || !id || !canMessage || messagingLoading) return;
+    if (!currentUser?.id || !resolvedId || !canMessage || messagingLoading) return;
     setMessagingLoading(true);
-    const cid = await API.getOrCreateDirectConversation(currentUser.id, id, false, activeCompany?.id ?? null);
-    setMessagingLoading(false);
-    if (cid) router.push(`/chat/${cid}` as any);
+    try {
+      const cid = await API.getOrCreateDirectConversation(currentUser.id, resolvedId, false, activeCompany?.id ?? null);
+      if (!cid) throw new Error("conversation_unavailable");
+      router.push(`/chat/${cid}` as any);
+    } catch {
+      Alert.alert(t("common.error"), t("chat_screen.error_message_send"));
+    } finally {
+      setMessagingLoading(false);
+    }
   };
 
   const handleLike = async (postId: string) => {
@@ -373,8 +379,8 @@ export default function PublicProfileScreen() {
                     {isFollowing ? t("profile_view.unfollow") : t("profile_view.follow")}
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.iconPill, { borderColor: colors.border, backgroundColor: colors.background }]} onPress={handleMessage} activeOpacity={0.82}>
-                  <Feather name="message-circle" size={19} color={colors.foreground} />
+                <TouchableOpacity disabled={messagingLoading} style={[styles.iconPill, { borderColor: colors.border, backgroundColor: colors.background }]} onPress={handleMessage} activeOpacity={0.82}>
+                  {messagingLoading ? <ActivityIndicator size="small" color={colors.gold} /> : <Feather name="message-circle" size={19} color={colors.foreground} />}
                 </TouchableOpacity>
               </>
             ) : (
@@ -411,9 +417,9 @@ export default function PublicProfileScreen() {
                 {canMessage && (
                   <TouchableOpacity
                     style={[styles.iconPill, { borderColor: messagePending ? colors.gold : colors.border, backgroundColor: colors.background }]}
-                    onPress={handleMessage} activeOpacity={0.82}
+                    disabled={messagingLoading} onPress={handleMessage} activeOpacity={0.82}
                   >
-                    <Feather name="message-circle" size={19} color={messagePending ? colors.gold : colors.foreground} />
+                    {messagingLoading ? <ActivityIndicator size="small" color={colors.gold} /> : <Feather name="message-circle" size={19} color={messagePending ? colors.gold : colors.foreground} />}
                     {messagePending && <View style={[styles.dot, { backgroundColor: colors.gold }]} />}
                   </TouchableOpacity>
                 )}

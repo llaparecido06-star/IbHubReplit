@@ -1625,18 +1625,18 @@ export async function fetchWebMessages(conversationId: string, currentUserId?: s
  * a malicious caller spoof `from_company_page_id` for any company they don't
  * actually administer.
  */
-export async function sendWebMessage(
+export async function sendWebMessageData(
   conversationId: string,
   senderId: string,
   content: string,
   opts?: { companyPageId?: string | null; messageType?: string; mediaUrl?: string | null },
-): Promise<boolean> {
+): Promise<WebMessage | null> {
   try {
     const session = await getCachedSession();
     const token = session?.access_token;
     if (!token) {
       console.warn("sendWebMessage: no session token");
-      return false;
+      return null;
     }
 
     const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
@@ -1662,13 +1662,19 @@ export async function sendWebMessage(
 
     if (!res.ok) {
       console.warn("sendWebMessage server error:", res.status);
-      return false;
+      return null;
     }
-    return true;
+    const json = await res.json();
+    return json.data?.id && json.data.conversation_id === conversationId ? json.data as WebMessage : null;
   } catch (e) {
     console.warn("sendWebMessage:", e);
-    return false;
+    return null;
   }
+}
+
+// Preserve the boolean contract used by attachments and forwarding.
+export async function sendWebMessage(...args: Parameters<typeof sendWebMessageData>): Promise<boolean> {
+  return Boolean(await sendWebMessageData(...args));
 }
 
 /**

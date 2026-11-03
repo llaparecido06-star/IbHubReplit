@@ -4,6 +4,7 @@ import { z } from "zod";
 import { resolveUserId } from "../lib/planCheck.js";
 import { validateBody } from "../middlewares/validate.js";
 import { logger } from "../lib/logger.js";
+import { resolveChatIdentity } from "../lib/chatIdentity.js";
 
 const router = Router();
 
@@ -43,8 +44,8 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
  *
  * Inserts a chat message using the service role key (bypasses RLS).
  * The caller must be an authenticated user. If their participant row is
- * missing (can happen due to an RLS insert bug in conversation creation),
- * it is auto-repaired before inserting the message.
+ * missing, the request is rejected: knowing a conversation UUID must never
+ * enroll a caller in someone else's private conversation.
  *
  * Body:
  *   conversation_id       string  (required)
@@ -103,39 +104,27 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
 
   // Check if the caller has a participant row (using both auth.uid() and sender_id
   // to handle legacy profiles where user_id in conversation_participants = profile.id).
-  const idsToCheck = [...new Set([callerId, sender_id])];
+  const sender = await resolveChatIdentity(supabaseAdmin, sender_id);
+  if (!sender) { res.status(404).json({ error: "chat_profile_not_found" }); return; }
+  const idsToCheck = [...new Set([callerId, ...sender.aliases])];
   const orFilter   = idsToCheck.map(id => `user_id.eq.${id}`).join(",");
 
-  const { data: participantRows } = await supabaseAdmin
+  const { data: participantRows, error: participantError } = await supabaseAdmin
     .from("conversation_participants")
     .select("user_id, accepted")
     .eq("conversation_id", conversation_id)
     .or(orFilter)
     .limit(2);
 
-  const found = (participantRows ?? []).length > 0;
-
-  if (!found) {
-    // Auto-repair: participant row is missing (likely because the RLS INSERT policy
-    // prevented the conversation creator from inserting a row for this user).
-    // Only do this for direct (non-group) conversations to limit the blast radius.
-    if (conversation.is_group) {
-      res.status(403).json({ error: "Você não é participante desta conversa." });
-      return;
-    }
-
-    // Upsert the missing participant row so this user can now send messages.
-    await supabaseAdmin
-      .from("conversation_participants")
-      .upsert(
-        { conversation_id, user_id: callerId, accepted: true },
-        { onConflict: "conversation_id,user_id" },
-      );
+  if (participantError) { res.status(503).json({ error: "chat_membership_unavailable" }); return; }
+  if (!(participantRows ?? []).length) {
+    res.status(403).json({ error: "Você não é participante desta conversa." });
+    return;
   }
 
   const payload: Record<string, any> = {
     conversation_id,
-    sender_id,
+    sender_id: sender.id,
     content,
     message_type,
   };
@@ -238,6 +227,11 @@ router.post("/conversations/direct", validateBody(DirectConversationSchema), asy
     }
   }
 
+  const sender = await resolveChatIdentity(supabaseAdmin, user_id_1);
+  const recipient = await resolveChatIdentity(supabaseAdmin, user_id_2);
+  if (!sender || !recipient) { res.status(404).json({ error: "chat_profile_not_found" }); return; }
+  if (sender.id === recipient.id) { res.status(400).json({ error: "chat_self_conversation" }); return; }
+
   // Anti-spoofing: a conversation may carry a `company_page_id` only when
   // it actually relates to that company — either the SENDER is sending
   // "as" the company (caller / user_id_1 owns or admins it) OR the
@@ -247,7 +241,7 @@ router.post("/conversations/direct", validateBody(DirectConversationSchema), asy
   // tag a thread with an arbitrary company id and have it appear in that
   // company's inbox.
   if (company_page_id) {
-    const candidateIds = [...new Set([callerId, user_id_1, user_id_2])];
+    const candidateIds = [...new Set([callerId, ...sender.aliases, ...recipient.aliases])];
     const { data: ownerRows } = await supabaseAdmin
       .from("company_pages")
       .select("id")
@@ -277,33 +271,19 @@ router.post("/conversations/direct", validateBody(DirectConversationSchema), asy
   // the existing thread and spawns a duplicate conversation row (the root
   // cause of fragmented histories). Resolve every equivalent id for BOTH
   // sides first, then match participants against those id sets.
-  const resolveAliases = async (ids: string[]): Promise<string[]> => {
-    const set = new Set(ids.filter(Boolean));
-    if (set.size === 0) return [];
-    const list = [...set];
-    const { data } = await supabaseAdmin
-      .from("profiles")
-      .select("id, user_id")
-      .or(`id.in.(${list.join(",")}),user_id.in.(${list.join(",")})`);
-    for (const row of (data ?? []) as Array<{ id: string | null; user_id: string | null }>) {
-      if (row.id) set.add(row.id);
-      if (row.user_id) set.add(row.user_id);
-    }
-    return [...set];
-  };
+  const side1Ids = [...new Set([callerId, ...sender.aliases])];
+  const side2Ids = recipient.aliases;
 
-  const side1Ids = await resolveAliases([callerId, user_id_1]);
-  const side2Ids = await resolveAliases([user_id_2]);
-
-  const { data: cp1Rows } = await supabaseAdmin
+  const { data: cp1Rows, error: cp1Error } = await supabaseAdmin
     .from("conversation_participants")
     .select("conversation_id")
     .in("user_id", side1Ids);
 
-  const { data: cp2Rows } = await supabaseAdmin
+  const { data: cp2Rows, error: cp2Error } = await supabaseAdmin
     .from("conversation_participants")
     .select("conversation_id")
     .in("user_id", side2Ids);
+  if (cp1Error || cp2Error) { res.status(503).json({ error: "chat_lookup_unavailable" }); return; }
 
   const cp1Ids = new Set((cp1Rows ?? []).map((r: any) => r.conversation_id));
   const shared = (cp2Rows ?? [])
@@ -313,53 +293,37 @@ router.post("/conversations/direct", validateBody(DirectConversationSchema), asy
   if (shared.length > 0) {
     // First try an exact match on company_page_id so personal and company
     // inboxes stay separate when the user deliberately switches context.
-    const { data: convos } = await supabaseAdmin
-      .from("conversations")
-      .select("id")
-      .in("id", shared)
-      .eq("is_group", false)
-      .eq("company_page_id", company_page_id ?? null);
-
-    const existing = (convos ?? [])[0];
+    // NULL is an IS NULL predicate, never equality with null.
+    const matching = await (company_page_id
+      ? supabaseAdmin.from("conversations").select("id").in("id", shared).eq("is_group", false).eq("company_page_id", company_page_id).order("id")
+      : supabaseAdmin.from("conversations").select("id").in("id", shared).eq("is_group", false).is("company_page_id", null).order("id"));
+    if (matching.error) { res.status(503).json({ error: "chat_lookup_unavailable" }); return; }
+    const existing = matching.data?.[0];
     if (existing) {
       res.json({ conversation_id: existing.id });
       return;
     }
 
-    // Fallback: no exact-match found (e.g. a company-tagged DM exists but
-    // the caller is now requesting a personal one). Return the existing DM
-    // regardless of company_page_id rather than creating a duplicate thread
-    // — this preserves message history.
-    const { data: anyConvos } = await supabaseAdmin
-      .from("conversations")
-      .select("id")
-      .in("id", shared)
-      .eq("is_group", false);
-
-    const anyExisting = (anyConvos ?? [])[0];
-    if (anyExisting) {
-      res.json({ conversation_id: anyExisting.id });
-      return;
-    }
   }
 
   // Determine if the new conversation starts as accepted for user_id_2.
   let recipientAccepted = force_accepted;
   if (!recipientAccepted) {
-    const { count: connCount } = await supabaseAdmin
+    const { count: connCount, error: connError } = await supabaseAdmin
       .from("connections")
       .select("id", { count: "exact", head: true })
       .or(
-        `and(requester_id.eq.${user_id_1},receiver_id.eq.${user_id_2}),and(requester_id.eq.${user_id_2},receiver_id.eq.${user_id_1})`,
+        `and(requester_id.in.(${side1Ids.join(",")}),receiver_id.in.(${side2Ids.join(",")})),and(requester_id.in.(${side2Ids.join(",")}),receiver_id.in.(${side1Ids.join(",")}))`,
       )
       .eq("status", "accepted");
+    if (connError) { res.status(503).json({ error: "chat_connection_unavailable" }); return; }
     recipientAccepted = (connCount ?? 0) > 0;
 
     if (!recipientAccepted) {
       const { count: cpCount } = await supabaseAdmin
         .from("company_pages")
         .select("id", { count: "exact", head: true })
-        .eq("owner_id", user_id_2);
+        .in("owner_id", side2Ids);
       recipientAccepted = (cpCount ?? 0) > 0;
     }
   }
@@ -382,8 +346,8 @@ router.post("/conversations/direct", validateBody(DirectConversationSchema), asy
 
   // Insert BOTH participant rows using supabaseAdmin (no RLS restrictions).
   const { error: cpInsertError } = await supabaseAdmin.from("conversation_participants").insert([
-    { conversation_id: newId, user_id: user_id_1, accepted: true },
-    { conversation_id: newId, user_id: user_id_2, accepted: recipientAccepted },
+    { conversation_id: newId, user_id: sender.id, accepted: true },
+    { conversation_id: newId, user_id: recipient.id, accepted: recipientAccepted },
   ]);
 
   if (cpInsertError) {

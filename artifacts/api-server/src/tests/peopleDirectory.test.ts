@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { directoryPage, directoryLike, directoryNameFilter, uniqueDirectoryPeople,
-  PEOPLE_PAGE_SIZE, peopleDirectoryText, type DirectoryPerson } from "../../../../lib/api-client-react/src/people-directory";
+// Runtime-only boundary: frontend sources must not enter the API's TS project.
+const helperPath = new URL("../../../../lib/api-client-react/src/people-directory.ts", import.meta.url).href;
+const { directoryPage, directoryLike, directoryNameFilter, uniqueDirectoryPeople,
+  PEOPLE_PAGE_SIZE, peopleDirectoryText } = await import(helperPath);
 
-const people: DirectoryPerson[] = Array.from({ length: 121 }, (_, i) => ({
+const people = Array.from({ length: 121 }, (_, i) => ({
   id: `person-${i}`, full_name: `Pessoa ${i}`, username: null, avatar_url: null,
   headline: null, plan: null, company: i % 2 ? "Empresa B" : "Empresa A",
 }));
@@ -30,7 +32,7 @@ describe("people directory shared by web and mobile", () => {
     const last = directoryPage(filtered.slice(50), filtered.length, 50);
     expect(first.total).toBe(60);
     expect(last.nextOffset).toBeUndefined();
-    expect(uniqueDirectoryPeople([first, last]).every(p => p.company === "Empresa B")).toBe(true);
+    expect(uniqueDirectoryPeople([first, last]).every((p: typeof people[number]) => p.company === "Empresa B")).toBe(true);
     expect(directoryPage([], 0, 0).nextOffset).toBeUndefined();
   });
   it("does not interpret punctuation as PostgREST syntax or SQL wildcard input", () => {

@@ -362,9 +362,13 @@ export default function ChatScreen() {
         reply_to: tempMsg.reply_to,
         from_company_page: tempMsg.from_company_page,
       };
-      setMessages(prev => prev.map(m => m.id === tempId ? enrichedSaved : m));
+      setMessages(prev => prev.some(m => m.id === saved.id)
+        ? prev.filter(m => m.id !== tempId)
+        : prev.map(m => m.id === tempId ? enrichedSaved : m));
     } else {
       setMessages(prev => prev.filter(m => m.id !== tempId));
+      setInput(previous => previous && previous !== text ? `${text}\n${previous}` : text);
+      setReplyTo(previous => previous ?? currentReplyTo);
       Alert.alert(t("chat_screen.error_title"), t("chat_screen.error_message_send"));
     }
 

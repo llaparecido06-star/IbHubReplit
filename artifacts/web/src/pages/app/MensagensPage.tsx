@@ -12,6 +12,7 @@ import {
   fetchWebConversations,
   fetchWebMessages,
   sendWebMessage,
+  sendWebMessageData,
   uploadChatAttachment,
   getOrCreateWebConversation,
   deleteWebMessage,
@@ -707,23 +708,23 @@ export default function MensagensPage() {
 
     if (content) {
       const isAttach = isAttachmentMsg(content);
-      const ok = await sendWebMessage(selected.id, userId, content, {
+      const saved = await sendWebMessageData(selected.id, userId, content, {
         companyPageId: activeCompany?.id ?? null,
         messageType: isAttach ? attachMsgType : undefined,
         // Pass mediaUrl so the DB stores media_url — required for mobile to
         // render video/image natively (message_type + media_url both needed)
         mediaUrl: isAttach ? attachMediaUrl : undefined,
       });
-      if (ok) {
-        const now = new Date().toISOString();
+      if (saved) {
+        const now = saved.created_at;
         const preview = isAttach
           ? (attachMsgType === "image" ? "📷 Foto"
             : attachMsgType === "video" ? "🎬 Vídeo"
             : attachMsgType === "audio" ? "🎤 Áudio"
             : "📎 Arquivo")
           : content;
-        setMessages(prev => [...prev, {
-          id: `tmp-${Date.now()}`,
+        setMessages(prev => prev.some(message => message.id === saved.id) ? prev : [...prev, {
+          id: saved.id,
           conversation_id: selected.id,
           sender_id: userId,
           content,
@@ -732,7 +733,7 @@ export default function MensagensPage() {
           created_at: now,
           sender: { id: userId, full_name: profile?.full_name ?? "Eu", avatar_url: profile?.avatar_url },
         }]);
-        setNewMsg("");
+        setNewMsg(previous => previous === newMsg ? "" : previous);
         // Move conversation to top of sidebar with updated preview
         setConversations(prev => {
           const base = prev.find(c => c.id === selected.id) ?? selected;
@@ -741,6 +742,8 @@ export default function MensagensPage() {
         });
         // Tell AppShell to refresh the mini chat panel
         window.dispatchEvent(new CustomEvent("chat-message-sent"));
+      } else {
+        alert(t("chat_screen.error_message_send", { defaultValue: "Não foi possível enviar a mensagem. Seu texto foi mantido para tentar novamente." }));
       }
     }
     setSending(false);
