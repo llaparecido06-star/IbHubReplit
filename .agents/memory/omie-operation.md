@@ -106,3 +106,5 @@ exterior, país e NIF; retirar letras de um VAT pode perder parte da identidade.
 estrangeira, consulte o catálogo de países e o contrato do Omie, preserve o
 documento original no campo apropriado e mantenha a revisão de duplicidades.
 Não force país brasileiro nem reutilize correspondência fiscal brasileira.
+Separe vínculo cadastral confirmado de validade fiscal comprovada: aceitar e
+persistir o NIF no Omie não significa validá-lo perante a autoridade fiscal.

@@ -1,6 +1,7 @@
 // Explicit, one-off customer registration only. Never imported by the API worker.
 import { createHash } from "node:crypto";
 import { matchOmieClient, normalizeDocument, omieCustomerIntegrationCode } from "./omieReadOnly.mjs";
+import { foreignFields, foreignPayloadValid, verifyForeignCustomer } from "./omieForeignCustomers.mjs";
 
 export const integrationCode = id => omieCustomerIntegrationCode("new", id);
 const norm = s => String(s ?? "").normalize("NFKD").replace(/\p{M}/gu, "").trim().toUpperCase().replace(/\s+/g, " ");
@@ -135,7 +136,7 @@ export function createCustomerGateway({
       const r = await call("ConsultarCliente", { codigo_cliente_integracao: code });
       // Drop all unrelated response fields before returning to callers.
       return Object.fromEntries(["codigo_cliente_omie", "codigo_cliente_integracao", "razao_social",
-        "nome_fantasia", "email", "cnpj_cpf", "bloquear_faturamento", "inativo", "recomendacoes"]
+        "nome_fantasia", "email", "cnpj_cpf", "bloquear_faturamento", "inativo", "recomendacoes", ...foreignFields]
         .filter(k => Object.hasOwn(r, k)).map(k => [k, r[k]]));
     },
     async create(action) {
@@ -145,6 +146,10 @@ export function createCustomerGateway({
         throw new CustomerLinkError("customer_action_invalid");
       const keys = ["codigo_cliente_integracao", "razao_social", "nome_fantasia", "email",
         "cnpj_cpf", "bloquear_faturamento", "recomendacoes", "observacao", "tags"];
+      if (foreignFields.some(k => Object.hasOwn(action.payload, k))) {
+        if (!foreignPayloadValid(action.payload)) throw new CustomerLinkError("foreign_customer_action_invalid");
+        keys.push(...foreignFields);
+      }
       if (Object.keys(action.payload).some(k => !keys.includes(k))) throw new CustomerLinkError("customer_action_invalid");
       await call("IncluirCliente", action.payload);
     },
@@ -157,6 +162,7 @@ export function createCustomerGateway({
   };
 }
 export function verifyCustomer(action, record) {
+  if (action.payload?.exterior === "S") return verifyForeignCustomer(action, record);
   if (!safeId(record?.codigo_cliente_omie) || record.codigo_cliente_integracao !== integrationCode(action.customerId)
     || record.inativo === "S") return false;
   if (action.action === "associate") return record.codigo_cliente_omie === action.omieId &&

@@ -6,8 +6,11 @@ import { createOmieReader, OmieReadError } from "./omieReadOnly.mjs";
 import { openExternalSupabase } from "./externalSupabaseConnection.mjs";
 import { createCustomerGateway, planCustomer, fingerprint, executeCustomerAction, CustomerLinkError,
   createListSnapshotCache, verifyCustomer, integrationCode } from "./omieCustomerLinks.mjs";
+import { foreignFields, countryOf, planForeignCustomer, readOmieCountries } from "./omieForeignCustomers.mjs";
 const Stripe = createRequire(new URL("../../artifacts/api-server/package.json", import.meta.url))("stripe");
 const CUTOFF = "2026-11-03T15:16:52.000Z", MAX_CUSTOMERS = 10;
+const foreignMode = process.argv.includes("--foreign-reviewed");
+const foreignDetails = new Map();
 let lastReadHttpStatus, readRetrySeconds, lastReadFault;
 const rawRead = createOmieReader({ fetchImpl: async (...args) => {
   const response = await fetch(...args);
@@ -15,6 +18,11 @@ const rawRead = createOmieReader({ fetchImpl: async (...args) => {
   const retry = Number(response.headers.get("retry-after"));
   readRetrySeconds = Number.isFinite(retry) && retry > 0 ? retry : null;
   const body = await response.clone().json().catch(() => null);
+  // Enrich only the operator's RAM snapshot; never return extra fields in the API.
+  if (foreignMode && Array.isArray(body?.clientes_cadastro)) {
+    for (const r of body.clientes_cadastro)
+      foreignDetails.set(r.codigo_cliente_omie, Object.fromEntries(foreignFields.filter(k => Object.hasOwn(r, k)).map(k => [k, r[k]])));
+  }
   lastReadFault = body?.faultcode ? "business_fault" : null;
   if (body?.faultcode === "SOAP-ENV:Client-6") {
     lastReadFault = "redundant_request";
@@ -38,14 +46,19 @@ async function readProvider(resource) {
   }
 }
 const snapshots = createListSnapshotCache(readProvider);
-const read = (resource, force = false) => snapshots.read(resource, force);
+const read = async (resource, force = false) => {
+  const rows = await snapshots.read(resource, force);
+  return foreignMode && resource === "clients"
+    ? rows.map(r => ({ ...r, ...foreignDetails.get(r.codigo_cliente_omie) })) : rows;
+};
 const gateway = createCustomerGateway();
 const stripe = new Stripe(process.env.STRIPE_NEW_SECRET_KEY, { apiVersion: "2026-03-25.dahlia", timeout: 20000, maxNetworkRetries: 0 });
 const idOf = v => typeof v === "string" ? v : v?.id;
 const norm = s => String(s ?? "").trim().toUpperCase();
 const increment = (obj, k) => { obj[k] = (obj[k] ?? 0) + 1; };
 const report = { cutoff: CUTOFF, automaticSyncEnabled: false, financialWrites: false,
-  mode: process.argv.includes("--execute-confirmed-clients") ? "execute_customer_links" : "dry_run",
+  mode: process.argv.includes("--verify-links-only") ? "verify_customer_links"
+    : process.argv.includes("--execute-confirmed-clients") ? "execute_customer_links" : "dry_run",
   confirmedCreates: 0, confirmedAssociations: 0, alreadyLinked: 0, review: {}, failures: {}, complete: false };
 let db, phase = "source_review";
 async function collect(iterable) {
@@ -94,42 +107,56 @@ try {
         ...customerSessions.map(s => s.customer_details?.address?.country)],
       documents: [...(c.tax_ids?.data ?? []), ...customerInvoices.flatMap(i => i.customer_tax_ids ?? []),
         ...customerSessions.flatMap(s => s.customer_details?.tax_ids ?? [])].map(t => t.value),
+      taxDocuments: [...(c.tax_ids?.data ?? []), ...customerInvoices.flatMap(i => i.customer_tax_ids ?? []),
+        ...customerSessions.flatMap(s => s.customer_details?.tax_ids ?? [])].map(t => ({ type: t.type, value: t.value })),
     };
   }
   const targets = [];
   for (const id of ids) targets.push(await targetFor(id));
   const clientsBefore = await read("clients"), receivablesBefore = await read("receivables");
-  const actions = targets.map(t => planCustomer(t, clientsBefore, targets));
+  const countryCatalog = foreignMode ? await readOmieCountries() : [];
+  const planner = (t, clients, peers) => foreignMode
+    ? planForeignCustomer(t, clients, peers, countryCatalog) : planCustomer(t, clients, peers);
+  const selected = foreignMode ? targets.filter(t => countryOf(t) !== "BR") : targets;
+  if (foreignMode && (selected.length !== 2 || selected.some(t => !["IT", "CL"].includes(countryOf(t)))))
+    throw new CustomerLinkError("authorized_foreign_batch_changed");
+  const actions = selected.map(t => planner(t, clientsBefore, targets));
   const digest = fingerprint({ account: identity.id, company: companies[0].cnpj, cutoff: CUTOFF, actions });
   report.customersReviewed = ids.length; report.planHash = digest;
+  report.foreignMode = foreignMode;
   report.clientsBefore = clientsBefore.length; report.receivablesBefore = receivablesBefore.length;
   report.proposed = actions.reduce((a, r) => { increment(a, r.action); return a; }, {});
-  report.pendingFiscalCreations = actions.filter(a => a.action === "create" && !a.payload.cnpj_cpf).length;
+  report.pendingFiscalCreations = actions.filter(a => a.action === "create" && !a.payload.cnpj_cpf && a.payload.exterior !== "S").length;
   report.omieMissingDocumentPolicyConfirmed = process.argv.includes("--confirm-omie-allows-missing-document");
   for (const a of actions.filter(a => a.action === "review")) increment(report.review, a.reason);
-  if (report.mode === "execute_customer_links") {
+  if (report.mode !== "dry_run") {
+    const confirmedLinks = new Map();
     const confirmed = process.argv.find(a => a.startsWith("--plan-hash="))?.slice("--plan-hash=".length);
-    if (confirmed !== digest) throw new CustomerLinkError("reviewed_plan_changed");
-    if (report.pendingFiscalCreations && !report.omieMissingDocumentPolicyConfirmed)
+    if (report.mode === "execute_customer_links" && confirmed !== digest) throw new CustomerLinkError("reviewed_plan_changed");
+    if (report.mode === "execute_customer_links" && report.pendingFiscalCreations && !report.omieMissingDocumentPolicyConfirmed)
       throw new CustomerLinkError("omie_missing_document_policy_confirmation_required");
     for (const original of actions) {
       if (original.action === "review") continue;
       if (original.action === "already_linked") {
         // Recover an earlier uncertain registration through its unique reference.
         // Do not treat a reference alone as proof of the requested billing safeguards.
-        const expected = planCustomer(targets.find(t => t.id === original.customerId), [], targets);
+        const expected = planner(targets.find(t => t.id === original.customerId), [], targets);
         const record = await gateway.get(integrationCode(original.customerId));
         if (expected.action !== "create" || !verifyCustomer(expected, record)) {
           increment(report.failures, "existing_link_safeguards_unverified"); break;
         }
-        snapshots.mergeClient(record); report.alreadyLinked++; continue;
+        snapshots.mergeClient(record); confirmedLinks.set(record.codigo_cliente_omie, record);
+        report.alreadyLinked++; continue;
+      }
+      if (report.mode === "verify_customer_links") {
+        increment(report.failures, "existing_link_missing"); break;
       }
       // Refresh providers and duplicate candidates before EACH write.
       phase = "refresh_stripe_customer";
       const refreshed = await targetFor(original.customerId);
       phase = "refresh_omie_candidates";
       const freshClients = await read("clients");
-      const current = planCustomer(refreshed, freshClients, targets.map(t => t.id === refreshed.id ? refreshed : t));
+      const current = planner(refreshed, freshClients, targets.map(t => t.id === refreshed.id ? refreshed : t));
       if (fingerprint(current) !== fingerprint(original)) { increment(report.failures, "source_changed_before_write"); continue; }
       phase = "customer_write_and_verification";
       const outcome = await executeCustomerAction(current, gateway);
@@ -140,12 +167,21 @@ try {
         break;
       }
       snapshots.mergeClient(outcome.record);
+      confirmedLinks.set(outcome.record.codigo_cliente_omie, outcome.record);
       if (current.action === "create") report.confirmedCreates++; else report.confirmedAssociations++;
     }
     phase = "final_readback";
-    const clientsAfter = await read("clients", true), receivablesAfter = await read("receivables", true);
+    const clientsAfter = report.mode === "verify_customer_links" ? clientsBefore : await read("clients", true);
+    const receivablesAfter = report.mode === "verify_customer_links" ? receivablesBefore : await read("receivables", true);
     report.clientsAfter = clientsAfter.length; report.receivablesAfter = receivablesAfter.length;
-    report.linkedAfter = targets.filter(t => planCustomer(t, clientsAfter, targets).action === "already_linked").length;
+    report.linkedAfter = selected.filter(t => {
+      const rows = clientsAfter.filter(r => r.codigo_cliente_integracao === integrationCode(t.id));
+      const expected = planner(t, [], targets);
+      return rows.length === 1 && expected.action === "create" &&
+        verifyCustomer(expected, confirmedLinks.get(rows[0].codigo_cliente_omie));
+    }).length;
+    if (report.linkedAfter !== actions.filter(a => a.action !== "review").length)
+      increment(report.failures, "final_links_unverified");
     report.receivableCountUnchanged = receivablesBefore.length === receivablesAfter.length;
   }
   report.complete = Object.keys(report.failures).length === 0;
