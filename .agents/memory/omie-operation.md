@@ -61,7 +61,9 @@ notas, cobranças ou sincronização automática. CPF/CNPJ ausente pode permanec
 como pendência apenas se a configuração do Omie permitir.
 
 **Why:** A API rejeitou o cadastro brasileiro sem documento, mesmo com o
-faturamento bloqueado. A documentação orienta desmarcar “Obrigar o preenchimento
+faturamento bloqueado, e aceitou a inclusão após o responsável desativar a
+exigência. Bloquear faturamento e dispensar documento são controles distintos.
+A documentação orienta desmarcar “Obrigar o preenchimento
 do CNPJ/CPF no cadastro” em Configurações > Clientes e Fornecedores; essa opção
 afeta o aplicativo Omie inteiro, não só a integração.
 
