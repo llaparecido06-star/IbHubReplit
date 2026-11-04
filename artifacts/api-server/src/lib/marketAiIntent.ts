@@ -174,6 +174,8 @@ export function requireProgressiveMarketIntentClarification(
 }
 
 export interface ValidatedRankingIntent {
+  /** Server-owned continuation; never accepted from a model or request payload. */
+  ranking_page?: { offset: number; seen_entities: string[] };
   producer_portfolio_country?: "PORTUGAL";
   action: "ranking";
   /** Ordered, executable ranking dimensions. `dimension` remains the legacy first item. */
@@ -3614,6 +3616,7 @@ export function sameMarketIntentScope(
     single_value: Boolean(intent.single_value),
     direct_answer: intent.direct_answer ?? null,
     ytd: Boolean(intent.ytd),
+    ranking_page: intent.ranking_page ?? null,
   });
   return snapshot(expected) === snapshot(actual);
 }
@@ -5936,6 +5939,7 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     ytd: intent.ytd,
     country_scope: intent.country_scope ? [...intent.country_scope] : undefined,
     country_scope_label: intent.country_scope_label,
+    ...(intent.ranking_page ? { ranking_page: structuredClone(intent.ranking_page) } : {}),
   };
 }
 
@@ -6079,7 +6083,16 @@ export function parseStoredValidatedRankingIntent(
     && candidate.country_scope_label === restored.country_scope_label
     && JSON.stringify(candidate.unsupported_dimensions ?? undefined)
       === JSON.stringify(restored.unsupported_dimensions ?? undefined);
-  return sameStoredPlan ? restored : null;
+  if (!sameStoredPlan) return null;
+  if (candidate.ranking_page != null) {
+    const page = candidate.ranking_page;
+    if (!Number.isInteger(page.offset) || page.offset <= 0 || page.offset > 2000
+      || !Array.isArray(page.seen_entities) || page.seen_entities.length !== page.offset
+      || page.seen_entities.some(value => typeof value !== "string" || !value || value.length > 2000)
+      || new Set(page.seen_entities).size !== page.offset) return null;
+    restored.ranking_page = structuredClone(page);
+  }
+  return restored;
 }
 
 export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = "pt"): string {

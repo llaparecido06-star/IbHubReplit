@@ -1,3 +1,4 @@
+- [Continuação de rankings da IA](market-ai-ranking-continuation.md) — “ver mais” preserva o recorte e exclui itens já entregues; Retail tem fluxo próprio.
 - [Escopo do Starter](starter-plan-scope.md) — acesso ao Mercado, sem créditos de IA de Mercado; preservar essa distinção na comunicação comercial.
 - [Oferta de lançamento](launch-offer-policy.md) — 50% só na primeira mensalidade, novas assinaturas mensais; término autorizado em 06/11/2026.
 - [Validação de cupons Stripe](stripe-coupon-validation.md) — expanda applies_to antes de concluir que não há restrição; substituições exigem troca recuperável do código.

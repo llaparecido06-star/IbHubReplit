@@ -29,6 +29,7 @@ import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiReta
 import { appendRetailLatestOffer, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 import { isRetailRemainingQuestion, retailRemainingCalls, appendRetailRemainingOffer, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
+import { isRankingMoreQuestion, nextRankingPage, selectRankingPage, validRankingCursor } from "../lib/marketAiRankingPagination.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -674,6 +675,10 @@ function prepareMarketAnswerSuggestions(
   tableName: string,
   intent: ValidatedRankingIntent | null = null,
 ): { answer: string; suggestions: string[] } {
+  if (intent?.ranking_page) return {
+    answer: stripSuggestionBlockFromAnswer(answer),
+    suggestions: answer.includes("Há mais opções neste mesmo recorte.") ? ["Mostrar mais opções."] : [],
+  };
   return {
     answer: stripSuggestionBlockFromAnswer(answer),
     suggestions: extractSuggestions(answer, tableName, intent),
@@ -8241,11 +8246,65 @@ function formatBrasilImportsContinent(value: string): string {
 }
 
 /** @internal exported for formatter contract tests. */
+export async function queryRankingContinuation(args: Record<string, any>, tableName: string, filtros: SessionFiltros): Promise<string> {
+  if (!validRankingCursor(args.ranking_page) || !DEDICATED_FILTERED_RPC[tableName])
+    return toolFailureMsg("Não foi possível recuperar a continuação deste ranking.");
+  const limit = Math.min(Math.max(Number(args.top_n) || 50, 1), 50);
+  const prefixLimit = args.ranking_page.offset + limit + 1;
+  const dimension = normalizeIntentDimensionForRpc(args.dimension, tableName);
+  const filters = Array.isArray(args.filters) ? args.filters : [];
+  const supported = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
+  if (!supported.has(dimension) || filters.some((filter: any) => !supported.has(filter.dim) || filter.op === "contains"))
+    return unsupportedToolFilterMsg([dimension]);
+  const period = buildPeriodFilter(filtros);
+  let params: Record<string, unknown>;
+  if (tableName === "market_brasil_imports") {
+    params = buildBrasilImportsFilteredRpcParams({
+      p_dimension: dimension, p_top_n: prefixLimit,
+      p_rank_by: normalizeMarketRankByForRpc(args.rank_by, tableName),
+      p_ano_corte: args.ano ?? args.ano_inicio ?? period.anoMin ?? null,
+      p_ano_fim: args.ano ?? args.ano_fim ?? period.anoMax ?? null,
+      p_mes_min: args.mes ?? null, p_mes_max: args.mes_fim ?? args.mes ?? null,
+    });
+    if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
+    filters.forEach((filter: any, index: number) => {
+      params[`p_filter${index + 1}_dim`] = filter.dim;
+      params[`p_filter${index + 1}_val`] = filter.val;
+    });
+    if (args.preco_min_usd != null) params.p_preco_min_usd = args.preco_min_usd;
+    if (args.preco_max_usd != null) params.p_preco_max_usd = args.preco_max_usd;
+  } else if (tableName === "market_global") {
+    params = { ...buildGlobalRankingRpcParams(args, filtros).params, p_top_n: prefixLimit };
+  } else {
+    params = {
+      p_dimension: dimension, p_top_n: prefixLimit, p_rank_by: args.rank_by,
+      p_ano: args.ano ?? null, p_mes: args.mes ?? null, p_mes_fim: args.mes_fim ?? null,
+    };
+    filters.forEach((filter: any, index: number) => {
+      params[`p_filter_dim_${index + 1}`] = filter.dim;
+      params[`p_filter_val_${index + 1}`] = filter.val;
+    });
+  }
+  const { data, error } = await supabaseAdmin.rpc(DEDICATED_FILTERED_RPC[tableName], params);
+  if (error) return toolFailureMsg(error.message);
+  const sourceRows = tableName === "market_global" && /pais/i.test(dimension)
+    ? mergeCountryRows(data ?? []) : data ?? [];
+  const page = selectRankingPage(sourceRows, args.ranking_page, limit);
+  if (!page.rows.length) return `${emptyResultMsg()}\nNão há mais opções disponíveis neste mesmo recorte. Nenhum crédito foi descontado.`;
+  const formatted = formatGenericResult(page.rows, args.dimension, args.rank_by, { limit, offset: args.ranking_page.offset });
+  if (!isToolDataResult(formatted)) return formatted;
+  const scope = tableName === "market_global"
+    ? formatGlobalRankingScopeNote(filters, args.rank_by, args.country_scope_label) : "";
+  return `${scope}**Continuação do ranking: posições ${args.ranking_page.offset + 1} a ${args.ranking_page.offset + page.rows.length}.**\n`
+    + formatted
+    + (page.hasMore ? "\n\nHá mais opções neste mesmo recorte. Peça para ver mais." : "\n\nFim das opções disponíveis neste recorte.");
+}
+
 export function formatGenericResult(
   rows: any[],
   dimension: string,
   rankBy: unknown = "value",
-  options: { limit?: number; showMoreLabelsHint?: boolean } = {},
+  options: { limit?: number; showMoreLabelsHint?: boolean; offset?: number } = {},
 ): string {
   if (!rows.length) return emptyResultMsg();
   const isVolumeRanking = /^(?:volume|cx9l|vol)$/i.test(String(rankBy));
@@ -8310,7 +8369,7 @@ export function formatGenericResult(
     const price  = rawPrice != null ? `US$ ${rawPrice.toFixed(2)}/C9L` : "";
     const labeledShare = share ? `${share} ${shareLabel}` : "";
     const extras = [labeledShare, price].filter(Boolean).join(" | ");
-    return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
+    return `${(options.offset ?? 0) + i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
   const shown = Math.min(validRows.length, limit);
   // Se a maioria das linhas não tem nome, a dimensão não está preenchida na base
@@ -11708,6 +11767,54 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
     }
 
+    if (!confirmedMarketIntent && isRankingMoreQuestion(question)) {
+      const { data: session } = session_id ? await supabaseAdmin.from("market_ai_sessions")
+        .select("filtros").eq("id", session_id).eq("user_id", userId).maybeSingle() : { data: null };
+      const savedFilters = (session as any)?.filtros;
+      const sameSource = savedFilters && resolveTable(savedFilters.pais, savedFilters.direcao) === tableName;
+      const previous = sameSource ? parseStoredValidatedRankingIntent(savedFilters._validatedRankingIntent, tableName) : null;
+      const { data: replies, error: repliesError } = previous ? await supabaseAdmin.from("market_ai_messages")
+        .select("content").eq("session_id", session_id).eq("role", "assistant")
+        .ilike("content", `%${previous.dimension} — participação%`)
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1)
+        : { data: null, error: null };
+      const next = !repliesError ? nextRankingPage(previous, replies?.[0]?.content ?? "", question) : null;
+      if (!next || (tableName !== "market_brasil_imports"
+        && (next.preco_min_usd != null || next.preco_max_usd != null))
+        || (!["market_brasil_imports", "market_global"].includes(tableName)
+          && (next.ano_inicio != null || next.ano_fim != null))) {
+        const answer = "Não consegui recuperar uma lista única e compatível para continuar sem repetir opções. Informe novamente o ranking e os filtros desejados. Nenhum crédito foi descontado.";
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, persistedQuestion, answer);
+        res.json({ answer, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
+      previousValidatedIntent = previous;
+      validatedRankingIntent = next;
+      for (const key of ["produtos", "periodo", "periodoConfig", "source"] as const) {
+        if (savedFilters[key] !== undefined) Object.assign(filtros, { [key]: structuredClone(savedFilters[key]) });
+      }
+      if (tableName === "market_brasil_imports" || requiresMarketIntentConfirmation(next, question, previous)) {
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        const manifest = buildValidatedIntentExecutionManifest(next, tableName, question);
+        const plan = createMarketAiExecutionPlan({ tableName, mode: "standard", question, filtros, intent: next, execution: manifest });
+        const nextTurnId = randomUUID();
+        await savePendingMarketIntentConfirmation(finalSessionId, userId, {
+          kind: "market_intent_confirmation", question, table_name: tableName, intent: next,
+          plan_version: plan.version, plan_hash: plan.plan_hash, turn_id: nextTurnId,
+          created_at: new Date().toISOString(),
+        });
+        const confirmation = formatMarketIntentConfirmation(next, userLang);
+        const answer = `${confirmation.answer}\n\nContinuação: posições ${next.ranking_page!.offset + 1} a ${next.ranking_page!.offset + next.top_n}, sem repetir as opções já apresentadas.`;
+        await saveMessages(finalSessionId, persistedQuestion, answer);
+        res.json({ answer, suggestions: confirmation.suggestions, session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+          turn_id: nextTurnId, plan_hash: plan.plan_hash });
+        return;
+      }
+    }
+
     if (tableName === "market_brasil_imports" && isBrasilImportsMarginQuestion(question)) {
       aiAnswer = brasilImportsMarginUnavailableMsg();
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -13222,6 +13329,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       groundedToolResults.push(...result.blocks);
       executedMarketBlocks.push(...buildValidatedIntentExecutionManifest(exactIntent, tableName, question).required_blocks);
       aiAnswer = result.answer;
+    } else if (exactIntent?.ranking_page) {
+      const result = await queryRankingContinuation(buildValidatedToolArgs(exactIntent, tableName), tableName, filtros);
+      usedTools = true;
+      toolReturnedData = isToolDataResult(result);
+      groundedToolResults.push(result);
+      executedMarketBlocks.push(...buildValidatedIntentExecutionManifest(exactIntent, tableName, question).required_blocks);
+      aiAnswer = result;
     } else if (exactIntent) {
       const exactDimensions = exactIntent.dimensions?.length ? exactIntent.dimensions : [exactIntent.dimension];
       const exactToolArgs = buildValidatedToolArgsForEachDimension(exactIntent, tableName);
@@ -13492,6 +13606,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       tableName === "market_brasil_imports"
       && usedTools
       && !toolReturnedData
+      && !exactIntent?.ranking_page
       && isMarketEmptyResult(aiAnswer)
     ) {
       const diagnosticIntent = exactIntent ?? temporalContinuationIntent;
