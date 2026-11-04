@@ -24,6 +24,7 @@ import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, matchesRetailType, retailTypeQueryPattern, validateRetailScopeConstraints, validateRetailScopeExecution, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
+import { retailBeverageCategory, retailCategoryQueryPattern } from "../lib/marketAiRetailCategories.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
@@ -2297,7 +2298,8 @@ As ferramentas usam volume (garrafas) ou valor (faturamento) internamente para o
 • Em ranking explicitamente solicitado de rótulos/produtos, você pode mostrar a posição ordinal. Ordene por faturamento por padrão; use volume somente quando o usuário pedir explicitamente volume, garrafas, unidades ou quantidade. Nunca exponha o valor ou volume absoluto de cada EAN.
 
 FILTROS E VALORES EXATOS:
-• categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
+• categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA" | "FILTRADO" | "FRISANTE"
+• SIDRA, FILTRADO e FRISANTE são categorias distintas de ESPUMANTE. Nunca somar essas bebidas no ranking de espumantes, mesmo quando a categoria original da fonte for inconsistente.
   ⚠️ Usar categoria para espumantes/champagnes/sidras — nunca "tipo" para essas bebidas
 • tipo (só para CATEGORIA=VINHO): "VINHO TINTO" | "VINHO BRANCO" | "VINHO ROSE" | "VINHO OUTROS"
 • nac_imp: "Importado" | "Nacional"
@@ -2353,7 +2355,7 @@ QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa"
 "Nesta base (Varejo Brasileiro — últimos 24 meses) tenho acesso a:
 • **Marca** — nome comercial do vinho
 • **Fabricante** — empresa produtora
-• **Categoria** — VINHO | ESPUMANTE | CHAMPAGNE | SIDRA
+• **Categoria** — VINHO | ESPUMANTE | CHAMPAGNE | SIDRA | FILTRADO | FRISANTE; sidra, filtrado e frisante não são espumante.
 • **Tipo** (só para vinhos): VINHO TINTO | VINHO BRANCO | VINHO OUTROS
 • **Fino / Mesa** — classificação qualitativa do vinho
 • **Nacional / Importado**
@@ -3531,7 +3533,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           codigo_barra: { type: "string", description: "EAN / código de barras (8–13 dígitos)" },
           marca:        { type: "string" },
           fabricante:   { type: "string" },
-          categoria:    { type: "string", enum: ["VINHO", "ESPUMANTE", "CHAMPAGNE", "SIDRA"] },
+          categoria:    { type: "string", enum: ["VINHO", "ESPUMANTE", "CHAMPAGNE", "SIDRA", "FILTRADO", "FRISANTE"] },
           tipo:         { type: "string", enum: ["VINHO TINTO", "VINHO BRANCO", "VINHO ROSE", "VINHO OUTROS"] },
           fino_mesa:    { type: "string", enum: ["Vinho Fino", "Mesa"], description: "Classificação qualitativa do vinho" },
           pais_origem:  { type: "string" },
@@ -3557,7 +3559,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
         properties: {
           group_by:     { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp", "tam_garrafa", "fino_mesa"] },
           marca:        { type: "string", description: "Marca específica para consultar seu preço médio. Use junto com group_by='marca' (ex.: 'Los Haroldos')." },
-          categoria:    { type: "string", description: "VINHO | ESPUMANTE | CHAMPAGNE | SIDRA" },
+          categoria:    { type: "string", description: "VINHO | ESPUMANTE | CHAMPAGNE | SIDRA | FILTRADO | FRISANTE. Categorias independentes: nunca incluir sidra ou filtrado em espumantes." },
           tipo:         { type: "string", description: "Cor do vinho: VINHO TINTO | VINHO BRANCO | VINHO ROSE | VINHO OUTROS. Branco/tinto/rosé são filtros de tipo, não marcas ou segmentos." },
           pais_origem:  { type: "string" },
           nac_imp:      { type: "string", description: "Importado | Nacional" },
@@ -6878,7 +6880,7 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
     if (args.segmento)     q = (q as any).ilike('"SEG PRECO RETAIL"', `%${args.segmento}%`);
 
     // ── Filtros de igualdade ───────────────────────────────────────────────
-    if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
+    if (retailCategoryQueryPattern(args.categoria)) q = (q as any).ilike('"CATEGORIA"', retailCategoryQueryPattern(args.categoria));
     if (retailTypeQueryPattern(args.tipo)) q = (q as any).ilike('"TIPO"', retailTypeQueryPattern(args.tipo));
     if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
     if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
@@ -7028,7 +7030,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
       .ilike('"MARCA"', `%${String(args.marca).trim()}%`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
-    if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
+    if (retailCategoryQueryPattern(args.categoria)) q = (q as any).ilike('"CATEGORIA"', retailCategoryQueryPattern(args.categoria));
     if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
     if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"', args.nac_imp);
     if (retailTypeQueryPattern(args.tipo)) q = (q as any).ilike('"TIPO"', retailTypeQueryPattern(args.tipo));
@@ -7053,7 +7055,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
         .select(RETAIL_SCOPE_COLUMNS)
         .order("id", { ascending: true })
         .range(offset, offset + PAGE - 1);
-      if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
+      if (retailCategoryQueryPattern(args.categoria)) q = (q as any).ilike('"CATEGORIA"', retailCategoryQueryPattern(args.categoria));
       if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
       if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"', args.nac_imp);
       if (retailTypeQueryPattern(args.tipo)) q = (q as any).ilike('"TIPO"', retailTypeQueryPattern(args.tipo));
@@ -7105,7 +7107,7 @@ async function queryRetailProductPriceSource(args: any): Promise<RetailSourceRes
       .range(offset, offset + PAGE - 1);
     if (args.marca)        q = (q as any).ilike('"MARCA"', `%${args.marca}%`);
     if (args.fabricante)   q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
-    if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
+    if (retailCategoryQueryPattern(args.categoria)) q = (q as any).ilike('"CATEGORIA"', retailCategoryQueryPattern(args.categoria));
     if (args.pais_origem)  q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
     if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
     if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
@@ -7192,7 +7194,7 @@ async function queryRetailStats(args: any): Promise<string> {
       .select(RETAIL_SCOPE_COLUMNS)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
-    if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',      args.categoria);
+    if (retailCategoryQueryPattern(args.categoria)) q = (q as any).ilike('"CATEGORIA"', retailCategoryQueryPattern(args.categoria));
     if (args.pais_origem && !args.display_entity) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
     if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"',         args.nac_imp);
     if (retailTypeQueryPattern(args.tipo)) {
@@ -7212,7 +7214,8 @@ async function queryRetailStats(args: any): Promise<string> {
 
   const groups = new Map<string, { revenue: number; garrafas: number }>();
   for (const row of allRows) {
-    const key = String(row[col.replace(/"/g, "")] ?? "");
+    const key = groupBy === "categoria" ? retailBeverageCategory(row) ?? ""
+      : String(row[col.replace(/"/g, "")] ?? "");
     const p = retailNum(row["PRECO RETAIL"]);
     const v = retailNum(row["GARRAFAS"]);
     if (!matchesRetailScope(row, args) || !isRetailUsablePriceRecord(row) || !isRetailRankableEntity(key) || isNaN(p) || p <= 0 || isNaN(v) || v <= 0) continue;

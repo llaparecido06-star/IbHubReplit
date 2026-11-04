@@ -1,3 +1,5 @@
+import { explicitRetailCategory, retailBeverageCategory } from "./marketAiRetailCategories.js";
+
 type Args = Record<string, any>;
 const norm = (value: unknown) => String(value ?? "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
@@ -113,10 +115,13 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
   if (size) args.tam_garrafa = Number(size[1]);
   const fine = /\bVINHOS?\s+(?:TRANQUILOS?\s+)?FINOS?\b/.test(q);
   const still = /\b(?:VINHOS?\s+(?:FINOS?\s+)?TRANQUILOS?|TRANQUILOS?\s+FINOS?)\b/.test(q);
-  if (/\bESPUMANTES?\b/.test(q)) {
-    args.categoria = "ESPUMANTE";
+  const category = explicitRetailCategory(question);
+  if (category) {
+    args.categoria = category;
     delete args.vinho_tranquilo;
     if (!fine) delete args.fino_mesa;
+    if (["SIDRA", "FILTRADO", "FRISANTE"].includes(category)
+      && !explicitRetailColors(question).length) delete args.tipo;
   } else if (fine || still || /\bAPENAS\s+VINHOS?\b/.test(q)) {
     args.categoria = "VINHO";
     if (still) args.vinho_tranquilo = true;
@@ -125,7 +130,7 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
   const colors = explicitRetailColors(question);
   if (colors.length === 1) {
     args.tipo = `VINHO ${colors[0]}`;
-    if (/\bVINHOS?\b/.test(q) && !/\bESPUMANTES?\b/.test(q)) args.categoria = "VINHO";
+    if (/\bVINHOS?\b/.test(q) && !category) args.categoria = "VINHO";
     else args.categoria ??= "VINHO";
   } else if (args.tipo && /^(?:VINHO )?(?:BRANCO|TINTO|ROSE|OUTROS)$/.test(norm(args.tipo))) {
     args.tipo = `VINHO ${retailWineColor(args.tipo)}`;
@@ -259,11 +264,12 @@ export function matchesRetailScope(row: Args, args: Args): boolean {
   const entityText = ` ${words(`${row.MARCA ?? ""} ${row["DESCRICAO COMPLETA"] ?? ""}`)} `;
   if (Array.isArray(args.exclude_entities) && args.exclude_entities.some((name: unknown) => words(name) && entityText.includes(` ${words(name)} `))) return false;
   const sparkling = /ESPUMANTE|FRISANTE/.test(`${norm(row.CATEGORIA)} ${type} ${description}`);
+  if (args.categoria && retailBeverageCategory(row) !== norm(args.categoria)) return false;
   if (args.vinho_tranquilo && sparkling) return false;
   if (norm(args.categoria) === "VINHO") {
     const wine = norm(row.CATEGORIA) === "VINHO" || Boolean(retailWineColor(type)) || /^VINHO\b/.test(description);
     if (!wine || sparkling || /^(?:COQUETEL|LICOR|BEBIDA MISTA)\b/.test(description)) return false;
-  } else if (norm(args.categoria) === "ESPUMANTE" && !sparkling) return false;
+  }
   for (const [arg, column] of [["fino_mesa", "FINO / MESA"], ["nac_imp", "NAC / IMP"],
     ["pais_origem", "PAIS DE ORIGEM"], ["fabricante", "FABRICANTE"], ["marca", "MARCA"]] as const) {
     if (args[arg] && !norm(row[column]).includes(norm(args[arg]))) return false;
@@ -273,6 +279,7 @@ export function matchesRetailScope(row: Args, args: Args): boolean {
 
 export function formatRetailScopeDetails(args: Args): string {
   const parts = [
+    args.categoria ? `categoria: ${args.categoria}` : "",
     args.tipo ? `cor/tipo: ${args.tipo}` : "",
     args.pais_origem ? `origem: ${args.pais_origem}` : "",
     args.fino_mesa ? String(args.fino_mesa) : "",

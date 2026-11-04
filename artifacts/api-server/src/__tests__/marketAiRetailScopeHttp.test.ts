@@ -169,6 +169,65 @@ const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_arg
 
 const remainingQuestion = "Mostrar os demais SKUs deste mesmo recorte.";
 
+describe("Retail beverage category separation over HTTP", () => {
+  const prepare = () => {
+    state.rows = [
+      row(1, "PURO ALFA", 80, { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO BRUT", "FINO / MESA": "VINHO ESPUMANTE", "DESCRICAO COMPLETA": "ESPUMANTE PURO ALFA BRUT", GARRAFAS: "10" }),
+      row(2, "PURO BETA", 80, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE BRUT", "FINO / MESA": "VINHO ESPUMANTE", "DESCRICAO COMPLETA": "ESPUMANTE PURO BETA BRUT", GARRAFAS: "30" }),
+      row(3, "CLARA", 80, { CATEGORIA: "ESPUMANTE", TIPO: "OUTROS", "FINO / MESA": "ESPUMANTE", "DESCRICAO COMPLETA": "SIDRA CLARA 660ML", GARRAFAS: "9000" }),
+      row(4, "DOCE", 80, { CATEGORIA: "ESPUMANTE", TIPO: "OUTROS", "FINO / MESA": "ESPUMANTE", "DESCRICAO COMPLETA": "ESPUMANTE FILTRADO DOCE 660ML", GARRAFAS: "9000" }),
+      row(5, "MACA", 80, { CATEGORIA: "SIDRA", TIPO: "OUTROS", "FINO / MESA": "SIDRA", "DESCRICAO COMPLETA": "SIDRA MACA 660ML" }),
+      row(6, "SUAVE", 80, { CATEGORIA: "VINHO", TIPO: "VINHO BRANCO", "FINO / MESA": "Vinho de Mesa", "DESCRICAO COMPLETA": "FILTRADO SUAVE 660ML" }),
+    ];
+    state.monthlyRows = state.rows.map(item => monthlyRow(item.id, item.MARCA, 80, {
+      CATEGORIA: item.CATEGORIA, TIPO: item.TIPO, "FINO / MESA / SIDRA": item["FINO / MESA"],
+      "Nome SKU": item["DESCRICAO COMPLETA"], GARRAFAS: item.GARRAFAS,
+      FATURAMENTO: String(80 * Number(item.GARRAFAS)), LITROS: String(0.75 * Number(item.GARRAFAS)), CX9L: String(Number(item.GARRAFAS) / 12),
+    }));
+  };
+  it.each(["consolidated", "monthly"])("excludes sidra and filtrado before ranking and calculating shares in %s", async source => {
+    prepare();
+    state.proposed = { group_by: "marca", categoria: "ESPUMANTE" };
+    const response = await ask(`Principais marcas de espumantes nacionais por volume${source === "monthly" ? " da última base disponível" : ""}`);
+    expect(response.body.answer).toContain("1. PURO BETA");
+    expect(response.body.answer).toContain("75.0% vol");
+    expect(response.body.answer).toContain("25.0% vol");
+    expect(response.body.answer).not.toMatch(/CLARA|DOCE|MACA|SUAVE/);
+    expect(response.body.answer).toContain(source === "monthly" ? "Retail mensal · 09/2026" : "consolidado de 24 meses");
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0].p_receipt.evidence.retail_scope_checks[0]).toMatchObject({ pre_query_ok: true, post_query_ok: true });
+  });
+  it.each(["consolidated", "monthly"])("excludes incompatible beverages from sparkling SKUs in %s", async source => {
+    prepare();
+    state.proposedTool = "search_retail_products";
+    state.proposed = { categoria: "ESPUMANTE", order_by: "volume_desc" };
+    const response = await ask(`Quais os SKUs de espumantes${source === "monthly" ? " da última base disponível" : ""}?`);
+    expect(response.body.answer).toContain("PURO BETA");
+    expect(response.body.answer).not.toMatch(/CLARA|DOCE|MACA|SUAVE/);
+    expect(response.body.answer.match(/\*\*\d+\. /g)).toHaveLength(2);
+    expect(state.commits).toHaveLength(1);
+  });
+  it.each([["sidras", "SIDRA", "CLARA", "MACA"], ["filtrados", "FILTRADO", "DOCE", "SUAVE"]])(
+    "can explicitly query %s despite inconsistent source category labels", async (word, category, first, second) => {
+      prepare();
+      state.proposed = { group_by: "marca", categoria: "ESPUMANTE" };
+      const response = await ask(`Quais as principais marcas de ${word}?`);
+      expect(response.body.answer).toContain(first);
+      expect(response.body.answer).toContain(second);
+      expect(response.body.answer).not.toContain("PURO");
+      expect(lastArgs()).toMatchObject({ categoria: category });
+      expect(state.rows[3].CATEGORIA).toBe("ESPUMANTE");
+    },
+  );
+  it("keeps the categories separate in an unfiltered category ranking", async () => {
+    prepare(); state.proposed = { group_by: "categoria" };
+    const response = await ask("Quais as principais categorias?");
+    expect(response.body.answer).toContain("SIDRA");
+    expect(response.body.answer).toContain("FILTRADO");
+    expect(response.body.answer).toMatch(/ESPUMANTE.*0\.2% vol/);
+  });
+});
+
 describe("Retail color HTTP regression and pre-delivery double check", () => {
   afterEach(() => vi.restoreAllMocks());
   it.each([["brancos", "BRANCO"], ["tintos", "TINTO"], ["rosés", "ROSE"]])(

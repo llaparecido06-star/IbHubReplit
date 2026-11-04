@@ -88,6 +88,24 @@ de entregar, usando validação determinística e filtros físicos por registro.
 Preserve os avisos existentes de ausência, conflito de identidade e cobertura
 parcial. Essa proteção não modifica a política de cobrança por dados entregues.
 
+## Sidra e filtrado não são espumantes
+
+Trate SIDRA e FILTRADO separadamente de ESPUMANTE, também nos denominadores
+e rankings por categoria. Não reclassifique por marca. A descrição e os
+campos físicos de classificação podem revelar essas identidades mesmo quando
+a categoria original diz ESPUMANTE; preserve os registros e sua proveniência.
+“Não filtrado” não identifica a categoria de bebida FILTRADO.
+
+**Why:** O usuário confirmou que sidra e filtrado são produtos diferentes de
+espumante. A inspeção somente leitura confirmou descrições de FILTRADO sob
+ESPUMANTE na base mensal e sob VINHO no consolidado.
+
+**How to apply:** Faça a separação na consulta, antes de agregar, sem corrigir
+a fonte. Consultas específicas dessas bebidas não podem depender apenas de
+igualdade com a categoria original. Evidências conflitantes não permitem
+escolher silenciosamente uma das identidades.
+
+
 **How to apply:** Mantenha separadas dimensão, descrição e faixa de preço nos
 novos pedidos e acompanhamentos. Na auditoria, não elimine um alerta real de
 descrição ou dimensão ao corrigir um falso alerta de país.
