@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useAdminAccess } from "@/context/AdminAccessContext";
 import type { OmiePaymentRow } from "@/services/omieApi";
+import { OmieHistoricalBatches } from "@/components/admin/OmieHistoricalBatches";
+import { OmieAutomationControl } from "@/components/admin/OmieAutomationControl";
 import {
   fetchOmieOverview, fetchOmiePreview, startOmiePreview,
   OmieApiError, OmieOverview, OmiePreview, OmiePreviewResult,
@@ -128,6 +131,12 @@ function newId() {
 }
 
 export function OmieFinancePreview() {
+  const access = useAdminAccess();
+  if (access.isLoading || !(access.is_super_admin || access.permissions.includes("finance.read"))) return null;
+  return <OmieFinancePreviewInner />;
+}
+
+function OmieFinancePreviewInner() {
   const [overview, setOverview] = useState<OmieOverview | null>(null);
   const [preview, setPreview] = useState<OmiePreview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -235,7 +244,7 @@ export function OmieFinancePreview() {
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#c9a84c]"><Lock className="w-3.5 h-3.5" /> Somente leitura</div>
           <h2 className="text-lg font-black mt-1">Prévia de conciliação Omie</h2>
-          <p className="text-xs text-slate-300 mt-0.5 max-w-xl">Auditoria que consulta Stripe e Omie sem alterar os provedores. Esta integração ainda não criou contas, clientes, lançamentos ou notas fiscais no Omie. A sincronização automática permanece desligada.</p>
+          <p className="text-xs text-slate-300 mt-0.5 max-w-xl">Auditoria que consulta Stripe e Omie sem alterar os provedores. Esta integração ainda não criou contas, clientes, lançamentos ou notas fiscais no Omie. O estado real da automação de novas vendas está no controle abaixo.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => void load()} disabled={loading} className="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 disabled:opacity-50" data-testid="button-omie-reload">
@@ -265,11 +274,11 @@ export function OmieFinancePreview() {
                 <div className="flex gap-2 flex-wrap">
                   <Pill tone={overview.available.omie ? "ok" : "bad"}>Omie {overview.available.omie ? "configurado" : "indisponível"}</Pill>
                   <Pill tone={overview.available.stripe ? "ok" : "bad"}>Stripe {overview.available.stripe ? "configurado" : "indisponível"}</Pill>
-                  <Pill tone="mute">Sincronização automática: desligada</Pill>
+                  <Pill tone="mute">Política padrão: automática após validação (estado real no controle abaixo)</Pill>
                 </div>
               </div>
               <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-4 text-xs text-slate-700 space-y-1" data-testid="card-omie-proposal">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 mb-1">Regras definidas · importação e automação ainda não ativadas</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 mb-1">Regras definidas · ativação controlada abaixo</div>
                 <div>Conta intermediária exclusiva: <b>{overview.configuration.clearingAccount.name}</b>. A prévia verifica seu cadastro no Omie.</div>
                 <div>Usar a categoria existente <b>{overview.configuration.revenueCategory.code} {overview.configuration.revenueCategory.name}</b>.</div>
                 {overview.configuration.feeCategory && <div>Taxas: <b>{overview.configuration.feeCategory.code} {overview.configuration.feeCategory.name}</b>.</div>}
@@ -324,6 +333,7 @@ export function OmieFinancePreview() {
           </>
         )}
       </div>
+      <div className="px-5 pb-5"><OmieAutomationControl preview={preview} /><OmieHistoricalBatches preview={preview?.status === "ready" ? preview : null} /></div>
     </section>
   );
 }

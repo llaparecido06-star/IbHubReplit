@@ -2,6 +2,9 @@ import { OMIE_CONFIGURATION } from "./omieFinanceConfig.js";
 export { OMIE_CONFIGURATION };
 export type OmieConfiguration = typeof OMIE_CONFIGURATION;
 export interface OmiePaymentRow {
+  omieClientId?: number | null;
+  existingOmieTitleId?: number | null;
+  manualCandidates?: { id: number; amountCents: number; status: string; date: string | null; reference: string | null }[];
   paymentId: string; customerId: string | null; invoiceIds: string[]; profileId: string | null;
   purchaseType: "subscription" | "annual_onetime" | "credit_pack" | "unknown";
   planCode: string | null; billingInterval: "month" | "year" | null;
@@ -15,6 +18,7 @@ export interface OmiePaymentRow {
   blockers: string[];
 }
 export interface OmiePreviewResult {
+  financialContext?: { merchantId: string; companyFingerprint: string; clearingAccountId: number };
   version: 1; asOf: string; complete: boolean; readOnly: true; automaticSyncEnabled: false;
   configuration: OmieConfiguration;
   sources: {

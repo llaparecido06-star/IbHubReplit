@@ -5,6 +5,8 @@ import { enqueueArtifact } from "../lib/artifactQueue.js";
 import { omiePreviewDb } from "../lib/omiePreview.js";
 import { OMIE_PREVIEW_JOB, OMIE_PREVIEW_TTL_MS, previewDto } from "../lib/omiePreviewJobs.js";
 import { OMIE_CONFIGURATION } from "../lib/omiePreviewTypes.js";
+import { makeOmieBatchesRouter } from "./omieBatches.js";
+import { makeOmieAutomationRouter } from "./omieAutomation.js";
 const uuid = z.string().uuid();
 interface RouteDependencies {
   db?: ReturnType<typeof omiePreviewDb>;
@@ -15,6 +17,8 @@ interface RouteDependencies {
 }
 export function makeOmieFinanceRouter(deps: RouteDependencies = {}) {
   const router = Router();
+  router.use(makeOmieBatchesRouter(deps));
+  router.use(makeOmieAutomationRouter(deps));
   const configured = deps.configured ?? (() => ({
     omie: Boolean(process.env.OMIE_APP_KEY && process.env.OMIE_APP_SECRET),
     stripe: Boolean(process.env.STRIPE_NEW_SECRET_KEY),

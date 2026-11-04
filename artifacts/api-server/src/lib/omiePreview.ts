@@ -1,8 +1,9 @@
 import type Stripe from "stripe";
+import { createHash } from "node:crypto";
 import { stripeClient, NEW_STRIPE_ACCOUNT_ID, NEW_STRIPE_PRICES, type StripeAccount } from "./stripeAccounts.js";
 import { createSupabaseClient } from "./supabase.js";
 import { config } from "./config.js";
-import { createOmieReader, OmieReadError, normalizeDocument, matchOmieClient, matchOmiePayment, type OmieRecord, type OmieResource } from "./omieReadOnly.mjs";
+import { createOmieReader, OmieReadError, normalizeDocument, matchOmieClient, matchOmiePayment, omiePaymentIntegrationCode, type OmieRecord, type OmieResource } from "./omieReadOnly.mjs";
 import { OMIE_CONFIGURATION, type OmiePreviewResult, type OmiePaymentRow } from "./omiePreviewTypes.js";
 import { operatorConfirmedOmieCompany, planOmieClearingAccount, verifiedOmieFeeCategory } from "./omieFinanceConfig.js";
 
@@ -12,6 +13,8 @@ export function omiePreviewDb() {
 }
 type ProfileLink = { id: string; full_name: string | null; stripe_new_customer_id: string };
 interface Dependencies {
+  /** Automation reads one captured payment, never the legacy account/history window. */
+  paymentId?: string;
   read?: (resource: OmieResource) => Promise<OmieRecord[]>;
   stripeFor?: (account: StripeAccount) => Stripe;
   profiles?: (customerIds: string[]) => Promise<ProfileLink[]>;
@@ -91,15 +94,25 @@ export async function buildOmiePreview(deps: Dependencies = {}): Promise<OmiePre
     return rows;
   }
   let newStripe: Stripe | undefined, charges: Stripe.Charge[] = [];
+  const clearing = planOmieClearingAccount(omie.accounts ?? []);
+  const clearingRecord = clearing.action === "reuse" ? omie.accounts?.find(a => a.nCodCC === clearing.id) : null;
+  if (company && clearing.action === "reuse" && clearingRecord?.cobr_sn === "N"
+    && clearingRecord.bol_sn === "N" && clearingRecord.pix_sn === "N") result.financialContext = {
+    merchantId: NEW_STRIPE_ACCOUNT_ID,
+    companyFingerprint: createHash("sha256").update(normalizeDocument(company.cnpj)).digest("hex"),
+    clearingAccountId: clearing.id,
+  };
   const merchants = new Set<string>();
-  for (const account of ["new", "legacy"] as const) {
+  for (const account of (deps.paymentId ? ["new"] : ["new", "legacy"]) as StripeAccount[]) {
     try {
       checkDeadline();
       const stripe = stripeFor(account), identity = await stripe.accounts.retrieve(null);
       if (merchants.has(identity.id)) throw new OmieReadError("duplicate_merchant_configuration");
       merchants.add(identity.id);
       if (account === "new" && identity.id !== NEW_STRIPE_ACCOUNT_ID) throw new OmieReadError("merchant_identity_mismatch");
-      const all = await collect(stripe.charges.list({ limit: 100, created: { lte: cutoff }, expand: ["data.balance_transaction"] }));
+      const all = deps.paymentId
+        ? [await stripe.charges.retrieve(deps.paymentId, { expand: ["balance_transaction"] })]
+        : await collect(stripe.charges.list({ limit: 100, created: { lte: cutoff }, expand: ["data.balance_transaction"] }));
       const captured = all.filter(c => c.paid && c.captured && c.status === "succeeded" && c.amount > 0);
       const gross: Record<string, number> = {}, fees: Record<string, number> = {}, net: Record<string, number> = {};
       for (const c of captured) {
@@ -138,9 +151,12 @@ export async function buildOmiePreview(deps: Dependencies = {}): Promise<OmiePre
     result.unavailable.push({ source: "stripe_details", code: "review_batch_limit" }); return result;
   }
   let invoices: Stripe.Invoice[] | null = null, sessions: Stripe.Checkout.Session[] | null = null;
-  try { invoices = await collect(newStripe.invoices.list({ status: "paid", limit: 100, created: { lte: cutoff }, expand: ["data.payments"] })); }
+  const targetCustomer = deps.paymentId ? customerIds[0] : undefined;
+  try { invoices = await collect(newStripe.invoices.list({ status: "paid", limit: 100, created: { lte: cutoff }, expand: ["data.payments"],
+    ...(targetCustomer ? { customer: targetCustomer } : {}) })); }
   catch (e) { result.unavailable.push({ source: "stripe_invoices", code: safeCode(e) }); }
-  try { sessions = await collect(newStripe.checkout.sessions.list({ status: "complete", limit: 100, created: { lte: cutoff } })); }
+  try { sessions = await collect(newStripe.checkout.sessions.list({ status: "complete", limit: 100, created: { lte: cutoff },
+    ...(targetCustomer ? { customer: targetCustomer } : {}) })); }
   catch (e) { result.unavailable.push({ source: "stripe_checkout", code: safeCode(e) }); }
   const customers = new Map<string, Stripe.Customer | Stripe.DeletedCustomer>();
   const unavailableCustomers = new Set<string>();
@@ -204,6 +220,16 @@ export async function buildOmiePreview(deps: Dependencies = {}): Promise<OmiePre
     if (!balance) blockers.push("fees_unavailable");
     if (balance && balance.currency !== charge.currency) blockers.push("settlement_currency_differs");
     result.rows.push({
+      omieClientId: client.status === "matched" ? client.ids[0] ?? null : null,
+      existingOmieTitleId: financial.status === "existing" ? omie.receivables?.find(r =>
+        [omiePaymentIntegrationCode(charge.id), `ibhub:stripe:new:${charge.id}`, charge.id, paymentIntent, ...invoiceLinks.map(i => i.id)]
+          .some(ref => ref && (ref === r.codigo_lancamento_integracao || ref === r.numero_documento)))?.codigo_lancamento_omie ?? null : null,
+      manualCandidates: (omie.receivables ?? []).filter(r => r.codigo_cliente_fornecedor === client.ids[0]
+        && Math.round(Number(r.valor_documento) * 100) === charge.amount).map(r => ({
+          id: r.codigo_lancamento_omie!, amountCents: Math.round(Number(r.valor_documento) * 100),
+          status: r.status_titulo ?? "unknown", date: r.data_emissao ?? r.data_vencimento ?? null,
+          reference: r.codigo_lancamento_integracao ?? null,
+        })),
       paymentId: charge.id, customerId, invoiceIds: invoiceLinks.map(i => i.id), profileId: profile?.id ?? null,
       purchaseType, planCode, billingInterval,
       customerName, profileName: profile?.full_name ?? null, emailMasked: maskOmieEmail(email),

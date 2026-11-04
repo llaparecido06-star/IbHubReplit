@@ -93,7 +93,9 @@ function StatusBadge({ status, isCourtesy }: { status: string | null, isCourtesy
 
 export default function AdminFinanceiro() {
   const { t } = useTranslation();
-  const { is_super_admin, hasPermission } = useAdminAccess();
+  const { is_super_admin, hasPermission, permissions } = useAdminAccess();
+  // Raw check: finance.manage must never imply finance.read here.
+  const canReadFinance = is_super_admin || permissions.includes("finance.read");
   const canManageSubscriptions = hasPermission("finance.manage");
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<FinanceOverview | null>(null);
@@ -239,7 +241,7 @@ export default function AdminFinanceiro() {
                 {t("adm_grant_courtesy")}
               </button>
             )}
-            {hasPermission("finance.read") && (
+            {canReadFinance && (
               <button onClick={() => document.getElementById("omie-preview")?.scrollIntoView({ behavior: "smooth" })} className="flex items-center justify-center gap-2 bg-[#0d1b2a] text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-[#1b2d42] transition-colors" data-testid="button-goto-omie">
                 <Landmark className="w-4 h-4" /> Prévia Omie
               </button>
@@ -347,7 +349,7 @@ export default function AdminFinanceiro() {
           </div>
         )}
 
-        {hasPermission("finance.read") && <OmieFinancePreview />}
+        {canReadFinance && <OmieFinancePreview />}
       </div>
 
       {showModal && is_super_admin && (

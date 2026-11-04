@@ -13,6 +13,8 @@ const fields = new Set([
   "codigo_lancamento_omie", "numero_documento", "codigo_cliente_fornecedor",
   "valor_documento", "status_titulo", "codigo", "descricao", "conta_receita",
   "conta_inativa", "totalizadora", "nao_exibir", "nCodCC", "cCodCCInt", "tipo_conta_corrente", "codigo_banco",
+  "data_vencimento", "data_emissao", "id_conta_corrente", "codigo_categoria",
+  "cobr_sn", "bol_sn", "pix_sn",
 ]);
 export class OmieReadError extends Error {
   constructor(code) { super(code); this.code = code; }
@@ -64,6 +66,10 @@ export function createOmieReader({
   };
 }
 export const normalizeDocument = value => typeof value === "string" ? value.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+export function omiePaymentIntegrationCode(paymentId, kind = "title") {
+  if (!/^ch_[a-zA-Z0-9]+$/.test(paymentId ?? "") || !["title", "receipt", "fee"].includes(kind)) throw new OmieReadError("invalid_payment_reference");
+  return `IB${{ title: "T", receipt: "R", fee: "F" }[kind]}${createHash("sha256").update(`stripe:new:${paymentId}:${kind}`).digest("hex").slice(0, 17).toUpperCase()}`;
+}
 // Omie rejects ":" in external codes. Share the deterministic, account-scoped
 // alphanumeric code between real registration and the read-only reconciliation.
 export function omieCustomerIntegrationCode(account, customerId) {
@@ -102,7 +108,7 @@ export function matchOmieClient({ account, customerId, documents = [], email: cu
 export function matchOmiePayment(payment, clientMatch, receivables) {
   if (payment.account !== "new") return { status: "excluded", reason: "other_merchant" };
   if (payment.refunded || payment.disputed) return { status: "review", reason: "refund_or_dispute" };
-  const refs = new Set([`ibhub:stripe:new:${payment.id}`, payment.id, payment.paymentIntent, ...(payment.invoiceIds ?? [])].filter(Boolean));
+  const refs = new Set([omiePaymentIntegrationCode(payment.id), `ibhub:stripe:new:${payment.id}`, payment.id, payment.paymentIntent, ...(payment.invoiceIds ?? [])].filter(Boolean));
   const exact = receivables.filter(r => refs.has(r.codigo_lancamento_integracao) || refs.has(r.numero_documento));
   if (exact.length > 1) return { status: "review", reason: "multiple_financial_references" };
   if (exact.length) {

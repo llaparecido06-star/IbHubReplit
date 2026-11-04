@@ -10,6 +10,8 @@ export const OMIE_CONFIGURATION = {
   issueInvoices: false, generateCollections: false, automaticSyncEnabled: false,
   foreignOrUnknownCountry: "manual_review",
 } as const;
+// This object expresses approved policy/defaults, NOT the persisted runtime switch.
+// Only omie_finance_automation.mode='active' authorizes automatic stages.
 
 // Operator confirmation applies to this Omie company, not every future key.
 // Only a fingerprint is retained; never expose the underlying fiscal document.

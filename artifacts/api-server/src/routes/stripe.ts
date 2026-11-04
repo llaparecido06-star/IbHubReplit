@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import Stripe from "stripe";
+import { captureOmieSale } from "../lib/omieAutomation.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { GetStripeSalesCatalogResponse } from "@workspace/api-zod";
@@ -1065,6 +1066,14 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
     return;
   }
   const { account, stripe, event } = verified;
+  // Finance is a separate durable outbox, never an Omie call or a benefits prerequisite.
+  const journalFinance = async () => {
+    try { await captureOmieSale(account, event); return true; }
+    catch {
+      req.log.warn({ account, eventType: event.type }, "Financial journal unavailable; benefits processing is independent");
+      return false;
+    }
+  };
   let lease: { token: string; duplicate: boolean } | null = null;
 
   try {
@@ -1075,7 +1084,10 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       const targetUser = await resolveUserId(object.metadata?.supabase_user_id, customerId, account);
       if (targetUser) {
         lease = await claimStripeEvent(supabaseAdmin, account, event.id, targetUser);
-        if (lease.duplicate) { res.json({ received: true }); return; }
+        if (lease.duplicate) {
+          if (!await journalFinance()) { res.status(503).json({ error: "Financial journal pending provider retry" }); return; }
+          res.json({ received: true }); return;
+        }
       } else if (["checkout.session.completed", "checkout.session.async_payment_succeeded",
         "customer.subscription.updated", "customer.subscription.deleted", "invoice.payment_failed"].includes(event.type)) {
         throw new Error("Stripe customer not linked; retry after reconciliation.");
@@ -1453,10 +1465,16 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       account, eventType: event.type,
       errorType: err instanceof Error ? err.name : "unknown",
     }, "Stripe webhook processing failed; provider will retry");
+    // A captured payment can still require financial identity review while
+    // benefits await repair. Journal failure never replaces the original retry.
+    await journalFinance();
     res.status(500).json({ error: "Webhook handler error" });
     return;
   }
 
+  if (!await journalFinance()) {
+    res.status(503).json({ error: "Financial journal pending provider retry" }); return;
+  }
   res.json({ received: true });
 });
 

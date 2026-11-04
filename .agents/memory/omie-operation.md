@@ -124,7 +124,14 @@ importar indiscriminadamente os pagamentos anteriores.
 
 **How to apply:** Defina um corte explícito entre histórico e novas vendas
 antes da ativação; receber novamente um evento antigo não o transforma em
-uma venda nova. Valide conta intermediária, classificação de receitas e taxas,
+uma venda nova. O corte deve considerar tanto a criação do evento quanto a
+do pagamento capturado. Política de automação autorizada não equivale a rotina
+ativa: mantenha desligada até revisão final e confirmação nominal.
+Histórico, webhook e recuperação devem compartilhar a mesma identidade de
+pagamento e os mesmos estados recuperáveis; não criar importadores paralelos.
+Pausar não altera benefícios; retomar preserva o corte e não reenvia sozinho
+casos retidos ou com resultado incerto.
+Valide conta intermediária, classificação de receitas e taxas,
 titularidade empresarial e recuperação idempotente. A indisponibilidade do
 Omie não pode impedir os benefícios já pagos no ibhub.
 
@@ -155,3 +162,25 @@ com a instituição específica confirmada no catálogo, mantendo saldo zero.
 **How to apply:** Não invente banco, agência ou número de conta para preencher
 campos. Reconcilie a referência antes de repetir uma inclusão não confirmada
 e verifique o cadastro e os canais de cobrança desabilitados após a inclusão.
+
+## Aprovação histórica e resultados incertos
+
+A aprovação de um lote não autoriza repetir uma escrita financeira cujo
+resultado continua incerto. Reconcilie primeiro a referência no Omie;
+ausência inconclusiva não equivale a uma falha definitiva.
+
+**Why:** Uma resposta perdida pode ocorrer depois de o Omie ter registrado
+o lançamento. Reenviar sem prova pode duplicar receita ou taxa.
+
+**How to apply:** Preserve a intenção e os checkpoints duráveis por pagamento.
+Recuperação é explícita, com permissão atual do aprovador; não apague reservas
+nem trate respostas 5xx como garantia de que nada foi executado.
+
+Comparações e fingerprints de planos aprovados precisam ser independentes
+da ordem das chaves de objetos.
+
+**Why:** O JSONB reordena as chaves na persistência; comparar JSON textual
+sem canonicalização pode recusar toda execução após uma aprovação válida.
+
+**How to apply:** Canonicalize objetos antes de calcular fingerprints ou
+comparar snapshots financeiros, preservando a ordem de arrays significativos.

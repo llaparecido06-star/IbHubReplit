@@ -1,4 +1,8 @@
 import type { ArtifactHandler, ArtifactJob } from "./artifactQueue.js";
+import { OMIE_BATCH_JOB } from "./omieBatchModel.js";
+import { handleOmieHistoricalBatch } from "./omieBatchJobs.js";
+import { handleOmieAutomaticSale } from "./omieAutomationJobs.js";
+import { OMIE_AUTO_JOB } from "./omieAutomationModel.js";
 import { dailyUnlockJob } from "../jobs/dailyUnlock.js";
 import { welcomeEmailSweepJob } from "../jobs/welcomeEmailSweep.js";
 import { weeklyDigestJob } from "../jobs/weeklyDigest.js";
@@ -42,6 +46,8 @@ export const ARTIFACT_JOB_TYPES = {
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
 export const artifactHandlers: Record<string, ArtifactHandler> = {
   [OMIE_PREVIEW_JOB]: handleOmiePreview,
+  [OMIE_BATCH_JOB]: handleOmieHistoricalBatch,
+  [OMIE_AUTO_JOB]: handleOmieAutomaticSale,
   [OMIE_PREVIEW_RETENTION_JOB]: async () => { await cleanupOmiePreviews(); },
   [PAID_JOURNEY_JOB]: handlePaidSubscriberJourney,
   [CUSTOMER_COMMS_SCAN]: scanCustomerEngagement,
