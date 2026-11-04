@@ -127,3 +127,31 @@ antes da ativação; receber novamente um evento antigo não o transforma em
 uma venda nova. Valide conta intermediária, classificação de receitas e taxas,
 titularidade empresarial e recuperação idempotente. A indisponibilidade do
 Omie não pode impedir os benefícios já pagos no ibhub.
+
+## Classificação das taxas e confirmação empresarial
+
+O usuário escolheu a categoria existente “Tarifas Bancárias” para as taxas
+do Stripe e confirmou que o Stripe novo e o aplicativo Omie pertencem ao
+mesmo CNPJ.
+
+**Why:** A API Stripe não forneceu o CNPJ para a comparação fiscal, e a
+coincidência do nome empresarial sozinha não comprova titularidade.
+
+**How to apply:** Distinga a confirmação do responsável da verificação pelo
+provedor. Vincule essa confirmação à conta Stripe e à identidade fiscal
+Omie atuais; uma troca de credenciais ou empresa exige nova validação.
+Uma divergência explícita do provedor nunca pode ser ignorada por causa
+dessa confirmação anterior. Não crie outra categoria de taxas nem utilize
+Caixinha como conta Stripe.
+
+Na configuração de uma carteira intermediária, consulte a instituição no
+catálogo Omie pelo nome e pelo tipo de conta; a carteira virtual e a
+administradora podem ter códigos diferentes para o mesmo nome comercial.
+
+**Why:** O exemplo de inclusão da documentação usa o código de Caixinha,
+que não deve ser transportado para uma carteira Stripe. A inclusão funcionou
+com a instituição específica confirmada no catálogo, mantendo saldo zero.
+
+**How to apply:** Não invente banco, agência ou número de conta para preencher
+campos. Reconcilie a referência antes de repetir uma inclusão não confirmada
+e verifique o cadastro e os canais de cobrança desabilitados após a inclusão.

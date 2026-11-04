@@ -25,7 +25,8 @@ const data: Record<OmieResource, OmieRecord[]> = {
   clients: [{ codigo_cliente_omie: 1, cnpj_cpf: doc, email: "fixture@example.invalid" }],
   receivables: [{ codigo_cliente_fornecedor: 1, valor_documento: 100, status_titulo: "A VENCER",
     codigo_lancamento_integracao: "ibhub:stripe:new:ch_fixture" }],
-  categories: [{ codigo: "1.01.02", conta_receita: "S", conta_inativa: "N", totalizadora: "N" }],
+  categories: [{ codigo: "1.01.02", conta_receita: "S", conta_inativa: "N", totalizadora: "N" },
+    { codigo: "2.05.04", conta_receita: "N", conta_inativa: "N", totalizadora: "N" }],
   accounts: [{ nCodCC: 10, descricao: "Caixinha", inativo: "N" }],
 };
 function iterable(rows: unknown[]) {
@@ -68,6 +69,28 @@ describe("Omie reviewed read-only preview", () => {
       profileId: actor, document: { status: "historical" }, financialMatch: { status: "existing" } });
     expect(result.warnings).toContain("import_not_authorized");
     expect(result.warnings).toContain("clearing_account_to_create");
+    expect(result.sources.omie).toMatchObject({ feeCategoryVerified: true, clearingAccountVerified: false });
+    expect(result.warnings).not.toContain("fees_category_requires_review");
+    expect(result.warnings).not.toContain("fees_category_not_configured");
+  });
+  it("recognizes the dedicated active account without claiming financial import or bank payout", async () => {
+    const deps = setup();
+    deps.read.mockImplementation(async key => key === "accounts"
+      ? [{ nCodCC: 20, cCodCCInt: "IBHUBSTRIPENEW", descricao: "Stripe - ibhub", tipo_conta_corrente: "CV", codigo_banco: "920", inativo: "N" }]
+      : structuredClone(data[key]));
+    const result = await buildOmiePreview(deps);
+    expect(result.sources.omie?.clearingAccountVerified).toBe(true);
+    expect(result.warnings).not.toContain("clearing_account_to_create");
+    expect(result.warnings).not.toContain("existing_clearing_account_requires_review");
+    expect(result.warnings).toContain("import_not_authorized");
+    expect(result.sources.stripeNew?.payoutVerified).toBe(false);
+  });
+  it("warns about an unavailable fee category instead of silently falling back", async () => {
+    const deps = setup();
+    deps.read.mockImplementation(async key => key === "categories" ? [] : structuredClone(data[key]));
+    const result = await buildOmiePreview(deps);
+    expect(result.sources.omie?.feeCategoryVerified).toBe(false);
+    expect(result.warnings).toContain("fees_category_requires_review");
   });
   it("does not expose full email, documents or raw customer objects", async () => {
     const serialized = JSON.stringify(await buildOmiePreview(setup()));

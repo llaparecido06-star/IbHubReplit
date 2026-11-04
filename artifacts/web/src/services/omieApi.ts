@@ -8,6 +8,8 @@ export interface OmieConfiguration {
   version: 1;
   clearingAccount: { mode: "new_stripe_clearing"; name: string; integrationCode: string };
   revenueCategory: { code: string; name: string };
+  feeCategory?: { code: string; name: string };
+  financialImport?: { history: string; newSales: string };
   missingFiscalDocument: "pending_no_invoice";
   issueInvoices: false; generateCollections: false; automaticSyncEnabled: false;
   foreignOrUnknownCountry: "manual_review";
@@ -34,10 +36,13 @@ export interface OmiePreviewResult {
       receivableStatuses: Record<string, number>; receivablesWithIntegrationReference: number;
       clearingAccountCandidates: { id: number; description: string; active: boolean; integrationMatch: boolean }[];
       revenueCategoryVerified: boolean;
+      feeCategoryVerified?: boolean;
+      clearingAccountVerified?: boolean;
     };
     stripeNew?: {
       available: boolean; identityVerified: boolean; companyNameMatchesOmie: boolean | null;
       taxIdComparison: "not_available" | "matched" | "mismatch";
+      fiscalBinding?: "provider_verified" | "operator_confirmed" | "unverified" | "conflict";
       capturedPayments: number; grossByCurrency: Record<string, number>;
       feesByCurrency: Record<string, number>; netByCurrency: Record<string, number>; payoutVerified: false;
     };

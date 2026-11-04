@@ -1,11 +1,5 @@
-export const OMIE_CONFIGURATION = {
-  version: 1,
-  clearingAccount: { mode: "new_stripe_clearing", name: "Stripe — ibhub", integrationCode: "ibhub_stripe_new" },
-  revenueCategory: { code: "1.01.02", name: "Clientes - Serviços Prestados" },
-  missingFiscalDocument: "pending_no_invoice",
-  issueInvoices: false, generateCollections: false, automaticSyncEnabled: false,
-  foreignOrUnknownCountry: "manual_review",
-} as const;
+import { OMIE_CONFIGURATION } from "./omieFinanceConfig.js";
+export { OMIE_CONFIGURATION };
 export type OmieConfiguration = typeof OMIE_CONFIGURATION;
 export interface OmiePaymentRow {
   paymentId: string; customerId: string | null; invoiceIds: string[]; profileId: string | null;
@@ -29,10 +23,13 @@ export interface OmiePreviewResult {
       receivableStatuses: Record<string, number>; receivablesWithIntegrationReference: number;
       clearingAccountCandidates: { id: number; description: string; active: boolean; integrationMatch: boolean }[];
       revenueCategoryVerified: boolean;
+      feeCategoryVerified: boolean;
+      clearingAccountVerified: boolean;
     };
     stripeNew?: {
       available: boolean; identityVerified: boolean; companyNameMatchesOmie: boolean | null;
       taxIdComparison: "not_available" | "matched" | "mismatch";
+      fiscalBinding: "provider_verified" | "operator_confirmed" | "unverified" | "conflict";
       capturedPayments: number; grossByCurrency: Record<string, number>;
       feesByCurrency: Record<string, number>; netByCurrency: Record<string, number>; payoutVerified: false;
     };

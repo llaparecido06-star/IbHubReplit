@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { createOmieReader, matchOmieClient, matchOmiePayment, normalizeDocument } from "./omieReadOnly.mjs";
 import { openExternalSupabase } from "./externalSupabaseConnection.mjs";
+import { verifiedOmieFeeCategory, planOmieClearingAccount, operatorConfirmedOmieCompany } from "../../artifacts/api-server/src/lib/omieFinanceConfig.ts";
 const Stripe = createRequire(new URL("../../artifacts/api-server/package.json", import.meta.url))("stripe");
 const asOf = new Date(), cutoff = Math.floor(asOf.getTime() / 1000);
 const idOf = value => typeof value === "string" ? value : value?.id;
@@ -27,14 +28,15 @@ try {
     try {
       const rows = await read(source);
       configuration[source] = source === "categories"
-        ? { total: rows.length, activeRevenueLeaves: rows.filter(r => r.conta_receita === "S" && r.conta_inativa !== "S" && r.totalizadora !== "S" && r.nao_exibir !== "S").map(r => ({ code: r.codigo, description: r.descricao })) }
-        : { total: rows.length, active: rows.filter(r => r.inativo !== "S").map(r => ({
+        ? { total: rows.length, approvedFeeCategoryVerified: verifiedOmieFeeCategory(rows), activeRevenueLeaves: rows.filter(r => r.conta_receita === "S" && r.conta_inativa !== "S" && r.totalizadora !== "S" && r.nao_exibir !== "S").map(r => ({ code: r.codigo, description: r.descricao })) }
+        : { total: rows.length, approvedClearingAccountVerified: planOmieClearingAccount(rows).action === "reuse", active: rows.filter(r => r.inativo !== "S").map(r => ({
           code: r.nCodCC, description: r.descricao, type: r.tipo_conta_corrente,
           stripeLabel: /stripe/i.test(r.descricao ?? ""),
         })) };
     } catch (e) { report.unavailable.push({ source: `omie_${source}`, reason: e.code ?? "read_failed" }); }
   }
   report.sources.omie = {
+    operatorCompanyConfirmationApplies: operatorConfirmedOmieCompany(company),
     company: company.razao_social, companyTaxIdSuffix: normalizeDocument(company.cnpj).slice(-4),
     clients: clients.length, receivables: receivables.length,
     receivableStatuses: receivables.reduce((a, r) => { increment(a, r.status_titulo ?? "unknown"); return a; }, {}),

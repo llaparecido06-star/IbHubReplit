@@ -4,6 +4,7 @@ import { createSupabaseClient } from "./supabase.js";
 import { config } from "./config.js";
 import { createOmieReader, OmieReadError, normalizeDocument, matchOmieClient, matchOmiePayment, type OmieRecord, type OmieResource } from "./omieReadOnly.mjs";
 import { OMIE_CONFIGURATION, type OmiePreviewResult, type OmiePaymentRow } from "./omiePreviewTypes.js";
+import { operatorConfirmedOmieCompany, planOmieClearingAccount, verifiedOmieFeeCategory } from "./omieFinanceConfig.js";
 
 export function omiePreviewDb() {
   return createSupabaseClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY,
@@ -71,9 +72,12 @@ export async function buildOmiePreview(deps: Dependencies = {}): Promise<OmiePre
       })),
       revenueCategoryVerified: omie.categories.some(c => c.codigo === OMIE_CONFIGURATION.revenueCategory.code
         && c.conta_receita === "S" && c.conta_inativa !== "S" && c.totalizadora !== "S" && c.nao_exibir !== "S"),
+      feeCategoryVerified: verifiedOmieFeeCategory(omie.categories),
+      clearingAccountVerified: planOmieClearingAccount(omie.accounts).action === "reuse",
     };
     if (!result.sources.omie.revenueCategoryVerified) result.warnings.push("revenue_category_requires_review");
-    result.warnings.push(result.sources.omie.clearingAccountCandidates.length
+    if (!result.sources.omie.feeCategoryVerified) result.warnings.push("fees_category_requires_review");
+    if (!result.sources.omie.clearingAccountVerified) result.warnings.push(result.sources.omie.clearingAccountCandidates.length
       ? "existing_clearing_account_requires_review" : "clearing_account_to_create");
   }
   async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
@@ -109,13 +113,18 @@ export async function buildOmiePreview(deps: Dependencies = {}): Promise<OmiePre
         result.sources.stripeLegacy = { available: true, capturedPayments: captured.length, grossByCurrency: gross, excluded: true };
       } else {
         const companyTaxId = (identity.company as (Stripe.Account.Company & { tax_id?: string }) | undefined)?.tax_id;
+        const taxIdComparison = companyTaxId && company?.cnpj ? normalizeDocument(companyTaxId) === normalizeDocument(company.cnpj) ? "matched" : "mismatch" : "not_available";
+        const namesMatch = company ? (identity.company?.name ?? identity.business_profile?.name ?? "").trim().toUpperCase() === (company.razao_social ?? "").trim().toUpperCase() : null;
         result.sources.stripeNew = {
           available: true, identityVerified: true,
-          companyNameMatchesOmie: company ? (identity.company?.name ?? identity.business_profile?.name ?? "").trim().toUpperCase() === (company.razao_social ?? "").trim().toUpperCase() : null,
-          taxIdComparison: companyTaxId && company?.cnpj ? normalizeDocument(companyTaxId) === normalizeDocument(company.cnpj) ? "matched" : "mismatch" : "not_available",
+          companyNameMatchesOmie: namesMatch,
+          taxIdComparison,
+          fiscalBinding: taxIdComparison === "mismatch" || namesMatch === false ? "conflict"
+            : taxIdComparison === "matched" ? "provider_verified"
+            : company && namesMatch === true && operatorConfirmedOmieCompany(company) ? "operator_confirmed" : "unverified",
           capturedPayments: captured.length, grossByCurrency: gross, feesByCurrency: fees, netByCurrency: net, payoutVerified: false,
         };
-        if (result.sources.stripeNew.taxIdComparison !== "matched") result.warnings.push("merchant_fiscal_binding_requires_review");
+        if (["unverified", "conflict"].includes(result.sources.stripeNew.fiscalBinding)) result.warnings.push("merchant_fiscal_binding_requires_review");
         if (result.sources.stripeNew.companyNameMatchesOmie === false) result.warnings.push("merchant_company_name_mismatch");
         newStripe = stripe; charges = captured;
       }
@@ -209,7 +218,7 @@ export async function buildOmiePreview(deps: Dependencies = {}): Promise<OmiePre
   result.summary.missingDocuments = result.rows.filter(r => r.document.status === "missing").length;
   result.summary.manualCountryReview = result.rows.filter(r => r.country !== "BR").length;
   result.summary.uniqueProfileLinks = result.rows.filter(r => r.profileId).length;
-  result.warnings.push("bank_payout_not_verified", "fees_category_not_configured", "import_not_authorized");
+  result.warnings.push("bank_payout_not_verified", "import_not_authorized");
   result.complete = result.unavailable.length === 0;
   return result;
 }

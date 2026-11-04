@@ -1,5 +1,6 @@
 export type OmieResource = "companies" | "clients" | "receivables" | "categories" | "accounts";
 export interface OmieRecord {
+  codigo_banco?: string;
   codigo_cliente_omie?: number; codigo_cliente_integracao?: string; cnpj_cpf?: string;
   email?: string; razao_social?: string; cnpj?: string; inativa?: string; inativo?: string;
   nome_fantasia?: string; codigo_lancamento_integracao?: string; codigo_lancamento_omie?: number;

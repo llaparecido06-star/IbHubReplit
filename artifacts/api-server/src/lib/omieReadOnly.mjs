@@ -12,7 +12,7 @@ const fields = new Set([
   "cnpj", "inativa", "inativo", "nome_fantasia", "codigo_lancamento_integracao",
   "codigo_lancamento_omie", "numero_documento", "codigo_cliente_fornecedor",
   "valor_documento", "status_titulo", "codigo", "descricao", "conta_receita",
-  "conta_inativa", "totalizadora", "nao_exibir", "nCodCC", "cCodCCInt", "tipo_conta_corrente",
+  "conta_inativa", "totalizadora", "nao_exibir", "nCodCC", "cCodCCInt", "tipo_conta_corrente", "codigo_banco",
 ]);
 export class OmieReadError extends Error {
   constructor(code) { super(code); this.code = code; }

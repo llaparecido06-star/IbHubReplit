@@ -42,6 +42,7 @@ const REASONS: Record<string, string> = {
   fees_unavailable: "Taxa do Stripe indisponível",
   fees_incomplete: "Taxas do Stripe incompletas",
   fees_category_not_configured: "Categoria de despesa para taxas ainda não definida",
+  fees_category_requires_review: "Tarifas Bancárias não encontrada como categoria de despesa ativa; revisar",
   bank_payout_not_verified: "Repasse bancário não verificado",
   profile_link_missing: "Sem perfil ibhub vinculado",
   profile_link_ambiguous: "Mais de um perfil ibhub possível",
@@ -268,9 +269,11 @@ export function OmieFinancePreview() {
                 </div>
               </div>
               <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-4 text-xs text-slate-700 space-y-1" data-testid="card-omie-proposal">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 mb-1">Escolhas propostas (não aplicadas)</div>
-                <div>Criar conta intermediária <b>{overview.configuration.clearingAccount.name}</b> para o Stripe.</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 mb-1">Regras definidas · importação e automação ainda não ativadas</div>
+                <div>Conta intermediária exclusiva: <b>{overview.configuration.clearingAccount.name}</b>. A prévia verifica seu cadastro no Omie.</div>
                 <div>Usar a categoria existente <b>{overview.configuration.revenueCategory.code} {overview.configuration.revenueCategory.name}</b>.</div>
+                {overview.configuration.feeCategory && <div>Taxas: <b>{overview.configuration.feeCategory.code} {overview.configuration.feeCategory.name}</b>.</div>}
+                <div>Histórico: aprovação explícita por lote. Novas vendas: automação somente após validação e ativação.</div>
                 <div>Clientes verificados sem CPF/CNPJ poderão ser cadastrados depois, pendentes de dados fiscais, sem nota.</div>
                 <div>País de cobrança estrangeiro ou desconhecido exige revisão manual.</div>
                 <div>Stripe legado pertence a outra empresa e fica excluído.</div>
@@ -352,6 +355,8 @@ function ResultView({ r }: { r: OmiePreviewResult }) {
             <div>Com referência de integração: {omie.receivablesWithIntegrationReference}</div>
             <div>Status: {Object.entries(omie.receivableStatuses).map(([k, v]) => `${k} ${v}`).join(", ") || "nenhum"}</div>
             <div>Categoria de receita: {omie.revenueCategoryVerified ? "verificada" : "não encontrada"}</div>
+            <div>Categoria de taxas: {omie.feeCategoryVerified === undefined ? "gere uma nova prévia para verificar" : omie.feeCategoryVerified ? "Tarifas Bancárias verificada" : "revisão necessária"}</div>
+            <div>Conta intermediária: {omie.clearingAccountVerified === undefined ? "gere uma nova prévia para verificar" : omie.clearingAccountVerified ? "verificada" : "revisão necessária"}</div>
             <div>Contas candidatas: {omie.clearingAccountCandidates.length === 0 ? "nenhuma (conta proposta ainda não existe)" :
               omie.clearingAccountCandidates.map((c) => `${c.description}${c.active ? "" : " (inativa)"}${c.integrationMatch ? " (código confere)" : ""}`).join("; ")}</div>
           </>}
@@ -363,6 +368,7 @@ function ResultView({ r }: { r: OmiePreviewResult }) {
               <Pill tone={stripeNew.identityVerified ? "ok" : "warn"}>Identidade {stripeNew.identityVerified ? "verificada" : "não verificada"}</Pill>
               <Pill tone={stripeNew.companyNameMatchesOmie === null ? "mute" : stripeNew.companyNameMatchesOmie ? "ok" : "warn"}>Razão social {stripeNew.companyNameMatchesOmie === null ? "sem comparação" : stripeNew.companyNameMatchesOmie ? "confere" : "diverge"}</Pill>
               <Pill tone={stripeNew.taxIdComparison === "matched" ? "ok" : stripeNew.taxIdComparison === "mismatch" ? "bad" : "mute"}>CNPJ {{ matched: "confere", mismatch: "diverge", not_available: "sem comparação" }[stripeNew.taxIdComparison]}</Pill>
+              {stripeNew.fiscalBinding === "operator_confirmed" && <Pill tone="ok">Mesmo CNPJ: confirmado pelo responsável, não pela API</Pill>}
             </div>
             <div>Pagamentos capturados: {stripeNew.capturedPayments}</div>
             <div className="flex gap-1">Bruto: <PerCurrency m={stripeNew.grossByCurrency} /></div>
