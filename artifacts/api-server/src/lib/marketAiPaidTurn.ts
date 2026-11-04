@@ -92,6 +92,7 @@ export interface MarketAiPaidTurnReceipt {
     tool_returned_data: boolean;
     executed_blocks: string[];
     retail_source_attempts?: RetailSourceAttempt[];
+    retail_scope_checks?: Array<{ block: number; pre_query_ok: boolean; post_query_ok: boolean; reasons: string[] }>;
     retail_temporal_attempts?: Array<{ block: number; source: string; year?: number; month?: number; status: string }>;
   };
   confirmation_plan_hash?: string;

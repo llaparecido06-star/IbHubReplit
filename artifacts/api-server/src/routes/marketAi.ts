@@ -23,7 +23,7 @@ import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
-import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
+import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, matchesRetailType, retailTypeQueryPattern, validateRetailScopeConstraints, validateRetailScopeExecution, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
@@ -3214,18 +3214,7 @@ export function inferRetailNamedProductPriceQueries(question: string): RetailNam
 
 /** Retail snapshots mix values such as "VINHO TINTO" and legacy "TINTO". */
 export function matchesRetailWineType(value: unknown, requested: unknown): boolean {
-  const normalize = (input: unknown) => stripAccents(String(input ?? ""))
-    .toUpperCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-  const actual = normalize(value);
-  const expected = normalize(requested);
-  if (!actual || !expected) return false;
-  if (expected.includes("TINTO")) return actual === "TINTO" || actual === "VINHO TINTO";
-  if (expected.includes("BRANCO")) return actual === "BRANCO" || actual === "VINHO BRANCO";
-  if (expected.includes("ROSE")) return actual === "ROSE" || actual === "VINHO ROSE";
-  if (expected.includes("OUTROS")) return actual === "OUTROS" || actual === "VINHO OUTROS";
-  return actual === expected;
+  return matchesRetailType(value, requested);
 }
 
 export interface RetailStructuredFollowUp {
@@ -3543,7 +3532,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           marca:        { type: "string" },
           fabricante:   { type: "string" },
           categoria:    { type: "string", enum: ["VINHO", "ESPUMANTE", "CHAMPAGNE", "SIDRA"] },
-          tipo:         { type: "string", enum: ["VINHO TINTO", "VINHO BRANCO", "VINHO OUTROS"] },
+          tipo:         { type: "string", enum: ["VINHO TINTO", "VINHO BRANCO", "VINHO ROSE", "VINHO OUTROS"] },
           fino_mesa:    { type: "string", enum: ["Vinho Fino", "Mesa"], description: "Classificação qualitativa do vinho" },
           pais_origem:  { type: "string" },
           nac_imp:      { type: "string", enum: ["Importado", "Nacional"] },
@@ -3569,7 +3558,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           group_by:     { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp", "tam_garrafa", "fino_mesa"] },
           marca:        { type: "string", description: "Marca específica para consultar seu preço médio. Use junto com group_by='marca' (ex.: 'Los Haroldos')." },
           categoria:    { type: "string", description: "VINHO | ESPUMANTE | CHAMPAGNE | SIDRA" },
-          tipo:         { type: "string", description: "VINHO TINTO | VINHO BRANCO | VINHO OUTROS (só para categoria=VINHO)" },
+          tipo:         { type: "string", description: "Cor do vinho: VINHO TINTO | VINHO BRANCO | VINHO ROSE | VINHO OUTROS. Branco/tinto/rosé são filtros de tipo, não marcas ou segmentos." },
           pais_origem:  { type: "string" },
           nac_imp:      { type: "string", description: "Importado | Nacional" },
           fino_mesa:    { type: "string", description: "Vinho Fino | Mesa — filtro para restringir o ranking" },
@@ -6890,7 +6879,7 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
 
     // ── Filtros de igualdade ───────────────────────────────────────────────
     if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
-    if (args.tipo)         q = (q as any).ilike('"TIPO"', args.tipo);
+    if (retailTypeQueryPattern(args.tipo)) q = (q as any).ilike('"TIPO"', retailTypeQueryPattern(args.tipo));
     if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
     if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
     if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
@@ -7042,7 +7031,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
     if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
     if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
     if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"', args.nac_imp);
-    if (args.tipo)        q = (q as any).ilike('"TIPO"', args.tipo);
+    if (retailTypeQueryPattern(args.tipo)) q = (q as any).ilike('"TIPO"', retailTypeQueryPattern(args.tipo));
     if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
     if (args.fino_mesa)   q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
     if (args.tam_garrafa) q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
@@ -7067,7 +7056,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
       if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
       if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
       if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"', args.nac_imp);
-      if (args.tipo)        q = (q as any).ilike('"TIPO"', args.tipo);
+      if (retailTypeQueryPattern(args.tipo)) q = (q as any).ilike('"TIPO"', retailTypeQueryPattern(args.tipo));
       if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
       if (args.fino_mesa)   q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
       if (args.tam_garrafa) q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
@@ -7206,8 +7195,8 @@ async function queryRetailStats(args: any): Promise<string> {
     if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',      args.categoria);
     if (args.pais_origem && !args.display_entity) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
     if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"',         args.nac_imp);
-    if (args.tipo && !/\bROSE\b/i.test(String(args.tipo))) {
-      q = (q as any).ilike('"TIPO"', args.tipo);
+    if (retailTypeQueryPattern(args.tipo)) {
+      q = (q as any).ilike('"TIPO"', retailTypeQueryPattern(args.tipo));
     }
     if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"',      `%${args.fabricante}%`);
     if (args.descricao)   q = (q as any).ilike('"DESCRICAO COMPLETA"', `%${args.descricao}%`);
@@ -10484,12 +10473,27 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       let retailToolArgs: Array<Record<string, unknown>> = [];
       let retailPlan: MarketAiExecutionPlan | null = null;
       let retailDynamicPlanInvalid = false;
+      const retailScopeChecks: Array<{ block: number; pre_query_ok: boolean; post_query_ok: boolean; reasons: string[] }> = [];
       const retailSourceAttempts: Array<RetailSourceAttempt & { block: number }> = [];
       const withRetailSources = async (args: Record<string, any>, block: number,
         execute: (args: any) => Promise<string>) => {
+        const plannedScope = structuredClone(args);
+        const reasons = validateRetailScopeConstraints(question, plannedScope);
+        const check = { block, pre_query_ok: reasons.length === 0, post_query_ok: false, reasons };
+        retailScopeChecks.push(check);
+        if (!check.pre_query_ok) return toolFailureMsg("Não foi possível validar os filtros solicitados antes da consulta.");
         const attempts: RetailSourceAttempt[] = [];
         const result = await retailMonthlyContext.execute(
-          { ...args, _retailSourceAttempts: attempts }, block, execute);
+          { ...structuredClone(args), _retailSourceAttempts: attempts }, block, async executedArgs => {
+            const executionReasons = validateRetailScopeExecution(plannedScope, executedArgs);
+            check.reasons.push(...executionReasons);
+            if (executionReasons.length) return toolFailureMsg("O recorte executado não corresponde aos filtros solicitados.");
+            const answer = await execute(executedArgs);
+            // Also catch a tool mutating the scope while reading its source.
+            check.reasons.push(...validateRetailScopeExecution(plannedScope, executedArgs));
+            check.post_query_ok = check.reasons.length === 0;
+            return answer;
+          });
         retailSourceAttempts.push(...attempts.map(attempt => ({ ...attempt, block })));
         return result;
       };
@@ -10663,6 +10667,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer,
       usedTools ? groundedToolResults : null,
     );
+    const retailScopeValidated = retailScopeChecks.length > 0
+      && retailScopeChecks.every(check => check.pre_query_ok && check.post_query_ok && !check.reasons.length);
+    const retailManifestBlocks: string[] = (retailPlan?.execution as any)?.required_blocks ?? [];
+    const retailManifestComplete = retailManifestBlocks.length > 0
+      && new Set(retailManifestBlocks).size === retailManifestBlocks.length
+      && retailManifestBlocks.length === groundedToolResults.length
+      && retailScopeChecks.length === retailManifestBlocks.length;
+    // Validate before sending/persisting any source data. A refused delivery
+    // remains a technical failure under the existing billing policy.
+    if (retailScopeChecks.some(check => check.reasons.length)
+      || (toolReturnedData && (!retailScopeValidated || retailDynamicPlanInvalid
+        || !retailManifestComplete))) {
+      aiAnswer = toolFailureMsg("Não foi possível confirmar que o resultado respeita o recorte solicitado. Nenhum dado foi entregue.");
+      toolReturnedData = false;
+    }
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -10712,8 +10731,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         && filtros.pais
         && filtros.direcao
         && retailRequiredBlocks.length > 0
+        && retailScopeChecks.every(check => check.pre_query_ok)
       ),
-       postQueryOk: !retailDynamicPlanInvalid && validateExecutedMarketBlocks(
+       postQueryOk: retailScopeValidated && !retailDynamicPlanInvalid && validateExecutedMarketBlocks(
         retailRequiredBlocks,
         groundedToolResults.map(
           (_result, index) => retailRequiredBlocks[index] ?? `${index + 1}:unexpected`,
@@ -10733,6 +10753,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       retailTurn.receipt.evidence.retail_source_attempts = retailSourceAttempts.sort((a, b) =>
         a.block - b.block || a.label.localeCompare(b.label));
     }
+    retailTurn.receipt.evidence.retail_scope_checks = retailScopeChecks;
     retailTurn.receipt.evidence.retail_temporal_attempts = retailMonthlyContext.attempts;
     if (retailTurn.receipt.charged) {
       const { ok: creditConsumed, credits_remaining, credits_total, replayed_answer } = await consumeIaCredit(

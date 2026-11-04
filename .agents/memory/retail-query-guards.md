@@ -71,6 +71,23 @@ de marcas, não uma consulta de preço médio de cada produto.
 mudava a dimensão da resposta e “apenas Chile” removia a designação anterior.
 Um país correto não prova que todo o recorte foi preservado.
 
+## Cor física e validação antes da entrega
+
+A cor deve ser obtida de TIPO, não deduzida da descrição ou de um nome
+comercial. Os snapshots reais misturam valores prefixados, cores isoladas e
+cor com estilo, como “VINHO BRANCO”, “BRANCO” e “BRANCO SECO”.
+Não deduza que BORDO/OUTROS são tintos nem confunda espumante branco com vinho
+tranquilo. Nomes comerciais contendo uma cor não impõem esse filtro.
+
+**Why:** O filtro textual exato excluía variantes legítimas de uma mesma cor;
+confiar apenas na proposta do modelo também permitia perder a cor solicitada.
+O usuário exigiu duplo check antes de a IA Retail entregar a resposta.
+
+**How to apply:** Confira o recorte antes de consultar e sua aplicação antes
+de entregar, usando validação determinística e filtros físicos por registro.
+Preserve os avisos existentes de ausência, conflito de identidade e cobertura
+parcial. Essa proteção não modifica a política de cobrança por dados entregues.
+
 **How to apply:** Mantenha separadas dimensão, descrição e faixa de preço nos
 novos pedidos e acompanhamentos. Na auditoria, não elimine um alerta real de
 descrição ou dimensão ao corrigir um falso alerta de país.

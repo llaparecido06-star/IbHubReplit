@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import supertest from "supertest";
 
@@ -146,6 +146,7 @@ import marketAiRouter, { extractSuggestions, finalizeRetailToolCall } from "../r
 import { isRetailLatestQuestion } from "../lib/marketAiRetailHistory.js";
 import { appendRetailRemainingOffer, isRetailRemainingQuestion, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
 import { selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
+import * as retailScope from "../lib/marketAiRetailScope.js";
 const app = express();
 app.use(express.json());
 app.use(marketAiRouter);
@@ -167,6 +168,107 @@ const row = (id: number, marca: string, price: number, extra: Record<string, any
 const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_args[0];
 
 const remainingQuestion = "Mostrar os demais SKUs deste mesmo recorte.";
+
+describe("Retail color HTTP regression and pre-delivery double check", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it.each([["brancos", "BRANCO"], ["tintos", "TINTO"], ["rosés", "ROSE"]])(
+    "ranks only %s, including source variants and the correct volume denominator", async (word, color) => {
+      state.proposed = { group_by: "marca", tipo: "VINHO", rank_by: "value" };
+      state.rows = [
+        row(1, "COR ALFA", 50, { TIPO: `VINHO ${color}`, GARRAFAS: "100" }),
+        row(2, "COR BETA", 50, { TIPO: color, GARRAFAS: "300" }),
+        row(3, "COR GAMA", 50, { TIPO: `${color} SECO`, GARRAFAS: "100" }),
+        row(4, "COR ERRADA", 50, { TIPO: color === "TINTO" ? "BRANCO" : "TINTO", GARRAFAS: "9000" }),
+        row(5, "ESPUMANTE EXCLUIDO", 50, { CATEGORIA: "ESPUMANTE", TIPO: `${color} BRUT` }),
+      ];
+      const response = await ask(`Quais são as marcas de vinhos ${word} mais vendidas em volume?`);
+      expect(response.status).toBe(200);
+      expect(response.body.answer).toContain("1. COR BETA");
+      expect(response.body.answer).toContain("60.0% vol");
+      expect(response.body.answer).toContain("COR GAMA");
+      expect(response.body.answer).not.toContain("COR ERRADA");
+      expect(response.body.answer).not.toContain("ESPUMANTE EXCLUIDO");
+      expect(response.body.answer).toContain(`cor/tipo: VINHO ${color}`);
+      expect(lastArgs()).toMatchObject({ tipo: `VINHO ${color}`, categoria: "VINHO", rank_by: "volume" });
+      expect(state.commits[0].p_receipt.evidence.retail_scope_checks)
+        .toEqual([expect.objectContaining({ pre_query_ok: true, post_query_ok: true, reasons: [] })]);
+      expect(state.credits).toBe(19);
+    },
+  );
+  it("changes white to red during a follow-up while retaining price and commercial filters", async () => {
+    state.proposed = { group_by: "marca", marca: "ALFA", result_kind: "ranking" };
+    state.rows = [
+      row(1, "ALFA", 80, { TIPO: "BRANCO" }),
+      row(2, "ALFA", 90, { TIPO: "TINTO" }),
+      row(3, "ALFA", 200, { TIPO: "TINTO" }),
+      row(4, "BETA", 80, { TIPO: "TINTO" }),
+    ];
+    await ask("Ranking das marcas de vinhos brancos nacionais até R$ 100");
+    expect(lastArgs()).toMatchObject({ tipo: "VINHO BRANCO", marca: "ALFA", preco_max: 100 });
+    const saved = structuredClone(state.filtros._lastMarketAiExecutionPlan);
+    state.proposed = { group_by: "marca", tipo: "VINHO BRANCO", marca: "BETA" };
+    await ask("E os tintos?");
+    expect(lastArgs()).toMatchObject({ tipo: "VINHO TINTO", marca: "ALFA", preco_max: 100, nac_imp: "Nacional" });
+    expect(saved.execution.tool_args[0].tipo).toBe("VINHO BRANCO");
+    await ask("E por volume?");
+    expect(lastArgs()).toMatchObject({ tipo: "VINHO TINTO", marca: "ALFA", preco_max: 100, rank_by: "volume" });
+  });
+  it("filters the latest monthly snapshot without mixing historical prices or red wines", async () => {
+    state.proposed = { group_by: "marca", tipo: "VINHO" };
+    state.monthlyRows = [
+      monthlyRow(1, "MENSAL BRANCO", 50, { TIPO: "BRANCO" }),
+      monthlyRow(2, "MENSAL TINTO", 60, { TIPO: "TINTO" }),
+    ];
+    state.rows = [row(3, "HISTORICO BRANCO", 999, { TIPO: "VINHO BRANCO" })];
+    const response = await ask("Quais são as marcas de vinhos brancos na última base disponível?");
+    expect(response.body.answer).toContain("Retail mensal · 09/2026");
+    expect(response.body.answer).toContain("MENSAL BRANCO");
+    expect(response.body.answer).not.toContain("MENSAL TINTO");
+    expect(response.body.answer).not.toContain("HISTORICO BRANCO");
+    expect(lastArgs()).toMatchObject({ tipo: "VINHO BRANCO", categoria: "VINHO" });
+    expect(state.commits[0].p_receipt.evidence.retail_scope_checks[0]).toMatchObject({ pre_query_ok: true, post_query_ok: true });
+  });
+  it.each(["consolidated", "monthly"])("applies color to SKU listings in %s, with full description and EAN", async source => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { tipo: "VINHO TINTO", order_by: "volume_desc" };
+    state.rows = [
+      row(1, "ALFA", 60, { TIPO: "BRANCO SUAVE", "DESCRICAO COMPLETA": "VINHO BRANCO ALFA SUAVE 750ML" }),
+      row(2, "BETA", 70, { TIPO: "TINTO", "DESCRICAO COMPLETA": "VINHO TINTO BETA 750ML" }),
+    ];
+    state.monthlyRows = [
+      monthlyRow(1, "ALFA", 61, { TIPO: "BRANCO", "Nome SKU": "VINHO BRANCO ALFA MENSAL 750ML" }),
+      monthlyRow(2, "BETA", 72, { TIPO: "TINTO" }),
+    ];
+    const response = await ask(`Quais os SKUs de vinhos brancos${source === "monthly" ? " da última base disponível" : ""}?`);
+    expect(response.body.answer).toContain("VINHO BRANCO ALFA");
+    expect(response.body.answer).toContain("EAN 7890000000001");
+    expect(response.body.answer).not.toContain("BETA");
+    expect(response.body.answer).toContain(source === "monthly" ? "Retail mensal · 09/2026" : "consolidado de 24 meses");
+    expect(state.commits).toHaveLength(1);
+  });
+  it("refuses a pre-query mismatch before reading Retail or delivering data", async () => {
+    state.proposed = { group_by: "marca" };
+    vi.spyOn(retailScope, "validateRetailScopeConstraints").mockReturnValue(["retail_scope_mismatch:tipo"]);
+    const response = await ask("Quais são os vinhos brancos mais vendidos?");
+    expect(response.body.answer).toContain("FALHA NA CONSULTA");
+    expect(state.queries.filter(query => query.table === "market_brasil_retail")).toHaveLength(0);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("withholds a result that fails the post-query check, without debiting", async () => {
+    state.proposed = { group_by: "marca" };
+    state.rows = [row(1, "DADO NAO DEVE SAIR", 50, { TIPO: "VINHO BRANCO" })];
+    vi.spyOn(retailScope, "validateRetailScopeExecution")
+      .mockReturnValueOnce([]).mockReturnValue(["retail_execution_mismatch:tipo"]);
+    const response = await ask("Quais são os vinhos brancos mais vendidos?");
+    expect(response.body.answer).toContain("FALHA NA CONSULTA");
+    expect(response.body.answer).not.toContain("DADO NAO DEVE SAIR");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+    expect(state.filtros._marketAiValidationReceipts.at(-1).evidence.retail_scope_checks[0])
+      .toMatchObject({ pre_query_ok: true, post_query_ok: false, reasons: ["retail_execution_mismatch:tipo"] });
+  });
+});
 
 beforeEach(() => {
   state.monthlyRows = []; state.monthlyFail = false;

@@ -1,5 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, retailHasExplicitVolume, previousRetailScopePlan } from "../lib/marketAiRetailScope.js";
+import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, retailHasExplicitVolume, previousRetailScopePlan, validateRetailScopeConstraints, validateRetailScopeExecution } from "../lib/marketAiRetailScope.js";
+
+describe("Retail wine color and scope double check", () => {
+  it.each([["brancos", "BRANCO"], ["tintos", "TINTO"], ["rosés", "ROSE"]])(
+    "materializes %s independently of a wrong model type", (word, color) => {
+      const args = { tipo: "VINHO", marca: "ALFA", pais_origem: "CHILE" };
+      const question = `Quais são os vinhos ${word} mais vendidos?`;
+      expect(validateRetailScopeConstraints(question, args)).toContain("retail_scope_mismatch:tipo");
+      applyRetailScopeConstraints(args, question);
+      expect(args).toMatchObject({ tipo: `VINHO ${color}`, categoria: "VINHO", marca: "ALFA", pais_origem: "CHILE" });
+      expect(validateRetailScopeConstraints(question, args)).toEqual([]);
+    },
+  );
+  it.each(["BRANCO", "VINHO BRANCO", "BRANCO SECO", "BRANCO SUAVE", "BRANCO DEMI SEC"])(
+    "accepts physical color variant %s without using the description", type => {
+      expect(matchesRetailScope(row({ TIPO: type, "DESCRICAO COMPLETA": "PRODUTO ALFA" }),
+        { tipo: "VINHO BRANCO", categoria: "VINHO" })).toBe(true);
+    },
+  );
+  it.each(["VINHO TINTO", "ROSE", "BRANCO E TINTO", "OUTROS", "", null])(
+    "never infers white from product text for type %s", type => {
+      expect(matchesRetailScope(row({ TIPO: type, "DESCRICAO COMPLETA": "VINHO BRANCO ALFA" }),
+        { tipo: "VINHO BRANCO", categoria: "VINHO" })).toBe(false);
+    },
+  );
+  it("separates wine and sparkling even when their color matches", () => {
+    expect(matchesRetailScope(row({ CATEGORIA: "ESPUMANTE", TIPO: "BRANCO BRUT",
+      "DESCRICAO COMPLETA": "ESPUMANTE ALFA" }), { categoria: "VINHO", tipo: "VINHO BRANCO" })).toBe(false);
+  });
+  it("does not classify a commercial name as color", () => {
+    const args = { marca: "Castelo Branco" };
+    applyRetailScopeConstraints(args, "Quais são os SKUs de Castelo Branco?");
+    expect(args).toEqual({ marca: "Castelo Branco" });
+    applyRetailScopeConstraints(args, "Quais os vinhos da empresa Castelo Branco mais vendidos?");
+    expect(args).toEqual({ marca: "Castelo Branco" });
+  });
+  it("detects lost color, changed price, and changed commercial scope after execution", () => {
+    const plan = { tipo: "VINHO BRANCO", marca: "ALFA", preco_max: 100 };
+    expect(validateRetailScopeExecution(plan, { ...plan, _retailPeriod: "09/2026" })).toEqual([]);
+    expect(validateRetailScopeExecution(plan, { tipo: "VINHO TINTO", marca: "BETA", preco_max: 200 }))
+      .toEqual(expect.arrayContaining(["retail_execution_mismatch:tipo", "retail_execution_mismatch:marca", "retail_execution_mismatch:preco_max"]));
+  });
+});
 
 const row = (extra: Record<string, unknown> = {}) => ({
   "PRECO RETAIL": "305,50", "TAM. EMBALAGEM": "750", "SEG PRECO RETAIL": "J",
