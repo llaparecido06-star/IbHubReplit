@@ -16,6 +16,7 @@ import MarketAiAccessGate from "@/components/MarketAiAccessGate";
 import { API_URL } from "@/constants/backendConfig";
 import { guardedFetch } from "@/services/api/_shared";
 import appColors from "@/constants/colors";
+import { MarketAiSessionRename } from "@/components/MarketAiSessionRename";
 
 interface Session {
   id:         string;
@@ -57,6 +58,8 @@ function MarketAIHistoryScreenInner() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<Session | null>(null);
+  useEffect(() => { setRenaming(null); setSessions([]); }, [session?.user.id]);
 
   const load = useCallback(async () => {
     if (!session?.access_token) {
@@ -123,11 +126,9 @@ function MarketAIHistoryScreenInner() {
           keyExtractor={s => s.id}
           contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: insets.bottom + 16 }}
           renderItem={({ item: s }) => (
-            <TouchableOpacity
-              style={styles.sessionCard}
-              onPress={() => openSession(s)}
-              activeOpacity={0.8}
-            >
+            <View style={styles.sessionCard}>
+              <TouchableOpacity onPress={() => openSession(s)} activeOpacity={0.8}
+                style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12 }}>
               <View style={styles.sessionIcon}>
                 <Feather name="cpu" size={18} color={colors.gold} />
               </View>
@@ -136,10 +137,19 @@ function MarketAIHistoryScreenInner() {
                 <Text style={styles.sessionDate}>{timeAgo(s.updated_at)}</Text>
               </View>
               <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
-            </TouchableOpacity>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setRenaming(s)} accessibilityRole="button"
+                accessibilityLabel={`Renomear conversa: ${s.title}`}
+                style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                <Feather name="edit-2" size={18} color={colors.gold} />
+              </TouchableOpacity>
+            </View>
           )}
         />
       )}
+      {renaming && session?.access_token ? <MarketAiSessionRename key={renaming.id} item={renaming}
+        token={session.access_token} onClose={() => setRenaming(null)}
+        onSaved={(id, title) => setSessions(items => items.map(item => item.id === id ? { ...item, title } : item))} /> : null}
     </View>
   );
 }

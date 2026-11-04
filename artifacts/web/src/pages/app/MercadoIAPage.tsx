@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "wouter";
 import { WalletSelector } from "@/components/WalletSelector";
 import { useCompanyWallets } from "@/hooks/useCompanyWallets";
+import { MarketAiHistoryRow } from "@/components/MarketAiHistoryRow";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -1604,13 +1605,9 @@ function MercadoIAPageInner() {
         {sessions.length === 0
           ? <div style={{ padding: "6px 12px 12px", fontSize: 12, color: MUTED }}>Nenhuma sessão ainda</div>
           : sessions.map(s => (
-            <button key={s.id} onClick={() => loadSession(s)} title={s.title}
-              style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 12px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", cursor: "pointer" }}
-              onMouseEnter={e => { if (sessionId !== s.id) e.currentTarget.style.backgroundColor = BG; }}
-              onMouseLeave={e => { if (sessionId !== s.id) e.currentTarget.style.backgroundColor = "transparent"; }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: sessionId === s.id ? GOLD : TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
-              <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{timeAgo(s.updated_at)}</div>
-            </button>
+            <MarketAiHistoryRow key={s.id} item={s} selected={sessionId === s.id} subtitle={timeAgo(s.updated_at)}
+              onOpen={() => loadSession(s)}
+              onSaved={(id, title) => setSessions(items => items.map(item => item.id === id ? { ...item, title } : item))} />
           ))
         }
       </div>
@@ -2116,10 +2113,9 @@ function MercadoIAPageInner() {
         <div style={{ flex: 1, overflowY: "auto" }}>
           <div style={{ padding: "10px 14px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>{t("market_ai_history")}</div>
           {sessions.map(s => (
-            <button key={s.id} onClick={() => loadSession(s)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 14px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", cursor: "pointer" }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: sessionId === s.id ? GOLD : TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
-              <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{timeAgo(s.updated_at)}</div>
-            </button>
+            <MarketAiHistoryRow key={s.id} item={s} selected={sessionId === s.id} subtitle={timeAgo(s.updated_at)}
+              onOpen={() => loadSession(s)}
+              onSaved={(id, title) => setSessions(items => items.map(item => item.id === id ? { ...item, title } : item))} />
           ))}
         </div>
       </div>

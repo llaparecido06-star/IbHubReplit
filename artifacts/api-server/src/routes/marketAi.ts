@@ -14,6 +14,7 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
+import marketAiSessionTitleRouter from "./marketAiSessionTitle.js";
 import { createHash, randomUUID } from "node:crypto";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import OpenAI from "openai";
@@ -9759,6 +9760,8 @@ router.get("/market-ai/credits", async (req: Request, res: Response): Promise<vo
 });
 
 // ── GET /market-ai/sessions ───────────────────────────────────────────────────
+
+router.use(marketAiSessionTitleRouter);
 
 router.get("/market-ai/sessions", async (req: Request, res: Response): Promise<void> => {
   try {

@@ -80,6 +80,8 @@ export * from "./legacyMessagePushResult";
 export * from "./legacyMessagePushResultSent";
 export * from "./legacyMessagePushResultSkipped";
 export * from "./listCorporateContractSummariesParams";
+export * from "./marketAiSessionTitle";
+export * from "./marketAiSessionTitleUpdate";
 export * from "./postImageUploadRequest";
 export * from "./postImageUploadResponse";
 export * from "./retailCoverageChange";

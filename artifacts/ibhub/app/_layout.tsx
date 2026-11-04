@@ -1,4 +1,6 @@
 import { initLocale } from "@/i18n";
+import { setBaseUrl } from "@workspace/api-client-react";
+import { API_URL } from "@/constants/backendConfig";
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -190,6 +192,7 @@ function MaintenanceGuard() {
 
 SplashScreen.preventAutoHideAsync();
 
+setBaseUrl(API_URL.replace(/\/api\/?$/, ""));
 const queryClient = new QueryClient();
 
 // Full-screen loading overlay shown on top of the (always-mounted) navigator while

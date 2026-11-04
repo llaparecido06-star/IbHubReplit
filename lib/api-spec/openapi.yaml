@@ -13,6 +13,33 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /market-ai/sessions/{id}:
+    patch:
+      operationId: renameMarketAiSession
+      summary: Rename a saved Market AI conversation owned by the authenticated user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketAiSessionTitleUpdate"
+      responses:
+        "200":
+          description: Updated title, without changing messages or credits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketAiSessionTitle"
+        "400": { description: Invalid title or identifier }
+        "401": { description: Authentication required }
+        "404": { description: Conversation not found or not owned by this user }
+        "503": { description: Unable to confirm the update }
   /stripe/sales-catalog:
     get:
       operationId: getStripeSalesCatalog
@@ -671,6 +698,22 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    MarketAiSessionTitleUpdate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Plain text title, trimmed on the server
+    MarketAiSessionTitle:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
     StripeSalesPlan:
       type: object
       required: [id, monthlyPriceId, monthlyCents, annualPriceId, annualCents]

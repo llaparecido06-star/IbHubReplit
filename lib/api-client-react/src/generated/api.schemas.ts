@@ -5,6 +5,20 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface MarketAiSessionTitleUpdate {
+  /**
+   * Plain text title, trimmed on the server
+   * @minLength 1
+   * @maxLength 120
+   */
+  title: string;
+}
+
+export interface MarketAiSessionTitle {
+  id: string;
+  title: string;
+}
+
 export interface StripeSalesPlan {
   id: string;
   monthlyPriceId: string;

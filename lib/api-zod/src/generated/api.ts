@@ -8,6 +8,28 @@
 import * as zod from "zod";
 
 /**
+ * @summary Rename a saved Market AI conversation owned by the authenticated user
+ */
+export const RenameMarketAiSessionParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const renameMarketAiSessionBodyTitleMax = 120;
+
+export const RenameMarketAiSessionBody = zod.object({
+  title: zod
+    .string()
+    .min(1)
+    .max(renameMarketAiSessionBodyTitleMax)
+    .describe("Plain text title, trimmed on the server"),
+});
+
+export const RenameMarketAiSessionResponse = zod.object({
+  id: zod.uuid(),
+  title: zod.string(),
+});
+
+/**
  * @summary Public checkout prices for new sales, without changing legacy contracts
  */
 
