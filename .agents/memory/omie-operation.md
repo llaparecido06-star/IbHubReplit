@@ -56,9 +56,10 @@ chave: consulta por um ID constante não substitui essa prova. Quando a API
 Stripe não fornecer CNPJ, coincidência de razão social não comprova vínculo
 fiscal.
 
-O usuário autorizou o cadastro/vínculo dos casos seguros, mas não lançamentos,
-notas, cobranças ou sincronização automática. CPF/CNPJ ausente pode permanecer
-como pendência apenas se a configuração do Omie permitir.
+Na etapa cadastral, o usuário autorizou o cadastro/vínculo dos casos seguros,
+sem lançamentos, notas, cobranças ou sincronização automática nessa etapa.
+CPF/CNPJ ausente pode permanecer como pendência apenas se a configuração do
+Omie permitir. A decisão posterior sobre automação financeira está abaixo.
 
 **Why:** A API rejeitou o cadastro brasileiro sem documento, mesmo com o
 faturamento bloqueado, e aceitou a inclusão após o responsável desativar a
@@ -108,3 +109,21 @@ documento original no campo apropriado e mantenha a revisão de duplicidades.
 Não force país brasileiro nem reutilize correspondência fiscal brasileira.
 Separe vínculo cadastral confirmado de validade fiscal comprovada: aceitar e
 persistir o NIF no Omie não significa validá-lo perante a autoridade fiscal.
+
+## Aprovação do histórico e automação de novas vendas
+
+O usuário escolheu “Aprovar histórico e automatizar novas vendas”.
+O histórico exige prévia e aprovação expressa do lote; novas vendas poderão
+ser registradas automaticamente após validar e configurar a operação.
+Exceções de identidade, duplicidade ou dados insuficientes exigem revisão.
+Isso não autoriza novas cobranças, emissão fiscal ou importação de receitas
+de outra empresa.
+
+**Why:** A escolha foi confirmada para reduzir o trabalho recorrente sem
+importar indiscriminadamente os pagamentos anteriores.
+
+**How to apply:** Defina um corte explícito entre histórico e novas vendas
+antes da ativação; receber novamente um evento antigo não o transforma em
+uma venda nova. Valide conta intermediária, classificação de receitas e taxas,
+titularidade empresarial e recuperação idempotente. A indisponibilidade do
+Omie não pode impedir os benefícios já pagos no ibhub.
