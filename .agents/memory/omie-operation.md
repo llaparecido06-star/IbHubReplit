@@ -135,6 +135,21 @@ Valide conta intermediária, classificação de receitas e taxas,
 titularidade empresarial e recuperação idempotente. A indisponibilidade do
 Omie não pode impedir os benefícios já pagos no ibhub.
 
+## Preparação fiscal com aprovação humana
+
+O responsável confirmou em 04/11/2026 que o cadastro fiscal existente foi
+validado pela contabilidade e deve orientar a integração do ibhub.
+A preparação deve aguardar revisão e emissão humana no Omie, sem duplicar
+o financeiro já registrado por pagamento.
+
+**Why:** O usuário quer que a venda chegue preparada ao Omie, mas que sua
+equipe dê o OK para emitir a nota. O cadastro existente por si só não era
+evidência de aprovação contábil; houve confirmação explícita.
+
+**How to apply:** Reutilize os parâmetros aprovados, sem inventar ou alterar
+tributação. Trate mudanças no cadastro como revisão, não como atualização
+automática de regras fiscais. Preparar OS não comprova emissão de NFS-e.
+
 ## Classificação das taxas e confirmação empresarial
 
 O usuário escolheu a categoria existente “Tarifas Bancárias” para as taxas

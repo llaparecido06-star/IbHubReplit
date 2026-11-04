@@ -57,6 +57,21 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
 
 export const fetchAutomation = (signal?: AbortSignal) =>
   request<{ control: AutomationControl; cases: AutomationCase[] }>("", {}, signal);
+export interface FiscalOrder {
+  id: string; payment_id: string; batch_id: string; status: "queued" | "processing" | "review" | "prepared";
+  attempted: boolean; order_id: number | null; code: string | null; updated_at: string;
+  lease_until: string | null;
+  history: AutomationEvent[];
+}
+export interface FiscalOverview {
+  mode: AutomationMode; service: { id: number; lc116: string; municipal: string };
+  orders: FiscalOrder[]; automaticEmission: false; generatesReceivable: false; historicalBackfill: false;
+}
+export const fetchFiscalOrders = (signal?: AbortSignal) => request<FiscalOverview>("/fiscal", {}, signal);
+export const recoverFiscalOrder = (id: string, requestId: string, signal?: AbortSignal) =>
+  request<{ order: FiscalOrder }>(`/fiscal/${encodeURIComponent(id)}/recover`, {
+    method: "POST", body: JSON.stringify({ request_id: requestId, confirm: "RECUPERAR PREPARACAO FISCAL" }),
+  }, signal);
 export const configureAutomation = (requestId: string, action: AutomationAction, previewId: string | null, signal?: AbortSignal) =>
   request<{ control: AutomationControl }>("/configure", { method: "POST", body: JSON.stringify(buildConfigureBody(requestId, action, previewId)) }, signal);
 export const recoverAutomationCase = (id: string, requestId: string, signal?: AbortSignal) =>

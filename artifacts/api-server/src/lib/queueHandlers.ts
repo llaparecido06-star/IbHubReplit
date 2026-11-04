@@ -1,4 +1,6 @@
 import type { ArtifactHandler, ArtifactJob } from "./artifactQueue.js";
+import { handleOmieFiscalPreparation } from "./omieFiscalJobs.js";
+import { OMIE_FISCAL_JOB } from "./omieFiscalModel.js";
 import { OMIE_BATCH_JOB } from "./omieBatchModel.js";
 import { handleOmieHistoricalBatch } from "./omieBatchJobs.js";
 import { handleOmieAutomaticSale } from "./omieAutomationJobs.js";
@@ -45,6 +47,7 @@ export const ARTIFACT_JOB_TYPES = {
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
 export const artifactHandlers: Record<string, ArtifactHandler> = {
+  [OMIE_FISCAL_JOB]: handleOmieFiscalPreparation,
   [OMIE_PREVIEW_JOB]: handleOmiePreview,
   [OMIE_BATCH_JOB]: handleOmieHistoricalBatch,
   [OMIE_AUTO_JOB]: handleOmieAutomaticSale,

@@ -8,6 +8,7 @@ import { autoRpc, readAutoControl, verifyAutomaticDestination } from "../lib/omi
 import { autoCaseDto, type AutoCase, type AutoControl } from "../lib/omieAutomationModel.js";
 import { OMIE_PREVIEW_JOB } from "../lib/omiePreviewJobs.js";
 import type { OmiePreviewResult } from "../lib/omiePreviewTypes.js";
+import { OMIE_FISCAL_SERVICE } from "../lib/omieFiscalModel.js";
 
 const input = z.object({ request_id: z.string().uuid(), action: z.enum(["activate", "pause", "resume"]),
   preview_id: z.string().uuid().optional(), flow_reviewed: z.literal(true).optional(),
@@ -74,6 +75,32 @@ export function makeOmieAutomationRouter(deps: Deps = {}) {
         p_actor: actor, p_event: id.data, p_request: body.data.request_id,
       });
       res.status(202).json({ case: autoCaseDto(item) });
+    } catch(e) { fail(res, e); }
+  });
+  r.get(`${path}/fiscal`, async (req, res) => {
+    if (!await gate(req, res)) return;
+    try {
+      const db = deps.db ?? omiePreviewDb();
+      const control = await readAutoControl(db);
+      const result = await db.from("omie_fiscal_orders")
+        .select("id,batch_id,payment_id,status,attempted,order_id,code,created_at,updated_at,history,lease_until")
+        .order("created_at", { ascending: false }).limit(100);
+      if (result.error) batchDbError(result.error);
+      res.json({ mode: control.mode, service: OMIE_FISCAL_SERVICE, orders: result.data ?? [],
+        automaticEmission: false, generatesReceivable: false, historicalBackfill: false });
+    } catch(e) { fail(res, e); }
+  });
+  r.post(`${path}/fiscal/:id/recover`, async (req, res) => {
+    const actor = await gate(req, res, true); if (!actor) return;
+    const id = z.string().uuid().safeParse(req.params.id);
+    const body = z.object({ request_id: z.string().uuid(),
+      confirm: z.literal("RECUPERAR PREPARACAO FISCAL") }).strict().safeParse(req.body);
+    if (!id.success || !body.success) { res.status(400).json({ code: "invalid_confirmation" }); return; }
+    try {
+      const record = await autoRpc(deps.db ?? omiePreviewDb(), "omie_fiscal_step", {
+        p_id: id.data, p_action: "recover", p_actor: actor, p_request: body.data.request_id,
+      });
+      res.status(202).json({ order: record });
     } catch(e) { fail(res, e); }
   });
   return r;

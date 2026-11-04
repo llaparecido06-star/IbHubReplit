@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { makeOmieAutomationRouter } from "../routes/omieAutomation.js";
-import { ACTOR, ID, REQUEST, PREVIEW, previewFixture } from "./omieBatchFixtures.js";
+import { ACTOR, OTHER, ID, REQUEST, PREVIEW, previewFixture } from "./omieBatchFixtures.js";
 import { BatchError } from "../lib/omieBatchModel.js";
 const path = "/api/admin/finance/omie/automation";
 function setup() {
@@ -35,6 +35,35 @@ function setup() {
 }
 const activation = () => ({ request_id: REQUEST, action: "activate", preview_id: PREVIEW,
   flow_reviewed: true, confirm: "ATIVAR NOVAS VENDAS" });
+describe("Fiscal administrative endpoint isolation",()=>{
+  it("requires authentication and nominal read for fiscal history",async()=>{
+    const h=setup();h.signOut();
+    expect((await request(h.app).get(`${path}/fiscal`)).status).toBe(401);
+    expect(h.db.from).not.toHaveBeenCalled();
+    const g=setup();g.permissions.delete("finance.read");
+    expect((await request(g.app).get(`${path}/fiscal`)).status).toBe(403);
+  });
+  it("reports OFF independently of fiscal registration and never claims emission",async()=>{
+    const h=setup();const r=await request(h.app).get(`${path}/fiscal`);
+    expect(r.status).toBe(200);expect(r.body).toMatchObject({mode:"off",orders:[],automaticEmission:false,generatesReceivable:false,historicalBackfill:false});
+    expect(r.headers["cache-control"]).toBe("private, no-store");
+  });
+  it("read-only users cannot recover; exact confirmation is required",async()=>{
+    const h=setup();h.permissions.delete("finance.manage");
+    expect((await request(h.app).post(`${path}/fiscal/${ID}/recover`).send({request_id:REQUEST,confirm:"RECUPERAR PREPARACAO FISCAL"})).status).toBe(403);
+    const g=setup();
+    expect((await request(g.app).post(`${path}/fiscal/${ID}/recover`).send({request_id:REQUEST,confirm:"SIM"})).status).toBe(400);
+    expect(g.db.rpc).not.toHaveBeenCalled();
+  });
+  it("server owns the recovery actor and cannot be supplied an alternate customer",async()=>{
+    const h=setup(),body={request_id:REQUEST,confirm:"RECUPERAR PREPARACAO FISCAL"};
+    expect((await request(h.app).post(`${path}/fiscal/${ID}/recover`).send({...body,p_actor:OTHER})).status).toBe(400);
+    const r=await request(h.app).post(`${path}/fiscal/${ID}/recover`).send(body);
+    expect(r.status).toBe(202);expect(h.db.rpc).toHaveBeenCalledWith("omie_fiscal_step",{
+      p_id:ID,p_action:"recover",p_actor:ACTOR,p_request:REQUEST,
+    });
+  });
+});
 describe("Administrative automation contract with no live providers", () => {
   it("does not disclose state to unauthenticated requests", async () => {
     const h = setup(); h.signOut(); const r = await request(h.app).get(path);

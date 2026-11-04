@@ -8,6 +8,7 @@ const known = ["access_revoked", "request_conflict", "fresh_preview_required", "
 known.push("automation_inactive", "automation_state_changed", "configuration_changed", "historical_payment",
   "event_not_found", "invalid_action", "invalid_event", "completion_not_proven");
 known.push("webhook_configuration_requires_review");
+known.push("fiscal_not_found", "fiscal_outcome_unknown");
 export function batchDbError(error: { code?: string; message?: string } | null): never {
   if (error?.code === "23505") throw new BatchError("payment_already_reserved");
   const code = known.find(c => error?.message === c);

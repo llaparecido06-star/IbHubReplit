@@ -45,6 +45,7 @@ beforeAll(() => {
     INSERT INTO public.profiles VALUES('${ACTOR}',true),('${OTHER}',false);`);
   execFileSync("psql", [...args, "-f", resolve("../../supabase/migrations/v216_omie_historical_finance.sql")], { stdio: "pipe" });
   execFileSync("psql", [...args, "-f", resolve("../../supabase/migrations/v217_omie_new_sales_automation.sql")], { stdio: "pipe" });
+  execFileSync("psql", [...args, "-f", resolve("../../supabase/migrations/v218_omie_fiscal_preparation.sql")], { stdio: "pipe" });
 }, 60000);
 afterAll(() => {
   if (started) execFileSync("pg_ctl", ["-D", data, "-m", "immediate", "-w", "stop"], { stdio: "pipe" });
@@ -52,6 +53,54 @@ afterAll(() => {
 });
 
 const syntheticWebhook = { endpointId: "we_fixture", urlFingerprint: "a".repeat(64), host: "fixture.invalid" };
+describe("Fiscal preparation outbox and fenced recovery, local fixtures only",()=>{
+  beforeEach(()=>sql(`UPDATE omie_finance_automation SET mode='off',cutoff=NULL,epoch=NULL,context=NULL,activated_by=NULL,history='[]',webhook=NULL`));
+  function completedAutomatic() {
+    configure("activate");const a=prepareAuto(receive()).run();
+    const b=json(`SELECT row_to_json(b) FROM omie_finance_batches b WHERE id='${a.batch_id}'`);
+    const owned=claim(b);
+    owned.plan.items[0].checkpoint={done:true,titleId:Math.floor(Math.random()*100000000)+1,receiptId:1,feeId:2};
+    checkpoint(owned,"fixture-worker","completed",owned.plan.items);
+    return json(`SELECT row_to_json(f) FROM omie_fiscal_orders f WHERE batch_id='${b.id}'`);
+  }
+  it("keeps fiscal state private and mutations service-only",()=>{
+    expect(sql(`SELECT has_table_privilege('authenticated','omie_fiscal_orders','SELECT')`)).toBe("f");
+    expect(sql(`SELECT has_table_privilege('service_role','omie_fiscal_orders','UPDATE')`)).toBe("f");
+    expect(sql(`SELECT has_function_privilege('authenticated','omie_fiscal_step(uuid,text,text,uuid,uuid,bigint,text)','EXECUTE')`)).toBe("f");
+  });
+  it("queues exactly one fiscal intent on automatic financial completion",()=>{
+    const f=completedAutomatic();expect(f.status).toBe("queued");
+    expect(sql(`SELECT count(*) FROM artifact_queue WHERE idempotency_key='omie-fiscal:${f.id}'`)).toBe("1");
+    sql(`UPDATE omie_finance_batches SET status='completed' WHERE id='${f.batch_id}'`);
+    expect(sql(`SELECT count(*) FROM omie_fiscal_orders WHERE batch_id='${f.batch_id}'`)).toBe("1");
+  });
+  it("does not prepare fiscal history as a side effect of financial import",()=>{
+    const b=draft();approve(b);const owned=claim(b);
+    owned.plan.items[0].checkpoint={done:true,titleId:Math.floor(Math.random()*100000000)+1,receiptId:1,feeId:2};
+    checkpoint(owned,"fixture-worker","completed",owned.plan.items);
+    expect(sql(`SELECT count(*) FROM omie_fiscal_orders WHERE batch_id='${b.id}'`)).toBe("0");
+  });
+  it("fences concurrent claims, keeps attempted across recovery, and requires the original nominal approver",()=>{
+    const f=completedAutomatic();
+    const step=(action:string,owner="first")=>json(`SELECT row_to_json(omie_fiscal_step('${f.id}','${action}','${owner}'))`);
+    expect(step("claim").status).toBe("processing");expect(step("claim","second")).toBeNull();
+    expect(()=>step("attempt","second")).toThrow();expect(step("attempt").attempted).toBe(true);
+    expect(()=>step("attempt")).toThrow();
+    step("review");
+    expect(()=>sql(`SELECT omie_fiscal_step('${f.id}','recover',NULL,'${OTHER}','${randomUUID()}')`)).toThrow();
+    const request=randomUUID(),stmt=`SELECT row_to_json(omie_fiscal_step('${f.id}','recover',NULL,'${ACTOR}','${request}'))`;
+    expect(json(stmt).attempted).toBe(true);json(stmt);
+    expect(sql(`SELECT count(*) FROM artifact_queue WHERE idempotency_key='omie-fiscal-recover:${f.id}:${request}'`)).toBe("1");
+  });
+  it("blocks creation after pause and permission revocation without clearing financial completion",()=>{
+    const f=completedAutomatic();configure("pause");
+    expect(()=>sql(`SELECT omie_fiscal_step('${f.id}','claim','owner')`)).toThrow();
+    configure("resume");sql(`UPDATE profiles SET is_admin=false WHERE id='${ACTOR}'`);
+    try {expect(()=>sql(`SELECT omie_fiscal_step('${f.id}','claim','owner')`)).toThrow();}
+    finally{sql(`UPDATE profiles SET is_admin=true WHERE id='${ACTOR}'`);}
+    expect(sql(`SELECT status FROM omie_finance_batches WHERE id='${f.batch_id}'`)).toBe("completed");
+  });
+});
 const context = () => previewFixture().financialContext!;
 const control = () => json("SELECT row_to_json(c) FROM omie_finance_automation c");
 function configure(action: string, requestId = randomUUID()) {
