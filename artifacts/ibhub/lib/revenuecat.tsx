@@ -10,6 +10,7 @@ import { getSessionSafe, guardedFetch } from "@/services/api/_shared";
 import { createSubscriptionPurchaseFlow, withSubscriptionDeadline } from "./subscriptionPurchaseFlow";
 import { STORE_PUBLIC_KEYS } from "@/constants/backendConfig";
 import { resolveStoreKey } from "./storeConfiguration";
+import { assertSubscriptionPackageOfferedOnPlatform, isSubscriptionPackageOfferedOnPlatform } from "./iosPlanAvailability";
 
 // ── Public API keys (inlined at build time by Expo) ──────────────────────────
 
@@ -189,6 +190,7 @@ function useSubscriptionContext() {
   const coordinator = useMemo(() => createSubscriptionPurchaseFlow<CustomerInfo, PurchasesPackage>({
     purchase: async (pkg) => {
       if (Platform.OS === "android") throw new Error("Android store purchases unavailable");
+      assertSubscriptionPackageOfferedOnPlatform(pkg, Platform.OS);
       requireConfiguredStore();
       return (await Purchases.purchasePackage(pkg)).customerInfo;
     },
@@ -268,7 +270,7 @@ function useSubscriptionContext() {
   const PLAN_ORDER = ["ibhub_premium", "ibhub_exclusivo", "ibhub_business"];
   const packages: PurchasesPackage[] = (
     offeringsQuery.data?.current?.availablePackages ?? []
-  ).sort((a, b) => {
+  ).filter(pkg => isSubscriptionPackageOfferedOnPlatform(pkg, Platform.OS)).sort((a, b) => {
     return PLAN_ORDER.indexOf(a.identifier) - PLAN_ORDER.indexOf(b.identifier);
   });
 

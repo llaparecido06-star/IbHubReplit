@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/context/AuthContext";
+import { Platform } from "react-native";
+import { isPlanOfferedOnPlatform } from "@/lib/iosPlanAvailability";
 
 export interface DbPlan {
   id: string;
@@ -102,7 +104,7 @@ export function usePlans() {
 
   useEffect(() => { refetch(); }, [refetch]);
 
-  const paidPlans = plans.filter(p => p.price_cents > 0);
+  const paidPlans = plans.filter(p => p.price_cents > 0 && isPlanOfferedOnPlatform(p.id, Platform.OS));
   const freePlan  = plans.find(p => p.price_cents === 0) ?? null;
 
   function getPlanLabel(planId: string): string {
