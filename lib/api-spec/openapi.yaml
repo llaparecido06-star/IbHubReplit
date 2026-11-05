@@ -13,6 +13,37 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /admin/finance/omie/payouts/discover:
+    get:
+      operationId: discoverOmiePayouts
+      summary: Read-only discovery in the verified new Stripe account; dates filter creation in UTC
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: start_date
+          required: true
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - in: query
+          name: end_date
+          required: true
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 25 }
+        - in: query
+          name: starting_after
+          schema: { type: string, pattern: '^po_[a-zA-Z0-9]{1,128}$' }
+      responses:
+        "200":
+          description: One bounded Stripe page, without bank evidence or financial mutations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OmiePayoutDiscovery" }
+        "400": { description: "Invalid dates, cursor or page size; maximum period is 92 days" }
+        "401": { description: Authentication required }
+        "403": { description: Finance read permission required }
+        "409": { description: Stripe account identity not verified }
+        "503": { description: Stripe discovery unavailable }
   /admin/finance/omie/payouts:
     get:
       operationId: listOmiePayouts
@@ -756,6 +787,26 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    OmieDiscoveredPayout:
+      type: object
+      required: [id, status, amountCents, currency, createdDate, arrivalDate]
+      properties:
+        id: { type: string, pattern: '^po_[a-zA-Z0-9]{1,128}$' }
+        status: { type: string, enum: [paid, pending, in_transit, canceled, failed] }
+        amountCents: { type: integer }
+        currency: { type: string, pattern: '^[a-z]{3}$' }
+        createdDate: { type: string }
+        arrivalDate: { type: string }
+    OmiePayoutDiscovery:
+      type: object
+      required: [payouts, hasMore, nextCursor]
+      properties:
+        payouts:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/OmieDiscoveredPayout" }
+        hasMore: { type: boolean }
+        nextCursor: { type: [string, "null"] }
     OmiePayoutInput:
       type: object
       additionalProperties: false

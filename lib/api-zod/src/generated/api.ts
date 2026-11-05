@@ -7,6 +7,72 @@
  */
 import * as zod from "zod";
 
+/**
+ * @summary Read-only discovery in the verified new Stripe account; dates filter creation in UTC
+ */
+export const discoverOmiePayoutsQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const discoverOmiePayoutsQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const discoverOmiePayoutsQueryLimitDefault = 25;
+export const discoverOmiePayoutsQueryLimitMax = 50;
+
+export const discoverOmiePayoutsQueryStartingAfterRegExp = new RegExp(
+  "^po_[a-zA-Z0-9]{1,128}$",
+);
+
+export const DiscoverOmiePayoutsQueryParams = zod.object({
+  start_date: zod.coerce
+    .string()
+    .regex(discoverOmiePayoutsQueryStartDateRegExp),
+  end_date: zod.coerce.string().regex(discoverOmiePayoutsQueryEndDateRegExp),
+  limit: zod.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(discoverOmiePayoutsQueryLimitMax)
+    .default(discoverOmiePayoutsQueryLimitDefault),
+  starting_after: zod.coerce
+    .string()
+    .regex(discoverOmiePayoutsQueryStartingAfterRegExp)
+    .optional(),
+});
+
+export const discoverOmiePayoutsResponsePayoutsItemIdRegExp = new RegExp(
+  "^po_[a-zA-Z0-9]{1,128}$",
+);
+export const discoverOmiePayoutsResponsePayoutsItemCurrencyRegExp = new RegExp(
+  "^[a-z]{3}$",
+);
+export const discoverOmiePayoutsResponsePayoutsMax = 50;
+
+export const DiscoverOmiePayoutsResponse = zod.object({
+  payouts: zod
+    .array(
+      zod.object({
+        id: zod.string().regex(discoverOmiePayoutsResponsePayoutsItemIdRegExp),
+        status: zod.enum([
+          "paid",
+          "pending",
+          "in_transit",
+          "canceled",
+          "failed",
+        ]),
+        amountCents: zod.int(),
+        currency: zod
+          .string()
+          .regex(discoverOmiePayoutsResponsePayoutsItemCurrencyRegExp),
+        createdDate: zod.string(),
+        arrivalDate: zod.string(),
+      }),
+    )
+    .max(discoverOmiePayoutsResponsePayoutsMax),
+  hasMore: zod.boolean(),
+  nextCursor: zod.string().nullable(),
+});
+
 export const ListOmiePayoutsResponse = zod.object({
   cases: zod.array(
     zod.object({

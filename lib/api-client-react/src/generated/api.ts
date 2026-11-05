@@ -52,6 +52,7 @@ import type {
   CorporateReceivedInvitation,
   CreateCreditCheckoutRequest,
   CreditPackage,
+  DiscoverOmiePayoutsParams,
   ErrorResponse,
   GetRetailCoverageParams,
   HealthStatus,
@@ -61,6 +62,7 @@ import type {
   MarketAiSessionTitle,
   MarketAiSessionTitleUpdate,
   OmiePayoutApproval,
+  OmiePayoutDiscovery,
   OmiePayoutInput,
   OmiePayoutList,
   OmiePayoutResult,
@@ -99,6 +101,190 @@ const withQueryKey = <T extends object, K>(
   }
   return result;
 };
+
+export const getDiscoverOmiePayoutsUrl = (
+  params: DiscoverOmiePayoutsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/omie/payouts/discover?${stringifiedParams}`
+    : `/api/admin/finance/omie/payouts/discover`;
+};
+
+/**
+ * @summary Read-only discovery in the verified new Stripe account; dates filter creation in UTC
+ */
+export const discoverOmiePayouts = async (
+  params: DiscoverOmiePayoutsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<OmiePayoutDiscovery> => {
+  return customFetch<OmiePayoutDiscovery>(getDiscoverOmiePayoutsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDiscoverOmiePayoutsQueryKey = (
+  params?: DiscoverOmiePayoutsParams,
+) => {
+  return [
+    `/api/admin/finance/omie/payouts/discover`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getDiscoverOmiePayoutsQueryOptions = <
+  TData = Awaited<ReturnType<typeof discoverOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  params: DiscoverOmiePayoutsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof discoverOmiePayouts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getDiscoverOmiePayoutsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof discoverOmiePayouts>>
+  > = ({ signal }) =>
+    discoverOmiePayouts(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof discoverOmiePayouts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type DiscoverOmiePayoutsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof discoverOmiePayouts>>
+>;
+export type DiscoverOmiePayoutsQueryError = ErrorType<void>;
+
+export function useDiscoverOmiePayouts<
+  TData = Awaited<ReturnType<typeof discoverOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  params: DiscoverOmiePayoutsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof discoverOmiePayouts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof discoverOmiePayouts>>,
+          TError,
+          Awaited<ReturnType<typeof discoverOmiePayouts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDiscoverOmiePayouts<
+  TData = Awaited<ReturnType<typeof discoverOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  params: DiscoverOmiePayoutsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof discoverOmiePayouts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof discoverOmiePayouts>>,
+          TError,
+          Awaited<ReturnType<typeof discoverOmiePayouts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDiscoverOmiePayouts<
+  TData = Awaited<ReturnType<typeof discoverOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  params: DiscoverOmiePayoutsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof discoverOmiePayouts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Read-only discovery in the verified new Stripe account; dates filter creation in UTC
+ */
+
+export function useDiscoverOmiePayouts<
+  TData = Awaited<ReturnType<typeof discoverOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  params: DiscoverOmiePayoutsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof discoverOmiePayouts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getDiscoverOmiePayoutsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getListOmiePayoutsUrl = () => {
   return `/api/admin/finance/omie/payouts`;

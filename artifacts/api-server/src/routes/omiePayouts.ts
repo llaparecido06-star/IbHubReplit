@@ -5,12 +5,12 @@ import { resolveUserId, requireAdminPermission } from "../lib/planCheck.js";
 import { omiePreviewDb } from "../lib/omiePreview.js";
 import { BatchError } from "../lib/omieBatchModel.js";
 import { type BatchDb } from "../lib/omieBatchStore.js";
-import { buildPayoutSnapshot } from "../lib/omiePayouts.js";
+import { buildPayoutSnapshot, discoverPayouts } from "../lib/omiePayouts.js";
 import { payoutFingerprint, type PayoutCase } from "../lib/omiePayoutModel.js";
 
 export function makeOmiePayoutsRouter(deps: {
   db?: BatchDb; resolveActor?: typeof resolveUserId; requirePermission?: typeof requireAdminPermission;
-  build?: typeof buildPayoutSnapshot;
+  build?: typeof buildPayoutSnapshot; discover?: typeof discoverPayouts;
 } = {}) {
   const r = Router(), path = "/admin/finance/omie/payouts", db = () => deps.db ?? omiePreviewDb();
   const known = new Set(["access_revoked","original_approver_required","payout_not_found","request_conflict",
@@ -45,6 +45,17 @@ export function makeOmiePayoutsRouter(deps: {
     await step({ p_actor: actor, p_id: b.id, p_action: "uncertain",
       p_code: e instanceof BatchError ? e.code : "payout_read_not_confirmed" });
   }
+  r.get(`${path}/discover`, async (req, res): Promise<void> => {
+    if (!await gate(req, res)) return;
+    try {
+      res.json(await (deps.discover ?? discoverPayouts)(req.query));
+    } catch (e) {
+      const b = e instanceof BatchError ? e : new BatchError("payout_discovery_unavailable", 503);
+      res.status(b.status).json({ code: b.code, error: b.status === 400
+        ? "Informe datas válidas e um período de até 92 dias."
+        : "Busca de repasses indisponível. Nenhuma conciliação ou movimentação foi criada." });
+    }
+  });
   r.get(path, async (req, res): Promise<void> => {
     if (!await gate(req,res)) return;
     try {

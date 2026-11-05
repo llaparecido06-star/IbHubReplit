@@ -19,14 +19,37 @@ function setup() {
       maybeSingle:async()=>({data:b,error:null}),then:(cb:any)=>cb({data:[b],error:null})};return c;
   }),rpc:vi.fn(async(_name:string,args:any)=>({data:{...b,status:args.p_action==="reconcile"?"reconciled":args.p_action==="uncertain"?"review":b.status},error:null}))};
   const build=vi.fn(async()=>structuredClone(snapshot));
-  const app=express();app.use(express.json());app.use("/api",makeOmiePayoutsRouter({db:db as any,build,
+  const discover=vi.fn(async()=>({payouts:[],hasMore:false,nextCursor:null}));
+  const app=express();app.use(express.json());app.use("/api",makeOmiePayoutsRouter({db:db as any,build,discover,
     resolveActor:async(_req,res)=>{if(!actor){res.status(401).json({error:"auth"});return null;}return actor;},
     requirePermission:async(_req,res,_actor,p)=>{if(!permissions.has(p)){res.status(403).json({error:"denied"});return false;}return true;}}));
-  return {app,db,build,b,permissions,setActor:(value:string|null)=>{actor=value;}};
+  return {app,db,build,discover,b,permissions,setActor:(value:string|null)=>{actor=value;}};
 }
 const previewBody=()=>({request_id:REQUEST,payout_id:"po_fixture",bank_account_id:992});
 const approval=(fingerprint:string)=>({fingerprint,confirm:"CONCILIAR REPASSE",bank_destination_reviewed:true,note:"Conferi o extrato e o destino bancário fictício."});
 describe("Payout HTTP boundary — fixture-only providers and database",()=>{
+  it("discovery is private and read-only, with authentication and finance.read",async()=>{
+    const h=setup(), url=`${base}/discover?start_date=2026-11-01&end_date=2026-11-05`;
+    h.setActor(null);
+    expect((await request(h.app).get(url)).status).toBe(401);
+    h.setActor(ACTOR);h.permissions.delete("finance.read");
+    expect((await request(h.app).get(url)).status).toBe(403);
+    expect(h.discover).not.toHaveBeenCalled();
+    h.permissions.add("finance.read");h.permissions.delete("finance.manage");
+    const result=await request(h.app).get(url);
+    expect(result.status).toBe(200);
+    expect(result.headers["cache-control"]).toBe("private, no-store");
+    expect(result.headers["x-robots-tag"]).toContain("noindex");
+    expect(h.discover).toHaveBeenCalledWith({start_date:"2026-11-01",end_date:"2026-11-05"});
+    expect(h.db.from).not.toHaveBeenCalled();expect(h.db.rpc).not.toHaveBeenCalled();
+    expect(h.build).not.toHaveBeenCalled();
+  });
+  it("discovery failures expose no provider details or writes",async()=>{
+    const h=setup();h.discover.mockRejectedValue(Error("sensitive provider fixture"));
+    const result=await request(h.app).get(`${base}/discover`);
+    expect(result.status).toBe(503);expect(JSON.stringify(result.body)).not.toContain("sensitive");
+    expect(h.db.rpc).not.toHaveBeenCalled();
+  });
   it("requires authentication and finance.read even with manage",async()=>{
     const h=setup();h.setActor(null);expect((await request(h.app).get(base)).status).toBe(401);
     h.setActor(ACTOR);h.permissions.delete("finance.read");

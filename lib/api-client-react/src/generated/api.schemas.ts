@@ -5,6 +5,36 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type OmieDiscoveredPayoutStatus =
+  (typeof OmieDiscoveredPayoutStatus)[keyof typeof OmieDiscoveredPayoutStatus];
+
+export const OmieDiscoveredPayoutStatus = {
+  paid: "paid",
+  pending: "pending",
+  in_transit: "in_transit",
+  canceled: "canceled",
+  failed: "failed",
+} as const;
+
+export interface OmieDiscoveredPayout {
+  /** @pattern ^po_[a-zA-Z0-9]{1,128}$ */
+  id: string;
+  status: OmieDiscoveredPayoutStatus;
+  amountCents: number;
+  /** @pattern ^[a-z]{3}$ */
+  currency: string;
+  createdDate: string;
+  arrivalDate: string;
+}
+
+export interface OmiePayoutDiscovery {
+  /** @maxItems 50 */
+  payouts: OmieDiscoveredPayout[];
+  hasMore: boolean;
+  /** @nullable */
+  nextCursor: string | null;
+}
+
 export interface OmiePayoutInput {
   request_id: string;
   /** @pattern ^po_[a-zA-Z0-9]+$ */
@@ -998,6 +1028,26 @@ export interface ValidationErrorResponse {
  * Deletion rejected or failed; no successful deletion was acknowledged
  */
 export type CompanyPageDeletionFailureResponse = ErrorResponse;
+
+export type DiscoverOmiePayoutsParams = {
+  /**
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  start_date: string;
+  /**
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  end_date: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+  /**
+   * @pattern ^po_[a-zA-Z0-9]{1,128}$
+   */
+  starting_after?: string;
+};
 
 export type GetRetailCoverageParams = {
   dataset?: GetRetailCoverageDataset;

@@ -10,6 +10,47 @@ import { NEW_STRIPE_ACCOUNT_ID, stripeClient, verifyNewStripeIdentity } from "./
 import { assessPayout, matchPayoutTransfer, type PayoutComponent, type PayoutSnapshot } from "./omiePayoutModel.js";
 import { createPayoutCashReader } from "./omiePayoutGateway.js";
 import { payoutReadFetch } from "./omiePayoutReadCache.js";
+import { DiscoverOmiePayoutsQueryParams, DiscoverOmiePayoutsResponse } from "@workspace/api-zod";
+
+/** One read-only page. Never consult Omie or create a reconciliation case here. */
+export function makePayoutDiscovery(deps: {
+  stripe?: Stripe; verifyStripe?: typeof verifyNewStripeIdentity;
+} = {}) {
+  return async (input: unknown) => {
+    if (!input || typeof input !== "object" || Array.isArray(input)
+      || Object.values(input).some(v => typeof v !== "string" && typeof v !== "number"))
+      throw new BatchError("invalid_request", 400);
+    const parsed = DiscoverOmiePayoutsQueryParams.strict().safeParse(input);
+    if (!parsed.success) throw new BatchError("invalid_request", 400);
+    const q = parsed.data;
+    const date = (s: string) => {
+      const ms = Date.parse(`${s}T00:00:00.000Z`);
+      if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== s)
+        throw new BatchError("invalid_request", 400);
+      return ms / 1000;
+    };
+    const start = date(q.start_date), end = date(q.end_date) + 86400;
+    if (end <= start || end - start > 92 * 86400) throw new BatchError("invalid_request", 400);
+    const stripe = deps.stripe ?? stripeClient("new");
+    await (deps.verifyStripe ?? verifyNewStripeIdentity)(stripe);
+    const limit = q.limit ?? 25;
+    const page = await stripe.payouts.list({ created: { gte: start, lt: end }, limit,
+      ...(q.starting_after ? { starting_after: q.starting_after } : {}) });
+    if (page.data.length > limit || page.data.some(p => !p.livemode || p.created < start || p.created >= end)
+      || new Set(page.data.map(p => p.id)).size !== page.data.length
+      || page.data.some(p => p.id === q.starting_after))
+      throw new BatchError("payout_identity_invalid");
+    const nextCursor = page.has_more ? page.data.at(-1)?.id : null;
+    if (page.has_more && !nextCursor) throw new BatchError("payout_pagination_incomplete", 503);
+    return DiscoverOmiePayoutsResponse.parse({
+      payouts: page.data.map(p => ({ id: p.id, status: p.status, amountCents: p.amount, currency: p.currency,
+        createdDate: new Date(p.created * 1000).toISOString().slice(0, 10),
+        arrivalDate: new Date(p.arrival_date * 1000).toISOString().slice(0, 10) })),
+      hasMore: page.has_more, nextCursor,
+    });
+  };
+}
+export const discoverPayouts = makePayoutDiscovery();
 
 export function makePayoutBuilder(deps: {
   db?: BatchDb; stripe?: Stripe; verifyStripe?: typeof verifyNewStripeIdentity;

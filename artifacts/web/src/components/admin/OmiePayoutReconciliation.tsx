@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import { useAuth } from "@/context/AuthContext";
 import { listPayouts, previewPayout, reconcilePayout, type OmiePayoutCase } from "@/services/omiePayoutApi";
+import { OmiePayoutDiscovery } from "./OmiePayoutDiscovery";
 
 const labels: Record<string,string> = {
   bank_transfer_not_proven: "Não há transferência identificada pelo repasse com os dois lados comprovados.",
@@ -74,7 +75,11 @@ export function OmiePayoutReconciliation() {
     <h3 className="font-bold text-[#0d1b2a]">Repasses Stripe → banco no Omie</h3>
     <p className="text-xs text-slate-600">Somente conta Stripe nova. Líquido de venda é saldo virtual, não depósito.
       Esta tela vincula a transferência já registrada e conciliada com o extrato no Omie; não cria receitas, taxas ou outro crédito bancário.
-      Informe o ID do repasse e o código da conta bancária Omie. A transferência deve identificar o repasse na observação.</p>
+      Localize o repasse abaixo ou informe seu ID e o código da conta bancária Omie.
+      A transferência deve identificar o repasse na observação.</p>
+    <OmiePayoutDiscovery key={user?.id} canManage={canManage} disabled={busy} onSelect={id => {
+      setPayout(id); pending.current = null; setSelected(null); setAck(false); setPhrase(""); setNote("");
+    }} />
     <button className="text-xs underline" disabled={busy} onClick={() => {setError("");void load(controller.current.signal);}}>Atualizar estado</button>
     {canManage && <form className="flex flex-wrap gap-2" onSubmit={e => {e.preventDefault();refresh(payout.trim(),Number(bank));}}>
       <label className="text-xs">Repasse Stripe<input aria-label="Repasse Stripe" value={payout} onChange={e => {setPayout(e.target.value);pending.current=null;}} pattern="po_[a-zA-Z0-9]+" required className="block rounded border p-2" placeholder="po_..." /></label>
