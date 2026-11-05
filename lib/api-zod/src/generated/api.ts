@@ -7,6 +7,234 @@
  */
 import * as zod from "zod";
 
+export const ListOmiePayoutsResponse = zod.object({
+  cases: zod.array(
+    zod.object({
+      id: zod.uuid(),
+      requested_by: zod.string(),
+      approved_by: zod.string().nullable(),
+      approved_at: zod.string().nullable(),
+      created_at: zod.string(),
+      updated_at: zod.string(),
+      expires_at: zod.string(),
+      status: zod.enum(["draft", "review", "reconciled"]),
+      fingerprint: zod.string(),
+      snapshot: zod.object({
+        merchantId: zod.string(),
+        companyFingerprint: zod.string(),
+        clearingAccountId: zod.int(),
+        bankAccountId: zod.int(),
+        bankLabel: zod.string(),
+        destinationId: zod.string().nullable(),
+        payoutId: zod.string(),
+        payoutStatus: zod.string(),
+        arrivalDate: zod.string(),
+        currency: zod.string(),
+        amountCents: zod.int(),
+        grossCents: zod.int(),
+        feeCents: zod.int(),
+        adjustmentCents: zod.int(),
+        virtualNetCents: zod.int(),
+        bankCreditCents: zod.int().nullable(),
+        components: zod.array(
+          zod.object({
+            id: zod.string(),
+            sourceId: zod.string().nullable(),
+            type: zod.string(),
+            currency: zod.string(),
+            grossCents: zod.int(),
+            feeCents: zod.int(),
+            netCents: zod.int(),
+            linked: zod.boolean(),
+          }),
+        ),
+        transfer: zod.union([
+          zod.object({
+            groupId: zod.int(),
+            debitId: zod.int(),
+            creditId: zod.int(),
+            bankAccountId: zod.int(),
+            statementId: zod.string(),
+            date: zod.string(),
+          }),
+          zod.null(),
+        ]),
+        reasons: zod.array(zod.string()),
+      }),
+      history: zod.array(
+        zod.object({
+          actor: zod.string(),
+          action: zod.string(),
+          at: zod.string(),
+          code: zod.string().optional(),
+          note: zod.string().optional(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export const previewOmiePayoutBodyPayoutIdRegExp = new RegExp(
+  "^po_[a-zA-Z0-9]+$",
+);
+export const previewOmiePayoutBodyBankAccountIdMax = 9007199254740991;
+
+export const PreviewOmiePayoutBody = zod.object({
+  request_id: zod.uuid(),
+  payout_id: zod.string().regex(previewOmiePayoutBodyPayoutIdRegExp),
+  bank_account_id: zod.int().min(1).max(previewOmiePayoutBodyBankAccountIdMax),
+});
+
+export const PreviewOmiePayoutResponse = zod.object({
+  case: zod.object({
+    id: zod.uuid(),
+    requested_by: zod.string(),
+    approved_by: zod.string().nullable(),
+    approved_at: zod.string().nullable(),
+    created_at: zod.string(),
+    updated_at: zod.string(),
+    expires_at: zod.string(),
+    status: zod.enum(["draft", "review", "reconciled"]),
+    fingerprint: zod.string(),
+    snapshot: zod.object({
+      merchantId: zod.string(),
+      companyFingerprint: zod.string(),
+      clearingAccountId: zod.int(),
+      bankAccountId: zod.int(),
+      bankLabel: zod.string(),
+      destinationId: zod.string().nullable(),
+      payoutId: zod.string(),
+      payoutStatus: zod.string(),
+      arrivalDate: zod.string(),
+      currency: zod.string(),
+      amountCents: zod.int(),
+      grossCents: zod.int(),
+      feeCents: zod.int(),
+      adjustmentCents: zod.int(),
+      virtualNetCents: zod.int(),
+      bankCreditCents: zod.int().nullable(),
+      components: zod.array(
+        zod.object({
+          id: zod.string(),
+          sourceId: zod.string().nullable(),
+          type: zod.string(),
+          currency: zod.string(),
+          grossCents: zod.int(),
+          feeCents: zod.int(),
+          netCents: zod.int(),
+          linked: zod.boolean(),
+        }),
+      ),
+      transfer: zod.union([
+        zod.object({
+          groupId: zod.int(),
+          debitId: zod.int(),
+          creditId: zod.int(),
+          bankAccountId: zod.int(),
+          statementId: zod.string(),
+          date: zod.string(),
+        }),
+        zod.null(),
+      ]),
+      reasons: zod.array(zod.string()),
+    }),
+    history: zod.array(
+      zod.object({
+        actor: zod.string(),
+        action: zod.string(),
+        at: zod.string(),
+        code: zod.string().optional(),
+        note: zod.string().optional(),
+      }),
+    ),
+  }),
+});
+
+export const ReconcileOmiePayoutParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const reconcileOmiePayoutBodyFingerprintRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+export const reconcileOmiePayoutBodyNoteMin = 20;
+export const reconcileOmiePayoutBodyNoteMax = 1000;
+
+export const ReconcileOmiePayoutBody = zod.object({
+  fingerprint: zod.string().regex(reconcileOmiePayoutBodyFingerprintRegExp),
+  confirm: zod.enum(["CONCILIAR REPASSE"]),
+  bank_destination_reviewed: zod.literal(true),
+  note: zod
+    .string()
+    .min(reconcileOmiePayoutBodyNoteMin)
+    .max(reconcileOmiePayoutBodyNoteMax),
+});
+
+export const ReconcileOmiePayoutResponse = zod.object({
+  case: zod.object({
+    id: zod.uuid(),
+    requested_by: zod.string(),
+    approved_by: zod.string().nullable(),
+    approved_at: zod.string().nullable(),
+    created_at: zod.string(),
+    updated_at: zod.string(),
+    expires_at: zod.string(),
+    status: zod.enum(["draft", "review", "reconciled"]),
+    fingerprint: zod.string(),
+    snapshot: zod.object({
+      merchantId: zod.string(),
+      companyFingerprint: zod.string(),
+      clearingAccountId: zod.int(),
+      bankAccountId: zod.int(),
+      bankLabel: zod.string(),
+      destinationId: zod.string().nullable(),
+      payoutId: zod.string(),
+      payoutStatus: zod.string(),
+      arrivalDate: zod.string(),
+      currency: zod.string(),
+      amountCents: zod.int(),
+      grossCents: zod.int(),
+      feeCents: zod.int(),
+      adjustmentCents: zod.int(),
+      virtualNetCents: zod.int(),
+      bankCreditCents: zod.int().nullable(),
+      components: zod.array(
+        zod.object({
+          id: zod.string(),
+          sourceId: zod.string().nullable(),
+          type: zod.string(),
+          currency: zod.string(),
+          grossCents: zod.int(),
+          feeCents: zod.int(),
+          netCents: zod.int(),
+          linked: zod.boolean(),
+        }),
+      ),
+      transfer: zod.union([
+        zod.object({
+          groupId: zod.int(),
+          debitId: zod.int(),
+          creditId: zod.int(),
+          bankAccountId: zod.int(),
+          statementId: zod.string(),
+          date: zod.string(),
+        }),
+        zod.null(),
+      ]),
+      reasons: zod.array(zod.string()),
+    }),
+    history: zod.array(
+      zod.object({
+        actor: zod.string(),
+        action: zod.string(),
+        at: zod.string(),
+        code: zod.string().optional(),
+        note: zod.string().optional(),
+      }),
+    ),
+  }),
+});
+
 /**
  * @summary Rename a saved Market AI conversation owned by the authenticated user
  */

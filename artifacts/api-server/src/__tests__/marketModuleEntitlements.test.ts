@@ -5,8 +5,17 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("../lib/supabase.js", () => ({
   createSupabaseClient: () => ({
+    // No Corporate membership or individual guest rights in these personal-grant fixtures.
+    rpc: async (name: string) => {
+      if (name !== "read_corporate_access") throw Error(`Unexpected fixture RPC: ${name}`);
+      return { data: null, error: null };
+    },
     from(table: string) {
       const query: any = { select: () => query, eq: () => query,
+        single: async () => {
+          if (table !== "individual_guest_program") throw Error(`Unexpected fixture table: ${table}`);
+          return { data: { enabled: false, opened_at: null }, error: null };
+        },
         maybeSingle: async () => ({ data: table === "profiles" ? fixture.profile : { features: fixture.features } }) };
       return query;
     },

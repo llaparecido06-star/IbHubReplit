@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, afterAll, describe, expect, it } from "vitest";
 import { previewFixture, selection, ACTOR, OTHER, PREVIEW } from "./omieBatchFixtures.js";
 import { buildBatchPlan, fingerprintPlan } from "../lib/omieBatchModel.js";
+import { payoutFingerprint } from "../lib/omiePayoutModel.js";
+import { readyPayout } from "./omiePayoutFixtures.js";
 
 // A disposable local PostgreSQL instance with synthetic tables/actors ONLY.
 // No env credentials, Supabase project or Omie/Stripe connection is used.
@@ -46,6 +48,7 @@ beforeAll(() => {
   execFileSync("psql", [...args, "-f", resolve("../../supabase/migrations/v216_omie_historical_finance.sql")], { stdio: "pipe" });
   execFileSync("psql", [...args, "-f", resolve("../../supabase/migrations/v217_omie_new_sales_automation.sql")], { stdio: "pipe" });
   execFileSync("psql", [...args, "-f", resolve("../../supabase/migrations/v218_omie_fiscal_preparation.sql")], { stdio: "pipe" });
+  execFileSync("psql", [...args, "-f", resolve("../../supabase/migrations/v219_omie_payout_reconciliation.sql")], { stdio: "pipe" });
 }, 60000);
 afterAll(() => {
   if (started) execFileSync("pg_ctl", ["-D", data, "-m", "immediate", "-w", "stop"], { stdio: "pipe" });
@@ -53,6 +56,62 @@ afterAll(() => {
 });
 
 const syntheticWebhook = { endpointId: "we_fixture", urlFingerprint: "a".repeat(64), host: "fixture.invalid" };
+describe("Payout reconciliation SQL transactions, synthetic local database only",()=>{
+  beforeEach(()=>sql("TRUNCATE omie_payout_links,omie_payout_cases"));
+  function payoutDraft(s=readyPayout(),request=randomUUID()) {
+    return json(`SELECT row_to_json(omie_payout_step('${ACTOR}','preview','${request}',p_snapshot:=${q(JSON.stringify(s))}::jsonb,p_fingerprint:='${payoutFingerprint(s)}'))`);
+  }
+  function reconcilePayout(b:any,actor=ACTOR) {
+    return json(`SELECT row_to_json(omie_payout_step('${actor}','reconcile',p_id:='${b.id}',
+      p_snapshot:=${q(JSON.stringify(b.snapshot))}::jsonb,p_fingerprint:='${b.fingerprint}',p_expected:='${b.fingerprint}',
+      p_note:='Conferência nominal com extrato bancário fictício'))`);
+  }
+  it("guards tables and RPC from direct client writes",()=>{
+    expect(sql("SELECT has_table_privilege('authenticated','omie_payout_cases','SELECT')")).toBe("f");
+    expect(sql("SELECT has_table_privilege('service_role','omie_payout_cases','UPDATE')")).toBe("f");
+    expect(sql("SELECT has_function_privilege('authenticated','omie_payout_step(uuid,text,uuid,uuid,jsonb,text,text,text,text)','EXECUTE')")).toBe("f");
+    expect(sql("SELECT relrowsecurity FROM pg_class WHERE oid='omie_payout_links'::regclass")).toBe("t");
+  });
+  it("repeated previews and approval reserve the repasse exactly once without outbox/provider mutations",()=>{
+    const request=randomUUID(),s=readyPayout(),b=payoutDraft(s,request);
+    expect(payoutDraft(s,request).id).toBe(b.id);
+    expect(reconcilePayout(b).status).toBe("reconciled");
+    expect(reconcilePayout(b).status).toBe("reconciled");
+    expect(sql("SELECT count(*) FROM omie_payout_links")).toBe("1");
+    expect(sql(`SELECT count(*) FROM artifact_queue WHERE payload->>'payoutId'='po_fixture'`)).toBe("0");
+  });
+  it("concurrent approval is idempotent",async()=>{
+    const b=payoutDraft();
+    const command=`SELECT omie_payout_step('${ACTOR}','reconcile',p_id:='${b.id}',
+      p_snapshot:=${q(JSON.stringify(b.snapshot))}::jsonb,p_fingerprint:='${b.fingerprint}',p_expected:='${b.fingerprint}',
+      p_note:='Conferência nominal simultânea fictícia')`;
+    await Promise.all([run("psql",[...args,"-c",command]),run("psql",[...args,"-c",command])]);
+    expect(sql("SELECT count(*) FROM omie_payout_links")).toBe("1");
+  });
+  it("one bank transfer or statement cannot be consumed by two payouts",()=>{
+    const a=payoutDraft();reconcilePayout(a);
+    const s=readyPayout();s.payoutId="po_anotherFixture";const b=payoutDraft(s);
+    expect(()=>reconcilePayout(b)).toThrow();
+    expect(sql(`SELECT status FROM omie_payout_cases WHERE id='${b.id}'`)).toBe("draft");
+    expect(sql("SELECT count(*) FROM omie_payout_links")).toBe("1");
+  });
+  it("unknown/returned results stay in review and retain original reservations",()=>{
+    const b=payoutDraft();reconcilePayout(b);
+    const s=readyPayout();s.payoutStatus="failed";s.reasons=["payout_returned"];
+    const changed=payoutDraft(s);expect(changed.status).toBe("review");
+    expect(()=>reconcilePayout(changed)).toThrow();expect(sql("SELECT count(*) FROM omie_payout_links")).toBe("1");
+  });
+  it("permission revocation, wrong reviewer, stale evidence and mismatched fingerprints block approval",()=>{
+    const b=payoutDraft();expect(()=>reconcilePayout(b,OTHER)).toThrow();
+    expect(()=>reconcilePayout({...b,fingerprint:"a".repeat(64)})).toThrow();
+    sql(`UPDATE omie_payout_cases SET expires_at=now()-interval '1 second' WHERE id='${b.id}'`);
+    expect(()=>reconcilePayout(b)).toThrow();
+    sql(`UPDATE profiles SET is_admin=false WHERE id='${ACTOR}'`);
+    try {expect(()=>reconcilePayout(b)).toThrow();}
+    finally {sql(`UPDATE profiles SET is_admin=true WHERE id='${ACTOR}'`);}
+    expect(sql("SELECT count(*) FROM omie_payout_links")).toBe("0");
+  });
+});
 describe("Fiscal preparation outbox and fenced recovery, local fixtures only",()=>{
   beforeEach(()=>sql(`UPDATE omie_finance_automation SET mode='off',cutoff=NULL,epoch=NULL,context=NULL,activated_by=NULL,history='[]',webhook=NULL`));
   function completedAutomatic() {

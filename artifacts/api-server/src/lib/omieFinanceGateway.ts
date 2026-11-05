@@ -20,8 +20,8 @@ export interface FinanceGateway {
   createFee(item: BatchItem): Promise<number>;
 }
 // No arbitrary method/URL, upsert, deletion, collection, invoice, transfer or payout.
-export function createFinanceGateway(current: OmiePreviewResult, options: {
-  fetchImpl?: typeof fetch; key?: string; secret?: string;
+export function createFinanceGateway(current: Pick<OmiePreviewResult, "financialContext" | "rows">, options: {
+  fetchImpl?: typeof fetch; key?: string; secret?: string; cashEntries?: Obj[];
 } = {}): FinanceGateway {
   const ctx = current.financialContext!;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
@@ -59,7 +59,7 @@ export function createFinanceGateway(current: OmiePreviewResult, options: {
     }
     throw new BatchError("pagination_limit");
   }
-  let cash: Obj[] | undefined;
+  let cash: Obj[] | undefined = options.cashEntries;
   const expectedFee = (b: Obj, item: BatchItem) => positiveId(b.nCodLanc)
     && b.cCodIntLanc === omiePaymentIntegrationCode(item.payment.paymentId, "fee")
     && b.cabecalho?.nCodCC === ctx.clearingAccountId

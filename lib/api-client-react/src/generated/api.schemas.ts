@@ -5,6 +5,122 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface OmiePayoutInput {
+  request_id: string;
+  /** @pattern ^po_[a-zA-Z0-9]+$ */
+  payout_id: string;
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  bank_account_id: number;
+}
+
+export type OmiePayoutApprovalConfirm =
+  (typeof OmiePayoutApprovalConfirm)[keyof typeof OmiePayoutApprovalConfirm];
+
+export const OmiePayoutApprovalConfirm = {
+  CONCILIAR_REPASSE: "CONCILIAR REPASSE",
+} as const;
+
+export interface OmiePayoutApproval {
+  /** @pattern ^[a-f0-9]{64}$ */
+  fingerprint: string;
+  confirm: OmiePayoutApprovalConfirm;
+  bank_destination_reviewed: true;
+  /**
+   * @minLength 20
+   * @maxLength 1000
+   */
+  note: string;
+}
+
+export interface OmiePayoutComponent {
+  id: string;
+  /** @nullable */
+  sourceId: string | null;
+  type: string;
+  currency: string;
+  grossCents: number;
+  feeCents: number;
+  netCents: number;
+  linked: boolean;
+}
+
+export interface OmiePayoutTransfer {
+  groupId: number;
+  debitId: number;
+  creditId: number;
+  bankAccountId: number;
+  statementId: string;
+  date: string;
+}
+
+export interface OmiePayoutSnapshot {
+  merchantId: string;
+  companyFingerprint: string;
+  clearingAccountId: number;
+  bankAccountId: number;
+  bankLabel: string;
+  /** @nullable */
+  destinationId: string | null;
+  payoutId: string;
+  payoutStatus: string;
+  arrivalDate: string;
+  currency: string;
+  amountCents: number;
+  grossCents: number;
+  feeCents: number;
+  adjustmentCents: number;
+  virtualNetCents: number;
+  /** @nullable */
+  bankCreditCents: number | null;
+  components: OmiePayoutComponent[];
+  transfer: OmiePayoutTransfer | null;
+  reasons: string[];
+}
+
+export interface OmiePayoutAudit {
+  actor: string;
+  action: string;
+  at: string;
+  code?: string;
+  note?: string;
+}
+
+export type OmiePayoutCaseStatus =
+  (typeof OmiePayoutCaseStatus)[keyof typeof OmiePayoutCaseStatus];
+
+export const OmiePayoutCaseStatus = {
+  draft: "draft",
+  review: "review",
+  reconciled: "reconciled",
+} as const;
+
+export interface OmiePayoutCase {
+  id: string;
+  requested_by: string;
+  /** @nullable */
+  approved_by: string | null;
+  /** @nullable */
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+  status: OmiePayoutCaseStatus;
+  fingerprint: string;
+  snapshot: OmiePayoutSnapshot;
+  history: OmiePayoutAudit[];
+}
+
+export interface OmiePayoutList {
+  cases: OmiePayoutCase[];
+}
+
+export interface OmiePayoutResult {
+  case: OmiePayoutCase;
+}
+
 export interface MarketAiSessionTitleUpdate {
   /**
    * Plain text title, trimmed on the server

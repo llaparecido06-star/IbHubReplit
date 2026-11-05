@@ -13,6 +13,64 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /admin/finance/omie/payouts:
+    get:
+      operationId: listOmiePayouts
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Private payout reviews
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OmiePayoutList" }
+        "401": { description: Authentication required }
+        "403": { description: Finance read permission required }
+        "503": { description: Storage unavailable }
+    post:
+      operationId: previewOmiePayout
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OmiePayoutInput" }
+      responses:
+        "200":
+          description: Server-verified snapshot; unresolved evidence remains in review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OmiePayoutResult" }
+        "400": { description: Invalid request }
+        "401": { description: Authentication required }
+        "403": { description: Finance read and manage required }
+        "409": { description: Identity or evidence conflict }
+        "503": { description: Provider or storage result uncertain }
+  /admin/finance/omie/payouts/{id}/reconcile:
+    post:
+      operationId: reconcileOmiePayout
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OmiePayoutApproval" }
+      responses:
+        "200":
+          description: Nominal reconciliation or review; never creates a second bank credit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OmiePayoutResult" }
+        "400": { description: Explicit confirmation required }
+        "401": { description: Authentication required }
+        "403": { description: Original reviewer with current finance permissions required }
+        "404": { description: Case not found }
+        "409": { description: Evidence changed or reserved by another payout }
+        "503": { description: Result uncertain; keep in review }
   /market-ai/sessions/{id}:
     patch:
       operationId: renameMarketAiSession
@@ -698,6 +756,113 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    OmiePayoutInput:
+      type: object
+      additionalProperties: false
+      required: [request_id, payout_id, bank_account_id]
+      properties:
+        request_id: { type: string, format: uuid }
+        payout_id: { type: string, pattern: "^po_[a-zA-Z0-9]+$" }
+        bank_account_id: { type: integer, minimum: 1, maximum: 9007199254740991 }
+    OmiePayoutApproval:
+      type: object
+      additionalProperties: false
+      required: [fingerprint, confirm, bank_destination_reviewed, note]
+      properties:
+        fingerprint: { type: string, pattern: "^[a-f0-9]{64}$" }
+        confirm: { type: string, enum: ["CONCILIAR REPASSE"] }
+        bank_destination_reviewed: { type: boolean, enum: [true] }
+        note: { type: string, minLength: 20, maxLength: 1000 }
+    OmiePayoutComponent:
+      type: object
+      required: [id, sourceId, type, currency, grossCents, feeCents, netCents, linked]
+      properties:
+        id: { type: string }
+        sourceId: { type: [string, "null"] }
+        type: { type: string }
+        currency: { type: string }
+        grossCents: { type: integer }
+        feeCents: { type: integer }
+        netCents: { type: integer }
+        linked: { type: boolean }
+    OmiePayoutTransfer:
+      type: object
+      required: [groupId, debitId, creditId, bankAccountId, statementId, date]
+      properties:
+        groupId: { type: integer }
+        debitId: { type: integer }
+        creditId: { type: integer }
+        bankAccountId: { type: integer }
+        statementId: { type: string }
+        date: { type: string }
+    OmiePayoutSnapshot:
+      type: object
+      required: [merchantId, companyFingerprint, clearingAccountId, bankAccountId, bankLabel, destinationId, payoutId, payoutStatus, arrivalDate, currency, amountCents, grossCents, feeCents, adjustmentCents, virtualNetCents, bankCreditCents, components, transfer, reasons]
+      properties:
+        merchantId: { type: string }
+        companyFingerprint: { type: string }
+        clearingAccountId: { type: integer }
+        bankAccountId: { type: integer }
+        bankLabel: { type: string }
+        destinationId: { type: [string, "null"] }
+        payoutId: { type: string }
+        payoutStatus: { type: string }
+        arrivalDate: { type: string }
+        currency: { type: string }
+        amountCents: { type: integer }
+        grossCents: { type: integer }
+        feeCents: { type: integer }
+        adjustmentCents: { type: integer }
+        virtualNetCents: { type: integer }
+        bankCreditCents: { type: [integer, "null"] }
+        components:
+          type: array
+          items: { $ref: "#/components/schemas/OmiePayoutComponent" }
+        transfer:
+          anyOf:
+            - { $ref: "#/components/schemas/OmiePayoutTransfer" }
+            - { type: "null" }
+        reasons:
+          type: array
+          items: { type: string }
+    OmiePayoutAudit:
+      type: object
+      required: [actor, action, at]
+      properties:
+        actor: { type: string }
+        action: { type: string }
+        at: { type: string }
+        code: { type: string }
+        note: { type: string }
+    OmiePayoutCase:
+      type: object
+      required: [id, requested_by, approved_by, approved_at, created_at, updated_at, expires_at, status, fingerprint, snapshot, history]
+      properties:
+        id: { type: string, format: uuid }
+        requested_by: { type: string }
+        approved_by: { type: [string, "null"] }
+        approved_at: { type: [string, "null"] }
+        created_at: { type: string }
+        updated_at: { type: string }
+        expires_at: { type: string }
+        status: { type: string, enum: [draft, review, reconciled] }
+        fingerprint: { type: string }
+        snapshot: { $ref: "#/components/schemas/OmiePayoutSnapshot" }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/OmiePayoutAudit" }
+    OmiePayoutList:
+      type: object
+      required: [cases]
+      properties:
+        cases:
+          type: array
+          items: { $ref: "#/components/schemas/OmiePayoutCase" }
+    OmiePayoutResult:
+      type: object
+      required: [case]
+      properties:
+        case: { $ref: "#/components/schemas/OmiePayoutCase" }
     MarketAiSessionTitleUpdate:
       type: object
       additionalProperties: false

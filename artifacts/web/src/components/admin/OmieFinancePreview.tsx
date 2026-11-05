@@ -5,6 +5,7 @@ import type { OmiePaymentRow } from "@/services/omieApi";
 import { OmieHistoricalBatches } from "@/components/admin/OmieHistoricalBatches";
 import { OmieAutomationControl } from "@/components/admin/OmieAutomationControl";
 import { OmieFiscalPreparation } from "@/components/admin/OmieFiscalPreparation";
+import { OmiePayoutReconciliation } from "@/components/admin/OmiePayoutReconciliation";
 import {
   fetchOmieOverview, fetchOmiePreview, startOmiePreview,
   OmieApiError, OmieOverview, OmiePreview, OmiePreviewResult,
@@ -334,7 +335,7 @@ function OmieFinancePreviewInner() {
           </>
         )}
       </div>
-      <div className="px-5 pb-5 space-y-4"><OmieAutomationControl preview={preview} /><OmieFiscalPreparation /><OmieHistoricalBatches preview={preview?.status === "ready" ? preview : null} /></div>
+      <div className="px-5 pb-5 space-y-4"><OmieAutomationControl preview={preview} /><OmieFiscalPreparation /><OmieHistoricalBatches preview={preview?.status === "ready" ? preview : null} /><OmiePayoutReconciliation /></div>
     </section>
   );
 }

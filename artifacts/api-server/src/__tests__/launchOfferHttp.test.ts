@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 
@@ -67,6 +67,9 @@ const endpoint = "/api/stripe/create-checkout-session";
 beforeEach(() => {
   vi.clearAllMocks();
   mock.create.mockReset();
+  // These fixtures exercise legacy catalogue prices; do not inherit the live sales switch.
+  vi.stubEnv("STRIPE_CHECKOUT_ACCOUNT", "legacy");
+  vi.stubEnv("STRIPE_DUAL_ACCOUNT_READY", "false");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture_not_real");
   vi.stubEnv("WEB_BASE_URL", "https://www.ibhub.com.br");
   vi.stubEnv("STRIPE_CHECKOUT_TERMS_READY", "");
@@ -77,6 +80,7 @@ beforeEach(() => {
   });
   mock.create.mockResolvedValue({ url: "https://checkout.stripe.com/fixture" });
 });
+afterEach(() => vi.unstubAllEnvs());
 
 const checkoutCases = [
   { label: "monthly", path: endpoint, body: { plan: "basico" }, mode: "subscription" },

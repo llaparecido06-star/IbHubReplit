@@ -60,6 +60,10 @@ import type {
   ListCorporateContractSummariesParams,
   MarketAiSessionTitle,
   MarketAiSessionTitleUpdate,
+  OmiePayoutApproval,
+  OmiePayoutInput,
+  OmiePayoutList,
+  OmiePayoutResult,
   PostImageUploadRequest,
   PostImageUploadResponse,
   RetailCoverageReport,
@@ -94,6 +98,382 @@ const withQueryKey = <T extends object, K>(
     });
   }
   return result;
+};
+
+export const getListOmiePayoutsUrl = () => {
+  return `/api/admin/finance/omie/payouts`;
+};
+
+export const listOmiePayouts = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<OmiePayoutList> => {
+  return customFetch<OmiePayoutList>(getListOmiePayoutsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOmiePayoutsQueryKey = () => {
+  return [`/api/admin/finance/omie/payouts`] as const;
+};
+
+export const getListOmiePayoutsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOmiePayouts>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listOmiePayouts>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOmiePayoutsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listOmiePayouts>>> = ({
+    signal,
+  }) => listOmiePayouts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOmiePayouts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListOmiePayoutsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOmiePayouts>>
+>;
+export type ListOmiePayoutsQueryError = ErrorType<void>;
+
+export function useListOmiePayouts<
+  TData = Awaited<ReturnType<typeof listOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listOmiePayouts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOmiePayouts>>,
+          TError,
+          Awaited<ReturnType<typeof listOmiePayouts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListOmiePayouts<
+  TData = Awaited<ReturnType<typeof listOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listOmiePayouts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOmiePayouts>>,
+          TError,
+          Awaited<ReturnType<typeof listOmiePayouts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListOmiePayouts<
+  TData = Awaited<ReturnType<typeof listOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listOmiePayouts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useListOmiePayouts<
+  TData = Awaited<ReturnType<typeof listOmiePayouts>>,
+  TError = ErrorType<void>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listOmiePayouts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListOmiePayoutsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getPreviewOmiePayoutUrl = () => {
+  return `/api/admin/finance/omie/payouts`;
+};
+
+export const previewOmiePayout = async (
+  omiePayoutInput: OmiePayoutInput,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<OmiePayoutResult> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<OmiePayoutResult>(getPreviewOmiePayoutUrl(), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(omiePayoutInput),
+  });
+};
+
+export const getPreviewOmiePayoutMutationKey = () =>
+  ["previewOmiePayout"] as const;
+
+export const getPreviewOmiePayoutMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewOmiePayout>>,
+    TError,
+    PreviewOmiePayoutMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewOmiePayout>>,
+  TError,
+  PreviewOmiePayoutMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPreviewOmiePayoutMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewOmiePayout>>,
+    PreviewOmiePayoutMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewOmiePayout(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewOmiePayoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewOmiePayout>>
+>;
+export type PreviewOmiePayoutMutationBody = BodyType<OmiePayoutInput>;
+export type PreviewOmiePayoutMutationError = ErrorType<void>;
+export type PreviewOmiePayoutMutationVariables = {
+  data: BodyType<OmiePayoutInput>;
+};
+
+export const usePreviewOmiePayout = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewOmiePayout>>,
+      TError,
+      PreviewOmiePayoutMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewOmiePayout>>,
+  TError,
+  PreviewOmiePayoutMutationVariables,
+  TContext
+> => {
+  return useMutation(getPreviewOmiePayoutMutationOptions(options), queryClient);
+};
+
+export const getReconcileOmiePayoutUrl = (id: string) => {
+  return `/api/admin/finance/omie/payouts/${id}/reconcile`;
+};
+
+export const reconcileOmiePayout = async (
+  id: string,
+  omiePayoutApproval: OmiePayoutApproval,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<OmiePayoutResult> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<OmiePayoutResult>(getReconcileOmiePayoutUrl(id), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(omiePayoutApproval),
+  });
+};
+
+export const getReconcileOmiePayoutMutationKey = () =>
+  ["reconcileOmiePayout"] as const;
+
+export const getReconcileOmiePayoutMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reconcileOmiePayout>>,
+    TError,
+    ReconcileOmiePayoutMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reconcileOmiePayout>>,
+  TError,
+  ReconcileOmiePayoutMutationVariables,
+  TContext
+> => {
+  const mutationKey = getReconcileOmiePayoutMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reconcileOmiePayout>>,
+    ReconcileOmiePayoutMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return reconcileOmiePayout(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReconcileOmiePayoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reconcileOmiePayout>>
+>;
+export type ReconcileOmiePayoutMutationBody = BodyType<OmiePayoutApproval>;
+export type ReconcileOmiePayoutMutationError = ErrorType<void>;
+export type ReconcileOmiePayoutMutationVariables = {
+  id: string;
+  data: BodyType<OmiePayoutApproval>;
+};
+
+export const useReconcileOmiePayout = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof reconcileOmiePayout>>,
+      TError,
+      ReconcileOmiePayoutMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof reconcileOmiePayout>>,
+  TError,
+  ReconcileOmiePayoutMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getReconcileOmiePayoutMutationOptions(options),
+    queryClient,
+  );
 };
 
 export const getRenameMarketAiSessionUrl = (id: string) => {

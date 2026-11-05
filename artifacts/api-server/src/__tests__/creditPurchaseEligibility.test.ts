@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import supertest from "supertest";
 
@@ -79,11 +79,15 @@ function db(data: unknown, error: unknown = null) {
 }
 
 beforeEach(() => {
+  // Synthetic customer/checkout data belongs to the legacy account fixture.
+  vi.stubEnv("STRIPE_CHECKOUT_ACCOUNT", "legacy");
+  vi.stubEnv("STRIPE_DUAL_ACCOUNT_READY", "false");
   dbQueue.length = 0;
   mockGetUser.mockReset();
   mockGetUserById.mockReset();
   mockCheckoutCreate.mockReset();
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("credit purchase eligibility", () => {
   it("reports an ineligible free account without starting checkout", async () => {

@@ -119,6 +119,7 @@
 - [Boas-vindas pós-contratação](paid-subscription-onboarding-policy.md) — benefícios do plano, convite para treinamento e cópia visível comercial; não repetir em renovações.
 - [Comunicações de clientes](customer-communications-policy.md) — uso em dias úteis, novidades revisadas no CRM, cópia em cada e-mail e elegibilidade sem manutenção de carteiras.
 - [Omie na operação](omie-operation.md) — ferramenta de gestão de clientes já utilizada pela empresa; integrar sem presumir autorização para cobranças ou emissão fiscal.
+- [Evidência de repasses Stripe](omie-payout-evidence.md) — conciliar exige saída e crédito bancário comprovados; nunca criar outro depósito para um crédito já importado.
 - [Empresa profissional na busca](people-employer-filter.md) — filtro usa a empresa declarada pelo usuário; seguir ou administrar uma página não comprova vínculo de trabalho.
 - [Recuperação de confirmações de evento](event-confirmation-recovery.md) — após envio manual aceito pelo provedor, não reexecute o job original; sincronização do contato é uma etapa separada.
 - [Argentina: empresa e produto](argentina-company-product-scope.md) — nomes comerciais não definem tipo; perguntas completas de produto e acompanhamentos têm escopos distintos.
