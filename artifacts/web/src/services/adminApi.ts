@@ -1572,6 +1572,8 @@ export async function updateEventReferral(
 // ─── Finance ──────────────────────────────────────────────────────────────────
 
 export interface FinanceOverview {
+  apple_mrr_cents?: number;
+  apple_unverified?: number;
   mrr_cents: number;
   received_month_cents: number;
   pending_cents: number;
@@ -1583,6 +1585,7 @@ export interface FinanceOverview {
 }
 
 export interface FinanceSubscriber {
+  financial_verified?: boolean;
   user_id: string;
   full_name: string | null;
   username: string | null;

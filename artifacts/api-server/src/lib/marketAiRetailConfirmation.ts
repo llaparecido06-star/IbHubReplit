@@ -18,6 +18,19 @@ export class RetailConfirmationNeeded extends Error {
 export function newRetailConfirmation(plan: MarketAiExecutionPlan, wallet: string | null): RetailConfirmation {
   return { kind: "retail_confirmation", turn_id: randomUUID(), created_at: new Date().toISOString(), wallet, plan };
 }
+/** The atomic paid-turn RPC reads this shared binding, not the Retail UI envelope.
+ * Both must refer to the same server-owned, frozen plan; never reinterpret it.
+ */
+export function retailCommitConfirmation(pending: RetailConfirmation) {
+  return structuredClone({
+    kind: pending.kind,
+    table_name: pending.plan.table_name,
+    turn_id: pending.turn_id,
+    created_at: pending.created_at,
+    plan_hash: pending.plan.plan_hash,
+    execution: pending.plan.execution,
+  });
+}
 export function parseRetailConfirmation(raw: unknown): RetailConfirmation | null {
   if (!raw || typeof raw !== "object") return null;
   const pending = raw as RetailConfirmation, plan = pending.plan;

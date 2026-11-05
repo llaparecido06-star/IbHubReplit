@@ -3,6 +3,20 @@ name: Confirmação adaptativa da IA de Mercado
 description: Confirmação obrigatória em Brasil Importação e Varejo; confirmação adaptativa nas demais bases.
 ---
 
+## Integração de recibos especializados
+
+Um assentimento informal a um esclarecimento não equivale à aprovação de uma pesquisa paga.
+
+**Why:** a guarda de confirmações expiradas bloqueava também o “Sim” a uma oferta de esclarecimento, impedindo recuperar conversas sem recibo formal.
+
+**How to apply:** retome somente interpretações recuperáveis com segurança e apresente um novo recibo gratuito. Nunca execute por esse assentimento nem aceite identidades de recibos expirados ou divergentes.
+
+Fluxos especializados de confirmação devem adaptar seu recibo ao contrato de confirmação do commit atômico já publicado, sem desativar a guarda do banco nem reinterpretar o plano aprovado.
+
+**Why:** um recibo válido do Varejo falhou em produção porque só persistia seu envelope especializado, enquanto o commit exigia a identidade comum. O mock HTTP que sempre aceitava o commit não detectava essa incompatibilidade.
+
+**How to apply:** preserve o mesmo plano congelado, hash e identidade do turno entre recibo especializado e binding comum. Recibos anteriores ainda válidos podem receber esse binding sem alterar a pesquisa. Nos testes, reproduza a validação da confirmação persistida antes de simular qualquer débito, inclusive em repetição e falha.
+
 Em **Brasil → Importação** e **Brasil → Varejo**, toda pesquisa com escopo validado exige um recibo gratuito antes de consultar dados, inclusive perguntas simples, continuações de rankings e troca de fonte; outras bases ainda podem executar consultas simples diretamente. Pedidos genéricos devem montar a intenção progressivamente, com uma pergunta curta por turno e estado parcial persistido. Consultas complexas, comparativas, móveis, multidimensionais ou multimétricas também devem congelar a intenção validada e pedir confirmação no próprio chat antes de acessar dados.
 
 **Why:** interpretações parcialmente corretas estavam chegando ao executor, produzindo respostas incompletas e cobranças antes que o usuário pudesse corrigir o escopo. O usuário pediu explicitamente o recibo para todas as pesquisas de Brasil → Importação e confirmou a mesma regra para Varejo ao revisar cruzamentos das novas colunas.

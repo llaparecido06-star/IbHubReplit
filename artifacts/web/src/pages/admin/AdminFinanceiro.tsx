@@ -255,12 +255,21 @@ export default function AdminFinanceiro() {
         {overview && (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
             <KpiCard icon={<DollarSign className="w-5 h-5 text-emerald-600" />} bg="bg-emerald-100" label="MRR" value={fmtMoney(overview.mrr_cents, overview.currency)} />
-            <KpiCard icon={<CreditCard className="w-5 h-5 text-blue-600" />} bg="bg-blue-100" label="Recebido no mês" value={fmtMoney(overview.received_month_cents, overview.currency)} />
+            <KpiCard icon={<CreditCard className="w-5 h-5 text-blue-600" />} bg="bg-blue-100" label="Vendas Stripe no mês" value={fmtMoney(overview.received_month_cents, overview.currency)} />
             <KpiCard icon={<Clock className="w-5 h-5 text-amber-600" />} bg="bg-amber-100" label="Valores pendentes" value={fmtMoney(overview.pending_cents, overview.currency)} />
             <KpiCard icon={<CreditCard className="w-5 h-5 text-indigo-600" />} bg="bg-indigo-100" label={t("adm_active_subscribers")} value={String(overview.active_subscribers)} />
             <KpiCard icon={<Gift className="w-5 h-5 text-amber-600" />} bg="bg-amber-100" label={t("adm_active_courtesies")} value={String(overview.active_courtesies)} />
             <KpiCard icon={<UserX className="w-5 h-5 text-rose-600" />} bg="bg-rose-100" label="Cancelamentos agendados" value={String(overview.canceling_subscribers)} />
             <KpiCard icon={<AlertCircle className="w-5 h-5 text-rose-600" />} bg="bg-rose-100" label="Falhas no mês" value={String(overview.failed_payments_month)} />
+            <div className="sm:col-span-2 xl:col-span-4 text-xs text-slate-500">
+              MRR inclui as assinaturas Stripe e Apple verificadas. Parcela Apple: {fmtMoney(overview.apple_mrr_cents ?? 0, overview.currency)}.
+              {" "}Valores Apple são informados pela loja, não comprovam repasse bancário. Consulte a última cobrança na listagem e nos detalhes.
+              {!!overview.apple_unverified && (
+                <p role="alert" className="mt-1 text-amber-700">
+                  {overview.apple_unverified} assinatura(s) Apple com valores a conferir, fora dos totais verificados. Isso não altera os benefícios.
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -332,7 +341,7 @@ export default function AdminFinanceiro() {
                         {s.source || "—"}
                       </td>
                       <td className="py-3 px-4 font-medium text-slate-700">
-                        {s.amount_cents > 0 ? fmtMoney(s.amount_cents, overview?.currency || "BRL") : "—"}
+                        {s.source === "apple" && !s.financial_verified ? "A conferir" : s.amount_cents > 0 ? fmtMoney(s.amount_cents, overview?.currency || "BRL") : "—"}
                         {s.interval ? <span className="text-slate-400 font-normal text-xs block">/{s.interval}</span> : null}
                       </td>
                       <td className="py-3 px-4">
@@ -456,7 +465,7 @@ export default function AdminFinanceiro() {
                       <div>
                         <div className="text-slate-500 mb-1.5 text-[10px] font-bold uppercase tracking-wider">Valor</div>
                         <div className="font-medium text-slate-900">
-                          {detail.subscriber.amount_cents > 0 ? fmtMoney(detail.subscriber.amount_cents, overview?.currency) : "Grátis"}
+                          {detail.subscriber.source === "apple" && !detail.subscriber.financial_verified ? "A conferir" : detail.subscriber.amount_cents > 0 ? fmtMoney(detail.subscriber.amount_cents, overview?.currency) : "Grátis"}
                           {detail.subscriber.interval && <span className="text-slate-500 font-normal"> / {detail.subscriber.interval}</span>}
                         </div>
                       </div>

@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({
   userId: "retail-fixture-user", sessionId: "retail-fixture-session",
   filtros: {} as Record<string, any>, credits: 20, phase: 0,
   proposed: {} as Record<string, any>, sourceFail: false,
-  proposedTool: "get_retail_stats", evidenceFail: false,
+  proposedTool: "get_retail_stats", evidenceFail: false, commitFail: false,
   evidenceMissing: false, repeatEvidencePage: false,
   failedSources: [] as string[], missingEvidenceSources: [] as string[], truncatedSources: [] as string[],
   rows: [] as Array<Record<string, any>>,
@@ -102,6 +102,17 @@ vi.mock("../lib/supabase.js", () => ({
         search_remaining: 20, search_total: 20, search_period_start: "2026-10-01",
       }, error: null };
       if (name === "commit_market_ai_paid_turn_v7") {
+        if (state.commitFail) return { data: null, error: { code: "P0001", message: "fixture atomic commit rejected" } };
+        // Match the published atomic RPC guard, before recording any debit.
+        const pending = state.filtros._pendingMarketIntentConfirmation;
+        if (args.p_receipt.confirmation_plan_hash && (
+          !pending || pending.plan_hash !== args.p_receipt.confirmation_plan_hash
+          || args.p_receipt.confirmation_plan_hash !== args.p_execution_plan.plan_hash
+          || pending.turn_id !== args.p_receipt.turn_id
+        )) return { data: null, error: {
+          code: "P0001", message: "Confirmed Market AI plan no longer matches the executed plan",
+        } };
+        if (args.p_receipt.confirmation_plan_hash) delete state.filtros._pendingMarketIntentConfirmation;
         state.commits.push(args);
         state.credits--;
         state.filtros._lastMarketAiExecutionPlan = args.p_execution_plan;
@@ -184,6 +195,55 @@ describe("Retail mandatory question check", () => {
       row(2, "ERRADO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO" })];
     state.proposed = { group_by: "marca" };
   };
+  it("executes the reported latest-month SKU question against the published confirmation guard", async () => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { limit: 15, order_by: "volume" };
+    state.monthlyRows = [monthlyRow(1, "ALFA", 70, { "MÊS": "OUTUBRO" })];
+    const receipt = await rawAsk("Quais são os vinhos mais vendidos da última base de preço?");
+    expect(receipt.body.pending_confirmation).toBe(true);
+    expect(receipt.body.answer).toContain("10/2026");
+    expect(state.filtros._pendingMarketIntentConfirmation).toMatchObject({
+      turn_id: receipt.body.turn_id, plan_hash: receipt.body.plan_hash,
+    });
+    const response = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("ALFA");
+    expect(response.body.answer).toContain("10/2026");
+    expect(state.credits).toBe(19);
+    expect(state.commits).toHaveLength(1);
+    expect(state.filtros._pendingMarketIntentConfirmation).toBeUndefined();
+    expect(state.filtros._pendingRetailConfirmation).toBeUndefined();
+    const replay = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(replay.body.replayed).toBe(true);
+    expect(state.credits).toBe(19);
+  });
+  it("repairs a valid pre-fix receipt without changing its frozen plan or interpreting again", async () => {
+    prepare();
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais até R$80");
+    const frozen = structuredClone(state.filtros._pendingRetailConfirmation.plan);
+    delete state.filtros._pendingMarketIntentConfirmation;
+    const response = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(response.status).toBe(200);
+    expect(state.phase).toBe(0);
+    expect(state.commits[0].p_execution_plan).toEqual(frozen);
+    expect(state.commits[0].p_receipt.turn_id).toBe(receipt.body.turn_id);
+    expect(state.credits).toBe(19);
+  });
+  it("preserves the receipt and balance after an atomic failure and safely retries", async () => {
+    prepare();
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais até R$80");
+    state.commitFail = true;
+    const failed = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(failed.status).toBe(500);
+    expect(state.credits).toBe(20);
+    expect(state.commits).toHaveLength(0);
+    expect(state.filtros._pendingRetailConfirmation.turn_id).toBe(receipt.body.turn_id);
+    state.commitFail = false;
+    const retry = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(retry.status).toBe(200);
+    expect(state.credits).toBe(19);
+    expect(state.commits).toHaveLength(1);
+  });
   it("shows source, rank, price and crossed filters before reading market rows or charging", async () => {
     prepare();
     const response = await rawAsk("Marcas de espumantes brancos nacionais, uva Moscato, 750ml entre R$40 e R$80");
@@ -840,7 +900,7 @@ describe("Retail color HTTP regression and pre-delivery double check", () => {
 beforeEach(() => {
   state.monthlyRows = []; state.monthlyFail = false;
   state.filtros = {};
-  state.credits = 20; state.phase = 0; state.sourceFail = false;
+  state.credits = 20; state.phase = 0; state.sourceFail = false; state.commitFail = false;
   state.proposedTool = "get_retail_stats"; state.evidenceFail = false;
   state.evidenceMissing = false; state.repeatEvidencePage = false;
   state.failedSources = []; state.missingEvidenceSources = []; state.truncatedSources = [];

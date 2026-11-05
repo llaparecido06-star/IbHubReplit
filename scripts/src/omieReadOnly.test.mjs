@@ -6,6 +6,21 @@ const customer = { account: "new", customerId: "cus_fixture", documents: ["11222
 const payment = { account: "new", id: "ch_fixture", paymentIntent: "pi_fixture", invoiceIds: ["in_fixture"], amountCents: 10000, currency: "brl" };
 const linked = { status: "matched", ids: [1] };
 const receivable = { codigo_cliente_fornecedor: 1, valor_documento: 100, status_titulo: "RECEBIDO", codigo_lancamento_integracao: "ibhub:stripe:new:ch_fixture" };
+test("classifies the API add-on block without exposing the provider body or retrying", async () => {
+  let calls = 0;
+  const read = createOmieReader({ key: "fixture-key", secret: "fixture-secret", fetchImpl: async () => {
+    calls++;
+    return { ok: false, status: 403, json: async () => ({
+      faultcode: "SOAP-ENV:Server-API_ADDON_REQUIRED", faultstring: "private fixture details",
+    }) };
+  } });
+  await assert.rejects(() => read("companies"), error => {
+    assert.equal(error.code, "api_addon_required");
+    assert.equal(error.message, "api_addon_required");
+    return true;
+  });
+  assert.equal(calls, 1);
+});
 test("only allowlisted methods, fixed origin, no redirects", async () => {
   let request;
   const read = createOmieReader({ key: "fake-key", secret: "fake-secret", fetchImpl: async (url, init) => {

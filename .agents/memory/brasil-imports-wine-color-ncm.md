@@ -8,3 +8,9 @@ Para Brasil Importação, `BRANCO`, `TINTO` ou `ROSE` são sempre os valores fí
 **Why:** Passar “VINHO BRANCO” literalmente ao filtro de tipo não encontra os dados físicos e mistura duas dimensões diferentes.
 
 **How to apply:** Normalize a expressão de cor antes de validar ou executar filtros de tipo; se vier como segmento ou `tipo_espumantes`, mova-a para tipo. Ao trocar VINHOS por ESPUMANTES em follow-up, substitua apenas a categoria NCM e preserve a cor; elimine categorias herdadas conflitantes. Mantenha NCM como dimensão própria.
+
+Pedidos simples como “principais vinhos brancos” pedem rótulos dentro do recorte de cor, não um ranking da própria cor.
+
+**Why:** interpretar a cor simultaneamente como dimensão ranqueada e filtro gera uma recusa circular em vez de responder à pergunta do usuário.
+
+**How to apply:** para o pedido genérico e sem outros critérios, ranqueie rótulos com categoria e cor. Uma dimensão explicitamente solicitada, nomes comerciais, geografia ou outros critérios continuam exigindo a interpretação completa; não adivinhe nem descarte essas restrições.

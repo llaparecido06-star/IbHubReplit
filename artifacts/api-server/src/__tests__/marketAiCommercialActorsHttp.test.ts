@@ -285,6 +285,66 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("real Market AI HTTP endpoint: commercial intersections", () => {
+  it.each(["quais foram os principais vinhos brancos?", "Quais são os vinhos brancos mais vendidos?"])(
+    "ranks labels with white-wine filters, not a circular ranking of color: %s", async question => {
+      state.geography = true;
+      state.geographyRaw = { action: "ranking", dimension: "tipo", dimensions: ["tipo"],
+        filters: [{ dim: "tipo", val: "BRANCO" }], rank_by: "value", confidence: 1 };
+      const preview = await ask(question);
+      expect(preview.status).toBe(200);
+      expect(preview.body.pending_confirmation).toBe(true);
+      expect(pending().intent).toMatchObject({ dimension: "rotulo" });
+      expect(pending().intent.filters).toEqual(expect.arrayContaining([
+        { dim: "tipo", val: "BRANCO" }, { dim: "descricao_ncm", val: "VINHOS" },
+      ]));
+      expect(sources()).toHaveLength(0);
+      expect(state.credits).toBe(5);
+      const response = await confirm(preview);
+      expect(response.status).toBe(200);
+      expect(response.body.answer).toContain("BOURGOGNE LABEL");
+      expect(response.body.answer).not.toContain("BORDEAUX LABEL");
+      expect(state.credits).toBe(4);
+      const replay = await confirm(preview);
+      expect(replay.body.replayed).toBe(true);
+      expect(state.credits).toBe(4);
+    },
+  );
+  it("recovers Sim after the old circular warning by issuing a new free receipt, not executing", async () => {
+    state.geography = true;
+    const original = "quais foram os principais vinhos brancos?";
+    state.messages.push({ role: "user", content: original }, { role: "assistant",
+      content: "Essa busca mistura o nome procurado com o tipo de informação solicitado. Posso procurar outra informação sobre esse nome?" });
+    const preview = await ask("Sim");
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation).toBe(true);
+    expect(pending().question).toBe(original);
+    expect(pending().intent.dimension).toBe("rotulo");
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+    const response = await confirm(preview);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("BOURGOGNE LABEL");
+    expect(state.credits).toBe(4);
+  });
+  it("never treats an old formal confirmation as a conversational recovery", async () => {
+    state.messages.push({ role: "user", content: "quais foram os principais vinhos brancos?" },
+      { role: "assistant", content: "Entendimento validado — Brasil · Importação" });
+    const response = await ask("Sim");
+    expect(response.status).toBe(409);
+    expect(response.body.error).toContain("confirmação expirou");
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+  });
+  it("rejects supplied stale receipt IDs even after a recoverable circular warning", async () => {
+    state.messages.push({ role: "user", content: "quais foram os principais vinhos brancos?" },
+      { role: "assistant", content: "Essa busca mistura o nome procurado com o tipo de informação solicitado." });
+    const response = await ask("Sim", "pt", {
+      turn_id: "11111111-1111-4111-8111-111111111111", plan_hash: "a".repeat(64),
+    });
+    expect(response.status).toBe(409);
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+  });
   it.each([
     { question: "Quais rótulos de vinhos tintos da França do distribuidor Casa Flora, região de Bordeaux em 2025 por volume?",
       filters: [{ dim: "tipo", val: "TINTO" }, { dim: "regiao", val: "BORDEAUX" }], country: "FRANÇA", distributor: "CASA FLORA", label: "BORDEAUX LABEL", dimension: "rotulo", metric: "volume" },

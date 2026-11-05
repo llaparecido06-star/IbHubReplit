@@ -5,6 +5,7 @@ import { z } from "zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
 import { customerColumn, dualStripeReady, stripeClient, subscriptionAccount } from "../lib/stripeAccounts.js";
+import { fetchAppleFinance, type AppleFinance } from "../lib/appleFinance.js";
 
 const router = Router();
 const supabaseAdmin = createClient(
@@ -233,13 +234,22 @@ async function buildFinanceData() {
   }
 
   const now = Date.now();
+  const applePricing = new Map<string, AppleFinance>();
+  const appleProfiles = profiles.filter(p => p.stripe_subscription_id?.startsWith("revenuecat:"));
+  // Bounded concurrency: this is financial verification, never a benefits write.
+  for (let i = 0; i < appleProfiles.length; i += 4) {
+    await Promise.all(appleProfiles.slice(i, i + 4).map(async p => {
+      applePricing.set(p.id, await fetchAppleFinance(p.id, normalizePlan(p.plan)));
+    }));
+  }
   const rows = profiles.flatMap((profile) => {
     const subscription = currentByProfile.get(profile.id);
     const courtesyActive = !!profile.courtesy_until && new Date(profile.courtesy_until).getTime() > now;
     const appleActive = !!profile.stripe_subscription_id?.startsWith("revenuecat:")
       && ["active", "trialing"].includes(profile.stripe_subscription_status ?? "");
     if (!subscription && !courtesyActive && !appleActive) return [];
-    const pricing = subscription ? amountAndInterval(subscription) : { amount_cents: 0, interval: null, mrr_cents: 0 };
+    const apple = !subscription && appleActive ? applePricing.get(profile.id) : undefined;
+    const pricing = subscription ? amountAndInterval(subscription) : apple ?? { amount_cents: 0, interval: null, mrr_cents: 0 };
     const latestInvoice = subscription && typeof subscription.latest_invoice !== "string"
       ? subscription.latest_invoice as Stripe.Invoice | null
       : null;
@@ -252,16 +262,17 @@ async function buildFinanceData() {
       source: subscription ? "stripe" : appleActive ? "apple" : "courtesy",
       subscription_status: subscription?.status ?? (appleActive ? profile.stripe_subscription_status : "courtesy"),
       amount_cents: pricing.amount_cents,
+      financial_verified: appleActive && !subscription ? apple?.verified === true : true,
       interval: pricing.interval,
       next_invoice_at: subscription && entitled(subscription.status) && !subscription.cancel_at_period_end
         ? periodEnd(subscription)
-        : null,
-      cancel_at_period_end: subscription?.cancel_at_period_end ?? false,
+        : apple?.next_invoice_at ?? null,
+      cancel_at_period_end: subscription?.cancel_at_period_end ?? apple?.cancel_at_period_end ?? false,
       courtesy_until: profile.courtesy_until,
       last_payment_at: latestInvoice?.status === "paid" && latestInvoice.status_transitions.paid_at
         ? new Date(latestInvoice.status_transitions.paid_at * 1000).toISOString()
-        : null,
-      mrr_cents: entitled(subscription?.status ?? "canceled" as Stripe.Subscription.Status) ? pricing.mrr_cents : 0,
+        : apple?.last_payment_at ?? null,
+      mrr_cents: subscription ? (entitled(subscription.status) ? pricing.mrr_cents : 0) : apple?.mrr_cents ?? 0,
     }];
   });
 
@@ -273,7 +284,9 @@ async function buildFinanceData() {
         .filter((charge) => charge.paid && charge.status === "succeeded" && !charge.refunded)
         .reduce((sum, charge) => sum + Math.max(0, charge.amount - charge.amount_refunded), 0),
       pending_cents: [...openInvoices, ...newOpenInvoices].reduce((sum, invoice) => sum + (invoice.amount_remaining ?? 0), 0),
-      active_subscribers: rows.filter((row) => row.source === "stripe" && ["active", "trialing", "past_due"].includes(row.subscription_status ?? "")).length,
+      active_subscribers: rows.filter((row) => ["stripe", "apple"].includes(row.source) && row.financial_verified && ["active", "trialing", "past_due"].includes(row.subscription_status ?? "")).length,
+      apple_mrr_cents: rows.filter(row => row.source === "apple").reduce((sum, row) => sum + row.mrr_cents, 0),
+      apple_unverified: rows.filter(row => row.source === "apple" && !row.financial_verified).length,
       active_courtesies: profiles.filter((profile) => !!profile.courtesy_until && new Date(profile.courtesy_until).getTime() > now).length,
       canceling_subscribers: rows.filter((row) => row.cancel_at_period_end).length,
       failed_payments_month: [...charges, ...newCharges].filter((charge) => charge.status === "failed").length,
@@ -336,7 +349,9 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
         taxIds = taxIdList.data;
       }
     }
-    const pricing = subscription ? amountAndInterval(subscription) : { amount_cents: 0, interval: null, mrr_cents: 0 };
+    const apple = !subscription && row.stripe_subscription_id?.startsWith("revenuecat:")
+      ? await fetchAppleFinance(row.id, normalizePlan(row.plan)) : undefined;
+    const pricing = subscription ? amountAndInterval(subscription) : apple ?? { amount_cents: 0, interval: null, mrr_cents: 0 };
     const [searchBalance, iaBalance] = balances;
     res.json({
       subscriber: {
@@ -348,11 +363,12 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
         source: subscription ? "stripe" : row.stripe_subscription_id?.startsWith("revenuecat:") ? "apple" : "courtesy",
         subscription_status: subscription?.status ?? row.stripe_subscription_status ?? "courtesy",
         amount_cents: pricing.amount_cents,
+        financial_verified: row.stripe_subscription_id?.startsWith("revenuecat:") && !subscription ? apple?.verified === true : true,
         interval: pricing.interval,
-        next_invoice_at: subscription && entitled(subscription.status) && !subscription.cancel_at_period_end ? periodEnd(subscription) : null,
-        cancel_at_period_end: subscription?.cancel_at_period_end ?? false,
+        next_invoice_at: subscription && entitled(subscription.status) && !subscription.cancel_at_period_end ? periodEnd(subscription) : apple?.next_invoice_at ?? null,
+        cancel_at_period_end: subscription?.cancel_at_period_end ?? apple?.cancel_at_period_end ?? false,
         courtesy_until: row.courtesy_until,
-        last_payment_at: null,
+        last_payment_at: apple?.last_payment_at ?? null,
       },
       subscription: subscription ? {
         id_masked: maskId(subscription.id),

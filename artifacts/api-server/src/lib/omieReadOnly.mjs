@@ -40,7 +40,15 @@ export function createOmieReader({
             param: [{ pagina: page, registros_por_pagina: 50 }] }),
         });
       } catch { throw new OmieReadError("transport_unavailable"); }
-      if (!response.ok) throw new OmieReadError("provider_http_error");
+      if (!response.ok) {
+        if (response.status === 403) {
+          const fault = await response.json().catch(() => null);
+          if (fault?.faultcode === "SOAP-ENV:Server-API_ADDON_REQUIRED") {
+            throw new OmieReadError("api_addon_required");
+          }
+        }
+        throw new OmieReadError("provider_http_error");
+      }
       try { body = await response.json(); }
       catch { throw new OmieReadError("provider_response_invalid"); }
       if (!body || body.faultcode || body.faultstring) throw new OmieReadError("provider_fault");

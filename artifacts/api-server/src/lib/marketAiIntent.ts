@@ -3695,6 +3695,30 @@ export function enforceBrasilImportsBrandRankingIntent(
   return { ...raw, dimension: dimensions[0] ?? "rotulo", dimensions, filters };
 }
 
+/** A plain request for wines of a color ranks labels, not the color itself.
+ * Keep this grammar narrow: named entities, geography, explicit dimensions and
+ * additional constraints still go through the full structured interpreter.
+ */
+export function inferBrasilImportsSimpleWineRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[?!.,]+$/g, "").trim().replace(/\s+/g, " ");
+  const match = normalized.match(/^(?:(?:quais(?:\s+(?:sao|foram))?\s+(?:os\s+)?)|(?:(?:liste|listar|mostre)\s+(?:os\s+)?))?(?:principais\s+)?vinhos?\s+(tintos?|brancos?|roses?)(?:\s+mais\s+vendidos)?(?:\s+(?:por|em)\s+(volume|valor))?$/);
+  if (!match) return null;
+  return {
+    action: "ranking", dimension: "rotulo", dimensions: ["rotulo"],
+    filters: [{ dim: "descricao_ncm", val: "VINHOS" },
+      { dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(match[1]) }],
+    rank_by: match[2] === "volume" ? "volume" : "value",
+    top_n: 15, confidence: 1, ambiguities: [], unsupported_filters: [],
+    follow_up: false,
+  };
+}
+
+export function isCircularMarketIntentClarification(message: string): boolean {
+  const plain = message.replace(/\*/g, "").trim();
+  return Object.values(COPY).some(copy => plain.startsWith(copy.circular.split(".")[0]));
+}
+
 function isGenericBrasilImportsWineDescriptor(value: string): boolean {
   const normalized = value
     .normalize("NFD")

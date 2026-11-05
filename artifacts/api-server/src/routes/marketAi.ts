@@ -33,7 +33,7 @@ import { readRetailCatalog, resolveRetailCatalog, applyRetailCatalogResolution, 
   retailQuestionNeedsCatalog, RETAIL_CATALOG_FIELDS, type RetailCatalogResolution } from "../lib/marketAiRetailCatalog.js";
 import { RETAIL_NEW_DIMENSIONS, retailDimensionText, retailDimensionCoverage, retailProductDimensionDetails, retailStyleClassificationNote } from "../lib/marketAiRetailDimensions.js";
 import { RetailConfirmationNeeded, newRetailConfirmation, parseRetailConfirmation,
-  formatRetailConfirmation, retailConfirmationAction, retailConfirmationPolicyMatches,
+  formatRetailConfirmation, retailConfirmationAction, retailConfirmationPolicyMatches, retailCommitConfirmation,
   type RetailConfirmation } from "../lib/marketAiRetailConfirmation.js";
 import { appendRetailLatestOffer, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
@@ -96,6 +96,8 @@ import {
   enforceBrasilImportsExactPriceRangeIntent,
   enforceBrasilImportsExplicitIntentConstraints,
   enforceBrasilImportsWineCategoryAndColorIntent,
+  inferBrasilImportsSimpleWineRankingIntent,
+  isCircularMarketIntentClarification,
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsBottleSizeRankingIntent,
@@ -10482,13 +10484,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const next = { ...((data as any).filtros ?? {}) };
         const expectedTurn = approvedRetail?.turn_id ?? pendingRetail?.turn_id;
         if (!pending && next._pendingRetailConfirmation?.turn_id !== expectedTurn) return;
-        if (pending) next._pendingRetailConfirmation = pending;
-        else delete next._pendingRetailConfirmation;
+        if (pending) {
+          if (approvedRetail && next._pendingRetailConfirmation?.turn_id !== approvedRetail.turn_id) {
+            throw new Error("Retail confirmation changed before execution");
+          }
+          next._pendingRetailConfirmation = pending;
+          next._pendingMarketIntentConfirmation = retailCommitConfirmation(pending);
+        } else {
+          delete next._pendingRetailConfirmation;
+          if (next._pendingMarketIntentConfirmation?.turn_id === expectedTurn) {
+            delete next._pendingMarketIntentConfirmation;
+          }
+        }
         let update = supabaseAdmin.from("market_ai_sessions").update({ filtros: next })
           .eq("id", finalSessionId).eq("user_id", userId);
-        if (!pending && expectedTurn) update = update.eq("filtros->_pendingRetailConfirmation->>turn_id", expectedTurn);
-        const updated = await update;
-        if (updated.error) throw new Error("Retail confirmation persistence failed");
+        if (expectedTurn && (!pending || approvedRetail)) {
+          update = update.eq("filtros->_pendingRetailConfirmation->>turn_id", expectedTurn);
+        }
+        const updated = await update.select("id").maybeSingle();
+        if (updated.error || !updated.data) throw new Error("Retail confirmation persistence failed");
       };
       if (retailAction) {
         const receiptTurn = typeof turn_id === "string" && /^[0-9a-f-]{36}$/i.test(turn_id) ? turn_id : pendingRetail?.turn_id;
@@ -10528,6 +10542,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return;
         }
         approvedRetail = pendingRetail;
+        // Also repairs unexpired receipts created before Retail persisted the
+        // common RPC binding. The frozen plan/hash/turn are preserved verbatim.
+        await writeRetailPending(approvedRetail);
         question = pendingRetail.plan.question;
       } else if (pendingRetail && !isRetailRemainingQuestion(question)) {
         previousRetailPlan = pendingRetail.plan;
@@ -11994,19 +12011,37 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && /Entendimento validado|Validated understanding|Interpretaci[oó]n validada|Interpr[eé]tation valid[eé]e/i.test(
         latestAssistantBeforeConfirmation,
       );
+    const followsCircularClarification = tableName === "market_brasil_imports"
+      && typeof latestAssistantBeforeConfirmation === "string"
+      && isCircularMarketIntentClarification(latestAssistantBeforeConfirmation);
+    const previousCircularQuestion = followsCircularClarification
+      ? [...history].reverse().find(message => message.role === "user" && typeof message.content === "string")?.content
+      : null;
+    const recoveredWineQuestion = typeof previousCircularQuestion === "string"
+      && inferBrasilImportsSimpleWineRankingIntent(previousCircularQuestion)
+      ? previousCircularQuestion : null;
+    const resumesCircularClarification = followsCircularClarification
+      && Boolean(recoveredWineQuestion || resumeBrasilImportsNamedBusinessConfirmation(history, persistedQuestion));
     if (
       confirmationAction
       && !pendingConfirmation
       && (
         followsFormalIntentConfirmation
         || isExplicitMarketIntentConfirmationSubmission(persistedQuestion)
-        || (tableName === "market_brasil_imports" && confirmationAction === "confirm")
+        || (tableName === "market_brasil_imports" && confirmationAction === "confirm"
+          && (!resumesCircularClarification || requestedTurnId || requestedPlanHash))
       )
     ) {
       res.status(409).json({
         error: "Essa confirmação expirou ou já foi utilizada. Refaça a pesquisa para eu apresentar o entendimento novamente.",
       });
       return;
+    }
+    // An informal answer to a clarification is not approval of a paid plan.
+    // Restore only the safely recognized original question and issue a NEW
+    // free receipt. Formal/stale submissions above remain rejected.
+    if (!pendingConfirmation && confirmationAction === "confirm" && recoveredWineQuestion) {
+      question = recoveredWineQuestion;
     }
     if (pendingConfirmation && confirmationAction === "confirm") {
       // An old receipt must never authorize the latest edited Brasil plan.
@@ -12432,6 +12467,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsLabelContainsRankingIntent(question)
               ?? relationshipIntent
               ?? inferBrasilImportsChampagneRankingIntent(question)
+              ?? inferBrasilImportsSimpleWineRankingIntent(question)
               ?? inferBrasilImportsCompanyRankingIntent(question)
               ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
               ?? inferBrasilImportsKnownLabelDistributorIntent(question)

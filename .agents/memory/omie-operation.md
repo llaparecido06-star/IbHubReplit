@@ -6,6 +6,28 @@ description: Ferramenta de gestão de clientes utilizada pela empresa e intenç�
 A empresa utiliza o Omie como ferramenta de gestão de clientes. O usuário
 quer integrá-lo à operação do ibhub, não adotar outro fornecedor em seu lugar.
 
+O responsável confirmou em 05/11/2026 que a conta Apple/App Store Connect
+pertence ao mesmo CNPJ do Omie. Isso não estende a conta intermediária Stripe
+à Apple nem comprova taxas, impostos ou repasses Apple.
+
+**Why:** O pedido passou a incluir as vendas Apple no financeiro; a confirmação
+da titularidade foi explícita, mas relatórios RevenueCat não provam crédito bancário.
+
+**How to apply:** Separar a origem Apple, usar valores na moeda da compra e
+não usar o preço web ou os valores convertidos para USD como lançamentos BRL.
+Comissões/impostos/proventos estimados no RevenueCat exigem conciliação com
+relatórios Apple antes de serem tratados como despesas ou liquidação definitivas.
+
+HTTP 403 com `SOAP-ENV:Server-API_ADDON_REQUIRED` é bloqueio de habilitação
+da API no Omie; não é prova de credencial inválida ou ausência de cadastro.
+
+**Why:** Esse retorno impediu a conferência financeira; repetir consultas
+ou alterar chaves não regulariza o adicional exigido pelo provedor.
+
+**How to apply:** Não repetir gravações, emitir notas ou contratar adicionais
+automaticamente. Pedir ao responsável a regularização no Omie e conferir os
+termos atuais em https://ajuda.omie.com.br/pt-BR/articles/15959035-comunicado-novas-regras-de-uso-de-apis .
+
 **Why:** O usuário identificou explicitamente o Omie como a ferramenta já
 utilizada para essa finalidade e pediu a integração de toda a operação.
 
