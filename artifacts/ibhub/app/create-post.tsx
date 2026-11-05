@@ -10,6 +10,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  PermissionsAndroid,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -163,9 +164,14 @@ export default function CreatePostScreen() {
   };
 
   const handleGpsLocation = async () => {
+    setShowLocationInput(true);
     setGpsLoading(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      // Android only needs an approximate city/region, never precise or background location.
+      const status = Platform.OS === "android"
+        ? (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION)
+          === PermissionsAndroid.RESULTS.GRANTED ? "granted" : "denied")
+        : (await Location.requestForegroundPermissionsAsync()).status;
       if (status !== "granted") {
         Alert.alert(
           t("create_post_screen.gps_denied_title"),
@@ -173,14 +179,19 @@ export default function CreatePostScreen() {
         );
         return;
       }
-      const coords = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const coords = await Location.getCurrentPositionAsync({
+        accuracy: Platform.OS === "android" ? Location.Accuracy.Low : Location.Accuracy.Balanced,
+      });
       const [result] = await Location.reverseGeocodeAsync({
         latitude: coords.coords.latitude,
         longitude: coords.coords.longitude,
       });
       if (result) {
-        const parts = [result.district ?? result.subregion, result.city ?? result.region].filter(Boolean);
-        const locationName = parts.join(", ") || result.formattedAddress || "";
+        const parts = (Platform.OS === "android"
+          ? [result.city ?? result.subregion, result.region]
+          : [result.district ?? result.subregion, result.city ?? result.region]).filter(Boolean);
+        const locationName = [...new Set(parts)].join(", ")
+          || (Platform.OS === "android" ? "" : result.formattedAddress || "");
         setLocation(locationName);
         if (!showLocationInput) setShowLocationInput(true);
       } else {

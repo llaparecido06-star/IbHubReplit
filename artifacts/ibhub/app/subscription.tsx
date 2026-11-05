@@ -30,6 +30,8 @@ import type { PurchasesPackage } from "react-native-purchases";
 import { useSubscription, PACKAGE_TO_PLAN } from "@/lib/revenuecat";
 import type { SubscriptionActionResult } from "@/lib/subscriptionPurchaseFlow";
 import type { CustomerInfo } from "react-native-purchases";
+import { AndroidPurchaseNotice } from "@/components/AndroidPurchaseNotice";
+import { allowsExternalPurchase } from "@/lib/androidPurchasePolicy";
 
 function getWebBaseUrl(): string {
   return getCanonicalWebBaseUrl();
@@ -152,6 +154,7 @@ export default function SubscriptionScreen() {
   }, [refreshProfile]);
 
   const openPlanPage = async (planId?: string, annual?: boolean) => {
+    if (!allowsExternalPurchase(Platform.OS)) return;
     if (!webBase) {
       Alert.alert(t("subscription.no_connection"), t("subscription.no_connection_msg"));
       return;
@@ -171,6 +174,7 @@ export default function SubscriptionScreen() {
   };
 
   const openPortal = async () => {
+    if (!allowsExternalPurchase(Platform.OS)) return;
     if (!session?.access_token) {
       Alert.alert(t("common.error"), t("subscription.error_session"));
       return;
@@ -302,7 +306,7 @@ export default function SubscriptionScreen() {
               with App Store guideline 3.1.3 (no anti-steering / external
               purchase management without entitlement). A static notice
               tells users where to manage their subscription instead. */}
-          {(hasStripeSub || isPastDue) && !isIOS && (
+          {(hasStripeSub || isPastDue) && Platform.OS === "web" && (
             <TouchableOpacity
               style={[styles.manageBtn, { borderColor: colors.border, marginTop: 10 }]}
               onPress={openPortal}
@@ -317,7 +321,7 @@ export default function SubscriptionScreen() {
               </Text>
             </TouchableOpacity>
           )}
-          {(hasStripeSub || isPastDue) && !isIOS && (
+          {(hasStripeSub || isPastDue) && Platform.OS === "web" && (
             <View style={{ marginTop: 10, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {managementChips.map(item => (
                 <View key={item.label} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.background, borderRadius: 20, borderWidth: 1, borderColor: colors.border }}>
@@ -331,7 +335,7 @@ export default function SubscriptionScreen() {
           {/* Static iOS-only notice for users with active/past_due subs.
               No external link, no button — purely informational so it does
               not violate App Store guideline 3.1.3 (anti-steering). */}
-          {(hasStripeSub || isPastDue) && isIOS && (
+          {(hasStripeSub || isPastDue) && Platform.OS !== "web" && (
             <View style={{ marginTop: 10, flexDirection: "row", gap: 8, padding: 10, borderRadius: 8, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
               <Feather name="info" size={13} color={colors.mutedForeground} />
               <Text style={{ flex: 1, fontSize: 12, color: colors.mutedForeground, lineHeight: 17 }}>
@@ -350,7 +354,7 @@ export default function SubscriptionScreen() {
         </Text>
 
         {/* Billing cycle toggle */}
-        {!isIOS && hasAnnualPlans && (
+        {Platform.OS === "web" && hasAnnualPlans && (
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginBottom: 16, marginTop: 8 }}>
             <View style={{ flexDirection: "row", backgroundColor: colors.background, borderRadius: 100, borderWidth: 1, borderColor: colors.border, padding: 3 }}>
               {(["monthly", "annual"] as const).map(cycle => {
@@ -409,7 +413,7 @@ export default function SubscriptionScreen() {
           </View>
         )}
 
-        {isIOS ? (
+        {Platform.OS === "android" ? <AndroidPurchaseNotice /> : isIOS ? (
           <View style={{ gap: 12 }}>
             {hasPendingSync && (
               <View accessibilityRole="alert" style={[styles.infoBox, { flexDirection: "column", alignItems: "stretch", backgroundColor: colors.background, borderColor: colors.gold }]}>
@@ -657,7 +661,7 @@ export default function SubscriptionScreen() {
         )}
 
         {/* Info note — hidden on iOS (Stripe mention not allowed) */}
-        {!isIOS && (
+        {Platform.OS === "web" && (
           <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
             <Feather name="lock" size={13} color={colors.gold} />
             <Text style={[styles.infoText, { color: colors.mutedForeground }]}>

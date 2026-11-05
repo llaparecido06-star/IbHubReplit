@@ -18,6 +18,8 @@ import { useAuth } from "@/context/AuthContext";
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
+import { AndroidPurchaseNotice } from "@/components/AndroidPurchaseNotice";
+import { allowsExternalPurchase } from "@/lib/androidPurchasePolicy";
 import { useTranslation } from "react-i18next";
 import CreditPlanRequiredSheet from "@/components/CreditPlanRequiredSheet";
 
@@ -54,6 +56,7 @@ export default function CreditShopScreen() {
   const [planRequired, setPlanRequired] = useState(false);
 
   useEffect(() => {
+    if (Platform.OS === "android") { setLoading(false); return; }
     if (isIOS) {
       router.replace("/market-ai-credits" as any);
       return;
@@ -100,6 +103,7 @@ export default function CreditShopScreen() {
   }, [apiUrl, isIOS, router, session?.access_token, t]);
 
   const handleBuy = async (pkg: CreditPackage) => {
+    if (!allowsExternalPurchase(Platform.OS)) return;
     if (!session?.access_token) {
       Alert.alert(t("credit_shop.err_title"), t("credit_shop.err_session"));
       return;
@@ -139,6 +143,7 @@ export default function CreditShopScreen() {
   };
 
   const handleChoosePlan = async (planId: string) => {
+    if (Platform.OS === "android") return;
     setPlanRequired(false);
     if (isIOS) {
       router.push({ pathname: "/subscription", params: { plan: planId } } as any);
@@ -167,6 +172,8 @@ export default function CreditShopScreen() {
       setBuying(null);
     }
   };
+
+  if (Platform.OS === "android") return <AndroidPurchaseNotice fullScreen />;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

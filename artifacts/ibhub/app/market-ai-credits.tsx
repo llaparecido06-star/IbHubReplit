@@ -22,6 +22,7 @@ import { API_URL } from "@/constants/backendConfig";
 import { purchaseCreditPack } from "@/lib/revenuecat";
 import { useTranslation } from "react-i18next";
 import CreditPlanRequiredSheet from "@/components/CreditPlanRequiredSheet";
+import { AndroidPurchaseNotice } from "@/components/AndroidPurchaseNotice";
 
 interface IaPackage {
   id: string;
@@ -91,6 +92,7 @@ function MarketAiCreditsScreenInner() {
   useEffect(() => { load(); }, [load]);
 
   const handleBuy = async (pkg: IaPackage) => {
+    if (Platform.OS === "android") return;
     if (!session?.access_token) {
       Alert.alert(t("market_ai_credits.err_title"), t("market_ai_credits.err_session"));
       return;
@@ -141,6 +143,7 @@ function MarketAiCreditsScreenInner() {
   };
 
   const handleChoosePlan = async (planId: string) => {
+    if (Platform.OS === "android") return;
     setPlanRequired(false);
     if (isIOS) {
       router.push({ pathname: "/subscription", params: { plan: planId } } as any);
@@ -173,6 +176,8 @@ function MarketAiCreditsScreenInner() {
   const pct = balance
     ? Math.round((balance.credits_remaining / Math.max(balance.credits_total, 1)) * 100)
     : 0;
+
+  if (Platform.OS === "android") return <AndroidPurchaseNotice fullScreen />;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

@@ -18,6 +18,13 @@
 
 import Constants from "expo-constants";
 
+// Public store SDK configuration only. Never fall back to another store in a release.
+export const STORE_PUBLIC_KEYS = {
+  testKey: process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY,
+  iosKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY,
+  androidKey: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY,
+};
+
 const FALLBACK_SUPABASE_URL = "https://jbvzjjdecwzomucnmzsn.supabase.co";
 const FALLBACK_SUPABASE_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpidnpqamRlY3d6b211Y25tenNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1MDAxODgsImV4cCI6MjA5MTA3NjE4OH0.aT4yUVcJQ-U2GB5ohLBWCqyJBEhV7FYbyM-sCUvrYrQ";

@@ -8,11 +8,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_URL } from "@/constants/backendConfig";
 import { getSessionSafe, guardedFetch } from "@/services/api/_shared";
 import { createSubscriptionPurchaseFlow, withSubscriptionDeadline } from "./subscriptionPurchaseFlow";
+import { STORE_PUBLIC_KEYS } from "@/constants/backendConfig";
+import { resolveStoreKey } from "./storeConfiguration";
 
 // ── Public API keys (inlined at build time by Expo) ──────────────────────────
-const TEST_KEY    = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
-const IOS_KEY     = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
-const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 
 // ── Mapping: RevenueCat package lookup_key → Supabase plan ID ────────────────
 export const PACKAGE_TO_PLAN: Record<string, string> = {
@@ -34,24 +33,29 @@ export function getActivePlanFromRC(info: CustomerInfo | undefined): string {
 }
 
 // ── Initialisation ────────────────────────────────────────────────────────────
+let configured = false;
+function requireConfiguredStore() {
+  if (!configured) throw new Error("Store configuration unavailable");
+}
 function getApiKey(): string {
-  if (!TEST_KEY) throw new Error("EXPO_PUBLIC_REVENUECAT_TEST_API_KEY not set");
-
-  // Expo Go & storeClient → test store
-  if (__DEV__ || Constants.executionEnvironment === "storeClient") return TEST_KEY;
-  if (Platform.OS === "ios")     return IOS_KEY  ?? TEST_KEY;
-  if (Platform.OS === "android") return ANDROID_KEY ?? TEST_KEY;
-  return TEST_KEY; // web
+  const key = resolveStoreKey({ ...STORE_PUBLIC_KEYS, platform: Platform.OS,
+    preview: __DEV__ || Constants.executionEnvironment === "storeClient" });
+  if (!key) throw new Error("Store configuration unavailable");
+  return key;
 }
 
 export function initializeRevenueCat() {
+  // Android is consumption-only. Backend entitlements remain the source of access.
+  if (Platform.OS === "android") return;
   const key = getApiKey();
   Purchases.setLogLevel(Purchases.LOG_LEVEL.ERROR);
   Purchases.configure({ apiKey: key });
+  configured = true;
 }
 
 /** Call once the Supabase user is known so RevenueCat can link purchases. */
 export async function loginRevenueCat(userId: string) {
+  if (!configured) return;
   try {
     await Purchases.logIn(userId);
   } catch {
@@ -61,6 +65,7 @@ export async function loginRevenueCat(userId: string) {
 
 /** Log out from RevenueCat when the user signs out. */
 export async function logoutRevenueCat() {
+  if (!configured) return;
   try {
     await Purchases.logOut();
   } catch {}
@@ -118,6 +123,8 @@ export function productIdForCredits(credits: number): string | null {
  * Lança erro com mensagem amigável em caso de falha (cancelamento incluso).
  */
 export async function purchaseCreditPack(credits: number): Promise<number> {
+  if (Platform.OS === "android") throw new Error("Android store purchases unavailable");
+  requireConfiguredStore();
   const productId = productIdForCredits(credits);
   if (!productId) throw new Error("Pacote de créditos indisponível no iOS.");
 
@@ -180,10 +187,15 @@ function useSubscriptionContext() {
   const [hasPendingSync, setHasPendingSync] = useState(false);
   const [isPreparing, setIsPreparing] = useState(true);
   const coordinator = useMemo(() => createSubscriptionPurchaseFlow<CustomerInfo, PurchasesPackage>({
-    purchase: async (pkg) => (await Purchases.purchasePackage(pkg)).customerInfo,
+    purchase: async (pkg) => {
+      if (Platform.OS === "android") throw new Error("Android store purchases unavailable");
+      requireConfiguredStore();
+      return (await Purchases.purchasePackage(pkg)).customerInfo;
+    },
     restore: () => Purchases.restorePurchases(),
     customerInfo: () => Purchases.getCustomerInfo(),
     authorizeStore: async () => {
+      requireConfiguredStore();
       const { data } = await withSubscriptionDeadline(getSessionSafe(), 12_000);
       if (!userId || data.session?.user.id !== userId || identity.current !== userId) {
         throw new Error("Not authenticated");
@@ -231,13 +243,14 @@ function useSubscriptionContext() {
     queryKey: ["revenuecat", "customer-info", userId],
     queryFn: () => Purchases.getCustomerInfo(),
     staleTime: 60_000,
-    enabled: !!userId,
+    enabled: configured && !!userId,
   });
 
   const offeringsQuery = useQuery({
     queryKey: ["revenuecat", "offerings"],
     queryFn: () => Purchases.getOfferings(),
     staleTime: 300_000,
+    enabled: configured,
   });
 
   const purchaseMutation = useMutation({
