@@ -28,7 +28,9 @@ import { retailBeverageCategory, retailCategoryQueryPattern } from "../lib/marke
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
-import { RETAIL_NEW_DIMENSIONS, retailDimensionCoverage, retailProductDimensionDetails, retailStyleClassificationNote } from "../lib/marketAiRetailDimensions.js";
+import { readRetailCatalog, resolveRetailCatalog, applyRetailCatalogResolution, retailCatalogChoiceQuestion,
+  retailQuestionNeedsCatalog, RETAIL_CATALOG_FIELDS, type RetailCatalogResolution } from "../lib/marketAiRetailCatalog.js";
+import { RETAIL_NEW_DIMENSIONS, retailDimensionText, retailDimensionCoverage, retailProductDimensionDetails, retailStyleClassificationNote } from "../lib/marketAiRetailDimensions.js";
 import { RetailConfirmationNeeded, newRetailConfirmation, parseRetailConfirmation,
   formatRetailConfirmation, retailConfirmationAction, retailConfirmationPolicyMatches,
   type RetailConfirmation } from "../lib/marketAiRetailConfirmation.js";
@@ -3660,6 +3662,7 @@ export function finalizeRetailToolCall(
   toolArgs: Record<string, unknown>,
   sourceQuestion?: string,
   previousPlan?: unknown,
+  catalogResolution?: RetailCatalogResolution,
 ): { name: string; args: Record<string, unknown> } {
   const inherited = inheritRetailScope(toolName, toolArgs, sourceQuestion ?? "", previousPlan);
   toolName = inherited.name;
@@ -3685,6 +3688,12 @@ export function finalizeRetailToolCall(
   }
   applyTradePriceRangeConstraints(args, "market_brasil_retail", sourceQuestion);
   if (sourceQuestion) applyRetailScopeConstraints(args, sourceQuestion);
+  if (inherited.preserveOrder !== undefined) {
+    const filters = Object.fromEntries(["regiao", "doc", "uva"]
+      .filter(key => Boolean(args[key])).map(key => [key, String(args[key])]));
+    applyRetailCatalogResolution(args, { filters, choices: [] });
+  }
+  if (catalogResolution) applyRetailCatalogResolution(args, catalogResolution);
   if (args.result_kind === "ranking" && args.group_by) toolName = "get_retail_stats";
   const requestedLimit = sourceQuestion?.match(/\bTOP\s*(\d{1,2})\b|\b(\d{1,2})\s+(?:SKUS|PRODUTOS|ITENS|ROTULOS|RÓTULOS|VINHOS)\b/i);
   if (requestedLimit) {
@@ -10097,7 +10106,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // (e.g. "Vinhedos" into "vinhos") before the shared Retail scope sees it.
     const preserveRetailDimensionNames = filtros.direcao === "retail"
       && /\b(?:doc|denomina[cç][aã]o|apela[cç][aã]o|regi[aã]o|uva|casta|variedade|formato\s+(?:de\s+)?embalagem|importados?|naciona(?:l|is))\b/i.test(question);
-    if (!preserveForeignCommercialSyntax && !preserveBrasilImportsCommercialSyntax
+    // Untyped cadastral names must also reach the physical catalog unchanged.
+    if (filtros.direcao !== "retail" && !preserveForeignCommercialSyntax && !preserveBrasilImportsCommercialSyntax
       && !preserveRetailSourceSuggestion && !preserveRetailDimensionNames) question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
@@ -10521,6 +10531,30 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       } else if (pendingRetail && !isRetailRemainingQuestion(question)) {
         previousRetailPlan = pendingRetail.plan;
       }
+      const pendingRetailCatalog = retailStoredFilters._pendingRetailCatalog;
+      const chosenCatalogQuestion = !approvedRetail
+        ? retailCatalogChoiceQuestion(pendingRetailCatalog, question) : undefined;
+      if (chosenCatalogQuestion) question = chosenCatalogQuestion;
+      const saveRetailCatalogPending = async (pending: unknown) => {
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        const { data, error } = await supabaseAdmin.from("market_ai_sessions").select("filtros")
+          .eq("id", finalSessionId).eq("user_id", userId).maybeSingle();
+        if (error || !data) throw new Error("Retail catalog session unavailable");
+        const updated = { ...filtros, ...((data as any).filtros ?? {}), _pendingRetailCatalog: pending };
+        const result = await supabaseAdmin.from("market_ai_sessions")
+          .update({ filtros: updated }).eq("id", finalSessionId).eq("user_id", userId);
+        if (result.error) throw result.error;
+      };
+      if (!approvedRetail && pendingRetailCatalog && !chosenCatalogQuestion
+        && /^(?:sim|s[ií]|yes|oui|ok|certo|isso|n[aã]o)\s*[.!?]*$/i.test(question)) {
+        const answer = "Escolha o campo para continuar. “Sim” não identifica marca, região, DOC ou uva. Este esclarecimento não consome crédito.";
+        await saveMessages(finalSessionId!, question, answer);
+        res.json({ answer, suggestions: pendingRetailCatalog.choices.map((choice: any) =>
+          `${RETAIL_CATALOG_FIELDS[choice.field as keyof typeof RETAIL_CATALOG_FIELDS].label}: ${choice.value}`),
+          session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
+      if (!approvedRetail && pendingRetailCatalog && !chosenCatalogQuestion) await saveRetailCatalogPending(null);
       const segmentExplanation = explainRetailPriceSegment(question, userLang);
       if (segmentExplanation) {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -10571,9 +10605,72 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.status(409).json({ error: "A fonte ou o período disponível mudou desde o entendimento. Refaça a pergunta para confirmar o período atualizado." });
         return;
       }
+      let retailCatalogResolution: RetailCatalogResolution = {
+        filters: (approvedRetail?.plan.execution as any)?.retail_catalog_resolution?.filters ?? {}, choices: [],
+      };
+      let retailCatalogUsingFallback = Boolean(approvedRetail
+        && retailMonthlyContext.selection.source === "monthly"
+        && (approvedRetail.plan.execution as any)?.retail_catalog_resolution?.source === "market_brasil_retail");
+      if (retailCatalogUsingFallback) retailMonthlyContext.markCatalogPreferredAbsent();
+      if (!approvedRetail && !retailMonthlyContext.selection.comparison && !marginQuestion
+        && !historyFollowUp && namedProductQueries.length < 2 && retailQuestionNeedsCatalog(question)) {
+        try {
+          const explicit: Record<string, any> = {};
+          applyRetailScopeConstraints(explicit, question);
+          const recognized: Record<string, any> = {};
+          applyRetailQuestionConstraints(recognized, question);
+          const commercial = question.match(/\b(marca|fabricante)\s*(?::|=|de|da|do)?\s+([^;?!]+?)(?=\s+(?:em|com|entre|por|no|na)\b|$|[;?!])/i);
+          if (commercial) explicit[commercial[1].toLowerCase()] = commercial[2].trim();
+          const catalog = await readRetailCatalog(supabaseAdmin, { source: retailMonthlyContext.selection.source,
+            period: retailMonthlyContext.period });
+          retailCatalogResolution = resolveRetailCatalog(question, catalog, explicit,
+            [recognized.pais_origem].filter(Boolean));
+          if (retailMonthlyContext.selection.source === "monthly"
+            && retailMonthlyContext.policy.fallback === "consolidated_on_empty_only"
+            && (retailCatalogResolution.unmatched || chosenCatalogQuestion && pendingRetailCatalog?.fallback
+              && Object.entries(retailCatalogResolution.filters).some(([field, value]) =>
+                !catalog.some(entry => entry.field === field
+                  && retailDimensionText(entry.value) === retailDimensionText(value))))) {
+            const fallbackCatalog = await readRetailCatalog(supabaseAdmin, { source: "consolidated", period: null });
+            const fallbackResolution = resolveRetailCatalog(question, fallbackCatalog, explicit,
+              [recognized.pais_origem].filter(Boolean));
+            if (!fallbackResolution.unmatched) {
+              retailCatalogResolution = fallbackResolution;
+              retailCatalogUsingFallback = true;
+              retailMonthlyContext.markCatalogPreferredAbsent();
+            }
+          }
+        } catch (err) {
+          logger.warn({ err }, "market-ai retail catalog unavailable");
+          retailCatalogResolution = { filters: {}, choices: [],
+            clarification: "⚠️ FALHA NA CONSULTA. Não foi possível ler o catálogo cadastral da fonte e do período selecionados. Não atribuí o nome a uma marca, região, DOC ou uva. Nenhum crédito foi descontado. Tente novamente." };
+        }
+      }
+      if (retailCatalogResolution.clarification) {
+        res.locals.pilotClarification = true;
+        retailMonthlyContext.close();
+        const period = retailMonthlyContext.period;
+        const temporalQuestion = `${question}; ${retailMonthlyContext.selection.source === "consolidated"
+          ? "base consolidada" : period ? `em ${String(period.month).padStart(2, "0")}/${period.year}` : "base mensal"}`;
+        await saveRetailCatalogPending(retailCatalogResolution.choices.length
+          ? { question: temporalQuestion, choices: retailCatalogResolution.choices,
+            fallback: retailCatalogUsingFallback } : chosenCatalogQuestion ? pendingRetailCatalog : null);
+        await saveMessages(finalSessionId!, question, retailCatalogResolution.clarification);
+        res.json({ answer: retailCatalogResolution.clarification,
+          suggestions: retailCatalogResolution.choices.map(choice =>
+            `${RETAIL_CATALOG_FIELDS[choice.field].label}: ${choice.value}`),
+          session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
+      if (chosenCatalogQuestion) await saveRetailCatalogPending(null);
       const createRetailPlan = (input: Parameters<typeof createMarketAiExecutionPlan>[0]) => {
         const plan = createMarketAiExecutionPlan({ ...input, execution: {
           ...(input.execution as object), retail_data_policy: retailMonthlyContext.policy,
+          ...(Object.keys(retailCatalogResolution.filters).length ? { retail_catalog_resolution: {
+            filters: retailCatalogResolution.filters,
+            source: retailCatalogUsingFallback ? "market_brasil_retail" : retailMonthlyContext.policy.primary_table,
+            period: retailCatalogUsingFallback ? null : retailMonthlyContext.policy.period,
+          } } : {}),
         } });
         if (!approvedRetail && (plan.execution as any)?.required_blocks?.length) throw new RetailConfirmationNeeded(plan);
         return plan;
@@ -10596,6 +10693,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         execute: (args: any) => Promise<string>) => {
         const plannedScope = structuredClone(args);
         const reasons = validateRetailScopeConstraints(question, plannedScope);
+        const catalogExpected = structuredClone(plannedScope);
+        applyRetailCatalogResolution(catalogExpected, retailCatalogResolution);
+        reasons.push(...validateRetailScopeExecution(catalogExpected, plannedScope));
         const check = { block, pre_query_ok: reasons.length === 0, post_query_ok: false, reasons };
         retailScopeChecks.push(check);
         if (!check.pre_query_ok) return toolFailureMsg("Não foi possível validar os filtros solicitados antes da consulta.");
@@ -10659,7 +10759,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = selectGroundedMarketAnswer("", groundedToolResults);
       } else if (structuredFollowUp) {
         retailRequiredBlocks = ["retail_dispatch"];
-        retailToolArgs = [{ tool: "query_retail_stats", ...finalizeRetailToolCall("get_retail_stats", { ...structuredFollowUp }, question, previousRetailPlan).args }];
+        retailToolArgs = [{ tool: "query_retail_stats", ...finalizeRetailToolCall("get_retail_stats", { ...structuredFollowUp }, question, previousRetailPlan, retailCatalogResolution).args }];
         retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
           execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_stats"], tool_args: retailToolArgs },
@@ -10686,7 +10786,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             tipo: product.tipo,
             tam_garrafa: product.tam_garrafa,
           }).map(call => {
-            const finalized = finalizeRetailToolCall("get_retail_stats", call, question, previousRetailPlan);
+            const finalized = finalizeRetailToolCall("get_retail_stats", call, question, previousRetailPlan, retailCatalogResolution);
             return { ...finalized.args, tool: call.tool };
           });
         retailPlan = createRetailPlan({
@@ -10714,7 +10814,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         retailRequiredBlocks = ["retail_dispatch"];
         retailToolArgs = [{
           tool: "query_retail_brand_price_stats",
-          ...finalizeRetailToolCall("get_retail_stats", { group_by: "marca", marca: namedBrandQuery, top_n: 15 }, question, previousRetailPlan).args,
+          ...finalizeRetailToolCall("get_retail_stats", { group_by: "marca", marca: namedBrandQuery, top_n: 15 }, question, previousRetailPlan, retailCatalogResolution).args,
         }];
         retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
@@ -10751,6 +10851,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
              JSON.parse(fn.arguments || "{}") as Record<string, unknown>,
              question,
               previousRetailPlan,
+              retailCatalogResolution,
            );
            return {
              id: String(tc.id),

@@ -252,7 +252,9 @@ describe("Retail mandatory question check", () => {
     expect(receipt.body.answer).toContain("10/2026");
     expect(state.queries.filter(q => q.table === "market_ai_brasil_retail_mensal" && q.columns === "*")).toHaveLength(0);
     state.monthlyRows.push(monthlyRow(2, "NOVO", 70, { "MÊS": "NOVEMBRO", TIPO: "BRANCO" }));
-    const response = await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(receipt));
+    const response = await rawAsk("Confirmar e consultar (1 crédito)", {}, {
+      turn_id: receipt.body.turn_id, plan_hash: receipt.body.plan_hash,
+    });
     expect(response.status).toBe(409);
     expect(state.commits).toHaveLength(0);
     expect(state.queries.filter(q => q.table === "market_ai_brasil_retail_mensal" && q.columns === "*")).toHaveLength(0);
@@ -290,6 +292,178 @@ describe("Retail mandatory question check", () => {
     expect(restored.body.retail_confirmation).toEqual(tokens(receipt));
     expect(restored.body.session.filtros._pendingRetailConfirmation).toBeUndefined();
     expect(state.commits).toHaveLength(0);
+  });
+});
+
+describe("Retail untyped names resolved from physical catalog fixtures", () => {
+  it("freezes catalog resolution in the receipt and confirms without rereading the catalog", async () => {
+    state.rows = [row(1, "ALFA", 80, { REGIAO: "BORDEAUX" })];
+    state.proposed = { marca: "Bordeaux" };
+    const receipt = await rawAsk("Quais os SKUs de Bordeaux?");
+    expect(receipt.body.pending_confirmation).toBe(true);
+    expect(receipt.body.answer).toContain("BORDEAUX");
+    expect(state.commits).toHaveLength(0);
+    const catalogReadCount = () => state.queries.filter(query =>
+      query.table === "market_brasil_retail" && query.columns.includes('"REGIAO"')
+      && !query.columns.includes("DESCRICAO")).length;
+    expect(catalogReadCount()).toBe(2);
+    state.rows.push(row(2, "BORDEAUX", 90, { REGIAO: "OUTROS", FONTE: "VAREJO" }));
+    const response = await rawAsk("Confirmar e consultar (1 crédito)", {}, {
+      turn_id: receipt.body.turn_id, plan_hash: receipt.body.plan_hash,
+    });
+    expect(response.body.pending_confirmation).toBeUndefined();
+    expect(response.body.answer).toContain("ALFA");
+    expect(catalogReadCount()).toBe(2);
+    expect(lastArgs().regiao).toBe("BORDEAUX");
+    expect(lastArgs().marca).toBeUndefined();
+    expect(state.commits).toHaveLength(1);
+  });
+  it("does not turn a physical CYT region into a commercial alias filter", async () => {
+    state.rows = [row(1, "ALFA", 80, { REGIAO: "CYT" }),
+      row(2, "BETA", 90, { REGIAO: "OUTROS" })];
+    state.proposed = { marca: "CYT" };
+    const first = await ask("Quais os SKUs de CYT?");
+    expect(first.body.answer).toContain("ALFA");
+    expect(first.body.answer).not.toContain("BETA");
+    expect(lastArgs().regiao).toBe("CYT");
+    expect(lastArgs().marca).toBeUndefined();
+    expect(state.commits).toHaveLength(1);
+    state.proposed = { marca: "Concha y Toro" };
+    const followUp = await ask("E por faturamento?");
+    expect(followUp.body.answer).toContain("ALFA");
+    expect(lastArgs().regiao).toBe("CYT");
+    expect(lastArgs().marca).toBeUndefined();
+    expect(state.commits).toHaveLength(2);
+  });
+  it.each(["Região: CYT", "Marca: Concha y Toro"])("honors %s after a CYT alias/region collision", async choice => {
+    state.rows = [row(1, "ALFA", 80, { REGIAO: "CYT" }),
+      row(2, "Concha y Toro", 90, { REGIAO: "OUTROS" })];
+    state.proposed = { marca: "CYT" };
+    const first = await ask("Quais os SKUs de CYT?");
+    expect(first.body.answer).toContain("mais de um campo");
+    expect(first.body.suggestions).toEqual(expect.arrayContaining(["Região: CYT", "Marca: Concha y Toro"]));
+    expect(state.commits).toHaveLength(0);
+    expect(state.phase).toBe(0);
+    const second = await ask(choice);
+    if (choice.startsWith("Região")) {
+      expect(second.body.answer).toContain("ALFA");
+      expect(second.body.answer).not.toContain("**1. Concha y Toro");
+      expect(lastArgs().regiao).toBe("CYT");
+      expect(lastArgs().marca).toBeUndefined();
+    } else {
+      expect(second.body.answer).toContain("Concha y Toro");
+      expect(second.body.answer).not.toContain("ALFA");
+      expect(lastArgs().marca).toBe("Concha y Toro");
+      expect(lastArgs().regiao).toBeUndefined();
+    }
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19);
+  });
+  it.each([
+    ["Bordeaux", "REGIAO", "regiao", "BORDEAUX"],
+    ["carmenere", "UVA", "uva", "CARMÉNÈRE"],
+    ["sao emilion", "DOC", "doc", "São Émilion"],
+  ])("resolves %s before the immutable plan and removes the model's guessed brand", async (name, column, key, canonical) => {
+    state.rows = [row(1, "ALFA", 80, { [column]: canonical }),
+      row(2, name, 90, { FONTE: "UNKNOWN", [column]: "OUTROS" })];
+    state.proposed = { marca: name, descricao: name };
+    const response = await ask(`Quais os SKUs de ${name}?`);
+    expect(response.body.answer).toContain("ALFA");
+    expect(lastArgs()[key]).toBe(canonical);
+    expect(lastArgs().marca).toBeUndefined();
+    expect(lastArgs().descricao).toBeUndefined();
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19); // Fixture-only simulated debit.
+    const again = await ask("E por faturamento?");
+    expect(again.body.answer).toContain("ALFA");
+    expect(lastArgs()[key]).toBe(canonical);
+    expect(lastArgs().order_by).toBe("value_desc");
+  });
+  it("offers a free choice then executes the chosen physical field, keeping price and period", async () => {
+    state.rows = [
+      row(1, "ALFA", 80, { REGIAO: "BORDEAUX" }),
+      row(2, "BORDEAUX", 70, { REGIAO: "OUTROS", DOC: "BORDEAUX", FONTE: "VAREJO" }),
+      row(3, "CARO", 110, { REGIAO: "BORDEAUX" }),
+    ];
+    state.proposed = { marca: "Bordeaux" };
+    const first = await ask("Quais os SKUs de Bordeaux até R$ 90?");
+    expect(first.body.answer).toContain("mais de um campo");
+    expect(first.body.suggestions).toEqual(expect.arrayContaining(["Região: BORDEAUX", "Marca: BORDEAUX", "DOC: BORDEAUX"]));
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+    expect(state.phase).toBe(0); // No provider call during clarification.
+    expect(state.queries.filter(query => query.table === "market_brasil_retail")
+      .every(query => !query.columns.includes("PRECO") && !query.columns.includes("DESCRICAO"))).toBe(true);
+    const ambiguous = await ask("sim");
+    expect(ambiguous.body.answer).toContain("não identifica");
+    expect(state.commits).toHaveLength(0);
+    const second = await ask("Região: Bordeaux");
+    expect(second.body.answer).toContain("ALFA");
+    expect(second.body.answer).not.toContain("CARO");
+    expect(lastArgs()).toMatchObject({ regiao: "BORDEAUX", preco_max: 90 });
+    expect(lastArgs().marca).toBeUndefined();
+    expect(state.filtros._pendingRetailCatalog).toBeNull();
+    expect(state.commits).toHaveLength(1);
+  });
+  it("keeps an absent untyped name free and does not search descriptions for a region", async () => {
+    state.rows = [row(1, "ALFA", 80, { REGIAO: "OUTROS", "DESCRICAO COMPLETA": "VINHO BORDEAUX TINTO" })];
+    state.proposed = { marca: "Bordeaux" };
+    const response = await ask("Quais os SKUs de Bordeaux?");
+    expect(response.body.answer).toContain("Não identifiquei");
+    expect(response.body.answer).toContain("não prova ausência do produto");
+    expect(state.phase).toBe(0);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("fails free on an incomplete catalog, even if one supplier contains a unique match", async () => {
+    state.rows = [row(1, "ALFA", 80, { REGIAO: "BORDEAUX" })];
+    state.failedSources = ["VAREJO"];
+    const response = await ask("Quais os SKUs de Bordeaux?");
+    expect(response.body.answer).toContain("FALHA NA CONSULTA");
+    expect(response.body.answer).toContain("catálogo");
+    expect(state.phase).toBe(0);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("does not mix a monthly DOC with a historical region bearing the same name", async () => {
+    state.monthlyRows = [monthlyRow(1, "MENSAL", 80, { "MÊS": "OUTUBRO", DOC: "BORDEAUX", REGIAO: "OUTROS" })];
+    state.rows = [row(1, "HISTORICO", 120, { REGIAO: "BORDEAUX" })];
+    state.proposed = { marca: "Bordeaux" };
+    const response = await ask("Quais os SKUs de Bordeaux em outubro de 2026?");
+    expect(response.body.answer).toContain("MENSAL");
+    expect(response.body.answer).not.toContain("HISTORICO");
+    expect(lastArgs().doc).toBe("BORDEAUX");
+    expect(lastArgs().regiao).toBeUndefined();
+    expect(state.commits[0].p_execution_plan.execution.retail_data_policy.period).toEqual({ year: 2026, month: 10 });
+  });
+  it("allows a catalog clarification with no balance, but never a paid data query", async () => {
+    state.credits = 0;
+    state.rows = [row(1, "BORDEAUX", 80, { REGIAO: "BORDEAUX" })];
+    const response = await ask("Quais os SKUs de Bordeaux?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("mais de um campo");
+    expect(state.phase).toBe(0);
+    const chosen = await ask("Região: Bordeaux");
+    expect(chosen.status).toBe(402);
+    expect(state.phase).toBe(0);
+    expect(state.commits).toHaveLength(0);
+  });
+  it("keeps monthly ambiguity choices on the frozen monthly period instead of falling back to history", async () => {
+    state.monthlyRows = [monthlyRow(1, "ALFA", 80, { "MÊS": "OUTUBRO", REGIAO: "BORDEAUX" }),
+      monthlyRow(2, "BORDEAUX", 90, { "MÊS": "OUTUBRO", REGIAO: "OUTROS" })];
+    state.rows = [row(3, "HISTORICO", 200, { REGIAO: "BORDEAUX" })];
+    state.proposed = { marca: "Bordeaux" };
+    const first = await ask("Quais os SKUs de Bordeaux em outubro de 2026?");
+    expect(first.body.answer).toContain("mais de um campo");
+    expect(state.commits).toHaveLength(0);
+    const chosen = await ask("Região");
+    expect(chosen.body.answer).toContain("ALFA");
+    expect(chosen.body.answer).not.toContain("HISTORICO");
+    expect(chosen.body.answer).toContain("10/2026");
+    expect(lastArgs().regiao).toBe("BORDEAUX");
+    expect(state.commits[0].p_execution_plan.execution.retail_catalog_resolution).toMatchObject({
+      source: "market_ai_brasil_retail_mensal", period: { year: 2026, month: 10 },
+    });
   });
 });
 

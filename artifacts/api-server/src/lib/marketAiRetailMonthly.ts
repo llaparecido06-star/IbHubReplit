@@ -220,8 +220,13 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
     return { rows, complement, metadataUnavailable };
   };
   const attempts: RetailTemporalAttempt[] = [];
+  let catalogPreferredAbsent = false;
   return {
-    policy, selection, attempts,
+    policy, selection, period, attempts,
+    // A complete physical catalog may prove the named scope is absent before
+    // the price read. Preserve empty-only fallback without applying a name
+    // classified in the historical source to the monthly source.
+    markCatalogPreferredAbsent() { catalogPreferredAbsent = true; },
     close() { clearTimeout(timer); },
     async execute(args: Record<string, any>, block: number, run: (args: any) => Promise<string>) {
       if (selection.comparison) return "ℹ️ NÃO ENCONTRADO NA BASE. Comparações mensais/anuais exigem séries mensais próprias; o consolidado de 24 meses não substitui esses períodos. Esta etapa ainda não executa comparações temporais e não consome crédito.";
@@ -237,7 +242,8 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
         attempts.push({ block, source: RETAIL_MONTHLY_TABLE, status: quality ? "quality_refusal" : "unavailable" });
         return "⚠️ FALHA NA CONSULTA. Não foi possível validar a fonte mensal; o consolidado não foi usado para ocultar a falha. Nenhum crédito será descontado.";
       }
-      const result = data.rows.length ? await run({ ...args, _retailMonthlyRows: data.rows }) : "ℹ️ NÃO ENCONTRADO NA BASE.";
+      const result = data.rows.length && !catalogPreferredAbsent
+        ? await run({ ...args, _retailMonthlyRows: data.rows }) : "ℹ️ NÃO ENCONTRADO NA BASE.";
       const empty = noData(result);
       attempts.push({ block, source: RETAIL_MONTHLY_TABLE, year: period?.year, month: period?.month, status: attemptStatus(result) });
       const requested = selection.month && selection.year ? `${String(selection.month).padStart(2, "0")}/${selection.year}` : null;

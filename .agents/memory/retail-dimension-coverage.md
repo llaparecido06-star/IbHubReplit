@@ -36,3 +36,18 @@ correta de colunas retornar ausência mesmo quando o produto existe.
 correção aproximada indiscriminada. Resolver aliases e ambiguidades com o
 catálogo real e confirmação quando necessário, não com distância a palavras
 analíticas. Não reescrever nomes persistidos em planos históricos.
+
+Nomes cadastrais sem campo explícito exigem evidência completa da fonte e do
+período selecionados. Ambiguidade entre campos pede escolha gratuita; uma
+leitura parcial nunca prova que uma interpretação é única. Aliases semânticos
+precisam ser revisados e ter o alvo presente no mesmo catálogo.
+
+**Why:** Uma fonte pode cadastrar um nome como região e outra como marca ou
+DOC; ignorar uma leitura que falhou converte ambiguidade em falsa certeza.
+
+**How to apply:** Não unir catálogos mensais e históricos. No fallback autorizado
+por ausência, resolver o catálogo alternativo separadamente, sem usar sua
+classificação para filtrar registros da fonte principal. Preservar a escolha
+temporal durante esclarecimentos e não cobrar pela descoberta cadastral.
+Heurísticas comerciais legadas não contam como campos explícitos e devem ceder
+à escolha cadastral, inclusive quando já expandiram um alias para outro nome.
