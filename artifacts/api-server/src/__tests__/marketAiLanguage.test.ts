@@ -1229,11 +1229,13 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
   });
 
   it("does not allow retail placeholders to be ranked as brands", () => {
-    for (const placeholder of ["", "-", "Outros", "Outra Marca", "OUTRAS MARCAS", "Sem marca"]) {
+    for (const placeholder of ["", "-", "Outros", "Outra Marca", "OUTRAS MARCAS", "Sem marca",
+      "NaN", "NULL", "None", "OUTRO FABRICANTE", "Outros Fabricantes", " Sem   Fabricante "]) {
       expect(isRetailRankableEntity(placeholder)).toBe(false);
     }
     expect(isRetailRankableEntity("Vinícola Aurora")).toBe(true);
     expect(isRetailRankableEntity("VINHO OUTROS")).toBe(true);
+    expect(isRetailRankableEntity("Nanclares")).toBe(true);
   });
 
   it.each([

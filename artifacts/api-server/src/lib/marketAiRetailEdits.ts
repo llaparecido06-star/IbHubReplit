@@ -1,9 +1,9 @@
 import { applyRetailScopeConstraints, isRetailWineClassEdit } from "./marketAiRetailScope.js";
 import { retailHistoryCalls } from "./marketAiRetailHistory.js";
-import { isRetailAlcoholEdit } from "./marketAiRetailAlcohol.js";
+import { isRetailAlcoholEdit, retailAlcoholBrandQuery } from "./marketAiRetailAlcohol.js";
 
 type Call = Record<string, any>;
-type Edit = { kind: "period" | "filter" | "limit" | "metric"; limit?: number };
+type Edit = { kind: "period" | "filter" | "limit" | "metric" | "group"; limit?: number; groupBy?: "marca" | "fabricante" };
 const norm = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toUpperCase().trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "");
 
@@ -14,6 +14,9 @@ export function retailScopeEdit(question: string): Edit | null {
   const q = norm(question);
   if (isRetailWineClassEdit(question)) return { kind: "filter" };
   if (isRetailAlcoholEdit(question)) return { kind: "filter" };
+  const group = q.match(/^(?:(?:E|AGORA|QUAIS(?: SAO)?|AND|NOW|Y|AHORA|ET|MAINTENANT|ORA)\s+)?(?:(?:OS|AS|POR|BY|PAR|PER|THE|LOS|LAS|LES|I|LE)\s+)?(MARCAS?|BRANDS?|MARQUES?|MARCHI|FABRICANTES?|EMPRESAS?|MANUFACTURERS?|COMPANIES|FABRICANTS?|ENTREPRISES?|PRODUTTORI|AZIENDE)$/);
+  if (group) return { kind: "group",
+    groupBy: /^(?:MARCAS?|BRANDS?|MARQUES?|MARCHI)$/.test(group[1]) ? "marca" : "fabricante" };
   const limit = q.match(/^(?:TOP\s*|(?:MOSTRAR|EXIBIR|QUERO)\s+)?(\d{1,2})(?:\s+(?:NO\s+)?RANKING|\s+(?:RESULTADOS|ITENS|SKUS|PRODUTOS))?$/)
     ?? q.match(/^(?:RESULTADO:\s*)?RANKING(?:\s+POR\s+SEGMENTOS)?\s*[·:]?\s*(\d{1,2})$/);
   if (limit && Number(limit[1]) >= 1 && Number(limit[1]) <= 50) {
@@ -61,11 +64,54 @@ export function deduplicateRetailCalls(calls: Call[]): Call[] {
   return [...unique.values()];
 }
 
-export function materializeRetailEdit(question: string, previous: unknown): (Edit & { calls: Call[] }) | null {
+export function materializeRetailEdit(
+  question: string, previous: unknown, history: ReadonlyArray<{ role: string; content?: unknown }> = [],
+): (Edit & { calls: Call[] }) | null {
   const edit = retailScopeEdit(question);
   if (!edit) return null;
-  const calls = retailHistoryCalls(previous);
+  let calls = retailHistoryCalls(previous);
+  if (edit.kind === "group"
+    && retailScopeEdit(String((previous as { question?: unknown } | null)?.question ?? ""))?.kind === "group") {
+    // A legacy group-only answer may have acquired extra filters. Recover only
+    // when the original full intent is proven and every intervening user turn
+    // is also a group change or a confirmation, never across another subject.
+    for (const turn of [...history].reverse()) {
+      if (turn.role !== "user" || typeof turn.content !== "string") continue;
+      const canonical = retailAlcoholBrandQuery(turn.content);
+      if (canonical) {
+        applyRetailScopeConstraints(canonical, turn.content);
+        calls = [canonical];
+        break;
+      }
+      if (retailScopeEdit(turn.content)?.kind === "group"
+        || /^(?:ALTERAR PESQUISA|CONFIRMAR E CONSULTAR(?: \(1 CREDITO\))?)$/.test(norm(turn.content))) continue;
+      break;
+    }
+  }
+  if (isRetailAlcoholEdit(question)) {
+    const priorQuestion = (previous as { question?: unknown } | null)?.question;
+    let rootQuestion = typeof priorQuestion === "string" ? priorQuestion : "";
+    let canonical = retailAlcoholBrandQuery(rootQuestion);
+    // Repair a legacy bad receipt only with evidence of the complete original
+    // intent. Do not erase explicitly requested colors/countries/other filters.
+    if (!canonical && isRetailAlcoholEdit(rootQuestion)) {
+      for (const turn of [...history].reverse()) {
+        if (turn.role !== "user" || typeof turn.content !== "string") continue;
+        const candidate = retailAlcoholBrandQuery(turn.content);
+        if (candidate) { canonical = candidate; rootQuestion = turn.content; break; }
+        if (isRetailAlcoholEdit(turn.content) || /^ALTERAR PESQUISA$/.test(norm(turn.content))) continue;
+        break; // Never cross an unrelated question to find an older root.
+      }
+    }
+    if (canonical) {
+      applyRetailScopeConstraints(canonical, rootQuestion);
+      calls = [canonical]; // Also removes fabricated national/imported splits.
+    }
+  }
   if (!calls.length) return null;
+  if (edit.kind === "group" && calls.some(call =>
+    !["get_retail_stats", "query_retail_stats"].includes(call.tool)
+    || (call.result_kind && call.result_kind !== "ranking"))) return null;
   // A pasted quantity label must agree with the existing output dimension.
   // Otherwise it is a new interpretation, not an implicit SKU→segment switch.
   if (edit.kind === "limit" && /\bPOR SEGMENTOS\b/.test(norm(question))
@@ -74,9 +120,10 @@ export function materializeRetailEdit(question: string, previous: unknown): (Edi
     const previousClassScope = isRetailWineClassEdit(question) || isRetailAlcoholEdit(question) ? structuredClone(call) : null;
     // Only new turns lose pagination; frozen confirmations are never mutated.
     delete call.product_offset;
-    if (edit.kind !== "period") {
+    if (edit.kind !== "period" && edit.kind !== "group") {
       applyRetailScopeConstraints(call, question.replace(/\b(tipo|cor)\s*:\s*/gi, "$1 "));
     }
+    if (edit.groupBy) call.group_by = edit.groupBy;
     if (previousClassScope) {
       // A frozen named filter is not a fresh model guess of the word MESA.
       // A class-only edit must not remove it or a still-wine constraint.

@@ -199,18 +199,79 @@ describe("Retail mandatory question check", () => {
       row(2, "ERRADO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO" })];
     state.proposed = { group_by: "marca" };
   };
-  it("queries source-equivalent alcohol-free labels without inventing a sparkling-only category", async () => {
+  it("changes alcohol-free monthly brands to manufacturers without adding filters and reports unidentified manufacturers", async () => {
+    state.monthlyRows = [
+      monthlyRow(1, "ALFA_ZERO", 40, { "MÊS": "OUTUBRO", EMPRESA: "FABRICANTE_ALFA",
+        CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "ZERO ALCOOL", "NACIONAL / IMPORTADO": "NACIONAL" }),
+      monthlyRow(2, "BETA_ZERO", 60, { "MÊS": "OUTUBRO", EMPRESA: "FABRICANTE_BETA",
+        CATEGORIA: "VINHO", "TIPO ESPUMANTE": "ZERO ALCOOL", "NACIONAL / IMPORTADO": "IMPORTADO" }),
+      monthlyRow(3, "GAMA_ZERO", 30, { "MÊS": "OUTUBRO", EMPRESA: "NAN", "TIPO ESPUMANTE": "ZERO ALCOOL" }),
+      monthlyRow(4, "DELTA_ZERO", 20, { "MÊS": "OUTUBRO", EMPRESA: "OUTRO FABRICANTE", "TIPO ESPUMANTE": "ZERO ALCOOL" }),
+      monthlyRow(5, "REGULAR", 10, { "MÊS": "OUTUBRO", EMPRESA: "FABRICANTE_REGULAR", "TIPO ESPUMANTE": "BRUT / EXTRA-BRUT" }),
+    ];
+    const brands = await rawAsk("Quais as principais marcas de zero alcool do ultimo mes?");
+    const original = structuredClone(state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0]);
+    await rawAsk(brands.body.suggestions[0], {}, tokens(brands));
+    expect(state.credits).toBe(19);
+    state.proposed = { group_by: "fabricante", categoria: "VINHO", nac_imp: "Nacional", fino_mesa: "Vinho Fino" };
+    const manufacturers = await rawAsk("E os fabricantes?");
+    expect(manufacturers.body.pending_confirmation).toBe(true);
+    expect(manufacturers.body.answer).toContain("10/2026");
+    expect(state.phase).toBe(0);
+    expect(state.filtros._pendingRetailConfirmation.plan.execution.tool_args)
+      .toEqual([{ ...original, group_by: "fabricante" }]);
+    expect(state.credits).toBe(19);
+    const delivered = await rawAsk(manufacturers.body.suggestions[0], {}, tokens(manufacturers));
+    expect(delivered.body.answer).toContain("FABRICANTE_ALFA");
+    expect(delivered.body.answer).toContain("FABRICANTE_BETA");
+    expect(delivered.body.answer).not.toContain("FABRICANTE_REGULAR");
+    expect(delivered.body.answer).not.toContain("NAN");
+    expect(delivered.body.answer).not.toContain("OUTRO FABRICANTE");
+    expect(delivered.body.answer).toContain("2 de 4 registros elegíveis");
+    expect(delivered.body.answer).toContain("fabricantes identificados, não ao recorte inteiro");
+    expect(state.credits).toBe(18);
+    const back = await rawAsk("E as marcas?");
+    expect(back.body.pending_confirmation).toBe(true);
+    expect(state.phase).toBe(0);
+    expect(state.filtros._pendingRetailConfirmation.plan.execution.tool_args).toEqual([original]);
+    expect(state.credits).toBe(18);
+  });
+  it("does not charge for a manufacturer ranking containing only unidentified names", async () => {
+    state.rows = [
+      row(1, "ALFA", 40, { FABRICANTE: "NAN", "TIPO ESPUMANTE": "BRANCO SEM ALCOOL" }),
+      row(2, "BETA", 60, { FABRICANTE: "OUTRO FABRICANTE", "TIPO ESPUMANTE": "TINTO SEM ALCOOL" }),
+    ];
+    const brands = await rawAsk("Quais as principais marcas de zero alcool?");
+    await rawAsk(brands.body.suggestions[0], {}, tokens(brands));
+    const manufacturers = await rawAsk("E os fabricantes?");
+    const delivered = await rawAsk(manufacturers.body.suggestions[0], {}, tokens(manufacturers));
+    expect(delivered.body.answer).toContain("NÃO ENCONTRADO");
+    expect(delivered.body.answer).toContain("2 de 2 registros elegíveis");
+    expect(state.credits).toBe(19);
+  });
+  it.each([false, true])("queries alcohol-free brands with a complete canonical scope (monthly: %s)", async monthly => {
     state.rows = [
       row(1, "ZERO_ESPUMANTE", 40, { CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "BRANCO SEM ALCOOL" }),
       row(2, "ZERO_VINHO", 50, { CATEGORIA: "VINHO", "TIPO ESPUMANTE": "TINTO SEM ALCOOL" }),
       row(3, "REGULAR_ALCOOL", 30, { CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "BRUT" }),
     ];
-    state.proposed = { group_by: "marca", categoria: "ESPUMANTE", tipo: "VINHO OUTROS", tipo_espumante: "ZERO ALCOOL",
-      marca: "ZERO ALCOOL", top_n: 15 };
-    const receipt = await rawAsk("Quais as principais marcas de zero alcool?");
+    state.monthlyRows = [
+      monthlyRow(1, "ZERO_ESPUMANTE", 40, { "MÊS": "OUTUBRO", CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "ZERO ALCOOL" }),
+      monthlyRow(2, "ZERO_VINHO", 50, { "MÊS": "OUTUBRO", CATEGORIA: "VINHO", "TIPO ESPUMANTE": "ZERO ALCOOL" }),
+      monthlyRow(3, "REGULAR_ALCOOL", 30, { "MÊS": "OUTUBRO", CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "BRUT / EXTRA-BRUT" }),
+    ];
+    state.proposed = { group_by: "marca", categoria: "ESPUMANTE", tipo: "VINHO OUTROS", tipo_espumante: "BRUT",
+      marca: "ZERO ALCOOL", fino_mesa: "Mesa", pais_origem: "Franca", nac_imp: "Nacional",
+      tam_garrafa: 1500, preco_min: 100, top_n: 15 };
+    const receipt = await rawAsk(`Quais as principais marcas de zero alcool${monthly ? " no ultimo mes" : ""}?`);
     expect(receipt.body.pending_confirmation).toBe(true);
     expect(receipt.body.answer).toContain("sem álcool");
     const call = state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0];
+    expect(call).toEqual({ tool: "get_retail_stats", group_by: "marca", result_kind: "ranking",
+      rank_by: "value", top_n: 15, sem_alcool: true });
+    expect(state.filtros._pendingRetailConfirmation.plan.execution.retail_data_policy.preferred)
+      .toBe(monthly ? "monthly" : "consolidated");
+    expect(state.phase).toBe(0); // No model can append an unsolicited filter.
     expect(call.sem_alcool).toBe(true);
     expect(call.tipo).toBeUndefined();
     expect(receipt.body.answer).not.toContain("cor/tipo:");
@@ -251,6 +312,43 @@ describe("Retail mandatory question check", () => {
     const result = await rawAsk(repeated.body.suggestions[0], {}, tokens(repeated));
     expect(result.body.answer).toContain("MENSAL_ZERO");
     expect(result.body.answer).not.toContain("MENSAL_REGULAR");
+    expect(state.credits).toBe(19);
+  });
+  it.each([false, true])("repairs an invalid legacy receipt on the exact reported correction (split: %s)", async split => {
+    state.monthlyRows = [
+      monthlyRow(1, "ZERO_DO_MES", 40, { "MÊS": "OUTUBRO", "TIPO ESPUMANTE": "ZERO ALCOOL" }),
+      monthlyRow(2, "REGULAR_DO_MES", 40, { "MÊS": "OUTUBRO", "TIPO ESPUMANTE": "BRUT / EXTRA-BRUT" }),
+    ];
+    const root = "Quais as principais marcas de zero alcool?";
+    const first = await rawAsk(root);
+    const legacy = state.filtros._pendingRetailConfirmation;
+    const originalCall = legacy.plan.execution.tool_args[0];
+    const bad = { ...originalCall, tipo_espumante: "BRUT", categoria: "ESPUMANTE", fino_mesa: "Mesa" };
+    legacy.plan.execution.tool_args = split
+      ? [{ ...bad, nac_imp: "Nacional" }, { ...bad, nac_imp: "Importado" }] : [bad];
+    if (split) {
+      legacy.plan.question = "ulltimo mes somente sem alcool";
+      state.messages.push({ role: "user", content: "Alterar pesquisa" },
+        { role: "user", content: "ulltimo mes somente sem alcool" },
+        { role: "assistant", content: "legacy split check" });
+    }
+    state.proposedCalls = [{ tool: "get_retail_stats", args: { ...bad, nac_imp: "Nacional" } },
+      { tool: "get_retail_stats", args: { ...bad, nac_imp: "Importado" } }];
+    const revised = await rawAsk("ulltimo mes somente sem alcool");
+    expect(revised.body.pending_confirmation).toBe(true);
+    expect(revised.body.answer).toContain("10/2026");
+    expect(state.phase).toBe(0);
+    expect(state.credits).toBe(20);
+    const pending = state.filtros._pendingRetailConfirmation;
+    expect(pending.turn_id).not.toBe(first.body.turn_id);
+    expect(pending.plan.execution.tool_args).toEqual([{ tool: "get_retail_stats",
+      group_by: "marca", top_n: 15, rank_by: "value", sem_alcool: true, result_kind: "ranking" }]);
+    const obsolete = await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(first));
+    expect(obsolete.status).toBe(409);
+    expect(state.credits).toBe(20);
+    const result = await rawAsk(revised.body.suggestions[0], {}, tokens(revised));
+    expect(result.body.answer).toContain("ZERO_DO_MES");
+    expect(result.body.answer).not.toContain("REGULAR_DO_MES");
     expect(state.credits).toBe(19);
   });
   it.each([false, true])("recognizes table wine, including a legacy catalog clarification (%s)", async legacy => {

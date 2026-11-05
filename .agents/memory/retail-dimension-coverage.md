@@ -32,9 +32,23 @@ ser separados e não comparar as classificações como se fossem idênticas.
 
 Testes de interpretação precisam simular também restrições adicionais indevidas propostas pelo modelo, não somente a presença do filtro solicitado.
 
-**Why:** um entendimento com “sem álcool” correto ainda pode ganhar VINHO OUTROS sem pedido, excluindo cores válidas. Conferir apenas o filtro principal não detecta esse erro.
+**Why:** um entendimento com “sem álcool” correto ainda pode ganhar VINHO OUTROS, BRUT, ESPUMANTE ou Mesa sem pedido. Remover um filtro errado por vez não impede o modelo de substituí-lo por outra combinação indevida; conferir apenas o filtro principal não detecta esse erro.
 
 **How to apply:** confronte o recorte inteiro com a intenção: cor e álcool são dimensões independentes. Rejeite cores inferidas em perguntas novas sem essa restrição, mas preserve cores explicitamente selecionadas ou provenientes de um recorte validado em edições de continuação.
+
+Para intenções simples totalmente reconhecidas, prefira materializar um recorte fechado sem interpretação livre. Só use esse caminho quando a pergunta inteira estiver coberta; qualificadores desconhecidos não podem ser descartados para caber numa intenção conhecida. A validação antes da consulta deve comparar todo o recorte canônico, inclusive a ausência de campos extras, e também proteger confirmações antigas.
+
+Checks legados rejeitados pela validação ainda podem fornecer a pergunta original como contexto para uma nova interpretação, mas nunca autorização ou filtros executáveis.
+
+**Why:** rejeitar um check antigo incorreto pode fazer uma edição curta perder o assunto; reaproveitar seus filtros, por outro lado, perpetua restrições inventadas e blocos nacionais/importados não solicitados.
+
+**How to apply:** reconstrua um novo check somente a partir da pergunta completa reconhecida ou de uma cadeia contínua de edições de álcool comprovada no histórico. Não atravesse outro assunto nem apague qualificadores legítimos. Sem evidência suficiente, peça esclarecimento gratuito; não recupere execução, hash ou carteira do check inválido. A normalização de erros como “ulltimo mes somente sem alcool” exige reconhecer a frase inteira, sem correção indiscriminada de nomes.
+
+“E os fabricantes?” após um ranking de marcas pede apenas uma troca de agrupamento: fonte, período, filtros, métrica e limite continuam os mesmos. O inverso (“E as marcas?”) segue a mesma regra.
+
+**Why:** a releitura livre dessa continuação acrescentou VINHO, Nacional e Vinho Fino a uma pesquisa mensal geral de produtos sem álcool.
+
+**How to apply:** trate a troca curta como edição do recorte validado e exija novo check antes de consultar. Nunca deduza fabricante a partir da marca nem una nomes empresariais sem evidência. NAN e OUTRO FABRICANTE são ausência de identificação, não empresas reais; exclua-os do ranking, informe a cobertura e deixe explícito que os shares dos fabricantes identificados não representam o recorte inteiro quando há lacunas.
 
 Valores de filtros cadastrais explicitamente identificados pelo usuário devem
 ser preservados antes da interpretação, inclusive quando parecem erros de

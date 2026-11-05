@@ -25,12 +25,12 @@ import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, matchesRetailType, retailTypeQueryPattern, validateRetailScopeConstraints, validateRetailScopeExecution, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import { deduplicateRetailCalls, materializeRetailEdit } from "../lib/marketAiRetailEdits.js";
-import { isRetailAlcoholFreeRequest } from "../lib/marketAiRetailAlcohol.js";
+import { isRetailAlcoholEdit, isRetailAlcoholFreeRequest, retailAlcoholBrandQuery } from "../lib/marketAiRetailAlcohol.js";
 import { retailHasExplicitColor } from "../lib/marketAiRetailScope.js";
 import { retailBeverageCategory, retailCategoryQueryPattern, explicitRetailCategory } from "../lib/marketAiRetailCategories.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
-import { createRetailMonthlyContext, retailReadQuery, isRetailLatestPriceRevision } from "../lib/marketAiRetailMonthly.js";
+import { createRetailMonthlyContext, retailReadQuery, isRetailLatestPriceRevision, selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
 import { compareRetailMonthlyPrices, retailMonthlyComparisonUnsupported } from "../lib/marketAiRetailMonthlyComparison.js";
 import { readRetailCatalog, resolveRetailCatalog, applyRetailCatalogResolution, retailCatalogChoiceQuestion, retailCatalogWineClassQuestion,
   retailQuestionNeedsCatalog, RETAIL_CATALOG_FIELDS, type RetailCatalogResolution } from "../lib/marketAiRetailCatalog.js";
@@ -6561,11 +6561,13 @@ export function isRetailRankableEntity(value: unknown): boolean {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
+    .replace(/\s+/g, " ")
     .toUpperCase();
   return !new Set([
-    "", "-", "?", "N/A", "NA", "NAO APLICADO",
+    "", "-", "?", "N/A", "NA", "NAN", "NULL", "NONE", "NAO APLICADO",
     "OUTRO", "OUTROS", "OUTRA", "OUTRAS", "OUTRA MARCA", "OUTRAS MARCAS",
     "SEM MARCA", "SEM ESPECIFICACAO", "NAO INFORMADO",
+    "OUTRO FABRICANTE", "OUTROS FABRICANTES", "SEM FABRICANTE", "FABRICANTE NAO INFORMADO",
   ]).has(normalized);
 }
 
@@ -7261,6 +7263,11 @@ async function queryRetailStats(args: any): Promise<string> {
   const groups = new Map<string, { revenue: number; garrafas: number }>();
   const eligibleRows = allRows.filter(row => matchesRetailScope(row, args) && isRetailUsablePriceRecord(row)
     && retailNum(row["PRECO RETAIL"]) > 0 && retailNum(row.GARRAFAS) > 0);
+  const unidentifiedManufacturers = groupBy === "fabricante"
+    ? eligibleRows.filter(row => !isRetailRankableEntity(row.FABRICANTE)).length : 0;
+  const manufacturerCoverage = unidentifiedManufacturers
+    ? `**Cobertura de fabricantes: ${unidentifiedManufacturers} de ${eligibleRows.length} registros elegíveis não têm fabricante identificado e ficaram fora do ranking. As participações se referem aos fabricantes identificados, não ao recorte inteiro.**\n`
+    : "";
   for (const row of eligibleRows) {
     const key = groupBy === "categoria" ? retailBeverageCategory(row) ?? ""
       : String(row[col.replace(/"/g, "")] ?? "");
@@ -7276,7 +7283,7 @@ async function queryRetailStats(args: any): Promise<string> {
     group.revenue   += p * v;
     group.garrafas  += v;
   }
-  if (groups.size === 0) return emptyResultMsg();
+  if (groups.size === 0) return emptyResultMsg() + (manufacturerCoverage ? `\n${manufacturerCoverage}` : "");
 
   const grandRevenue   = [...groups.values()].reduce((s, g) => s + g.revenue, 0);
   const grandGarrafas  = [...groups.values()].reduce((s, g) => s + g.garrafas, 0);
@@ -7306,6 +7313,7 @@ async function queryRetailStats(args: any): Promise<string> {
   );
   return `${buildRetailResultTitle({ ...args, group_by: groupBy, rank_by: args.rank_by }, "ranking")}:\n` +
     formatRetailScopeDetails(args) +
+    manufacturerCoverage +
     retailDimensionCoverage(eligibleRows, args) +
     retailStyleClassificationNote(args) +
     rows2.join("\n");
@@ -10608,7 +10616,28 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
-      const scopeEdit = !approvedRetail ? materializeRetailEdit(question, previousRetailPlan) : null;
+      const rawPendingQuestion = retailStoredFilters._pendingRetailConfirmation?.plan?.question;
+      const recoverAlcoholReceipt = !approvedRetail && !pendingRetail && isRetailAlcoholEdit(question)
+        && typeof rawPendingQuestion === "string";
+      if (recoverAlcoholReceipt) {
+        // A legacy receipt may now fail validation because of invented filters.
+        // Reuse ONLY its question as context for a NEW check, never its args,
+        // hash, wallet, source policy or authorization.
+        const source = selectRetailTemporalSource(rawPendingQuestion);
+        previousRetailPlan = { mode: "retail", table_name: "market_brasil_retail",
+          question: rawPendingQuestion, execution: { tool_args: [],
+            retail_data_policy: { preferred: source.source,
+              period: source.year && source.month ? { year: source.year, month: source.month } : null } } };
+      }
+      const scopeEdit = !approvedRetail ? materializeRetailEdit(question, previousRetailPlan, history) : null;
+      if (recoverAlcoholReceipt && !scopeEdit) {
+        const answer = "Não consegui recuperar com segurança o pedido original desse entendimento. Informe a pergunta completa e o período desejado para eu criar um novo check, sem aproveitar os filtros anteriores. Nenhum crédito foi descontado.";
+        await saveMessages(finalSessionId!, persistedQuestion, answer);
+        res.json({ answer, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
+      const directAlcoholCall = !approvedRetail ? retailAlcoholBrandQuery(question) : null;
       if (!approvedRetail && /^procure op[cç][oõ]es semelhantes que realmente existam nesta base[.!?]*$/i.test(question.trim())
         && retailHistoryCalls(previousRetailPlan).some(call => call.sem_alcool === true)) {
         const answer = "Vou manter o filtro sem álcool. Informe qual período, categoria ou outro filtro deseja alterar; não substituirei esta pesquisa por fabricantes ou produtos sem essa classificação. Este esclarecimento não consome crédito.";
@@ -10622,8 +10651,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const latestFollowUp = isRetailLatestQuestion(question)
         || Boolean(previousRetailPlan && isRetailLatestPriceRevision(question));
       const remainingFollowUp = isRetailRemainingQuestion(question);
-      const historyFollowUp = Boolean(scopeEdit) || isRetailHistoryQuestion(question) || latestFollowUp || remainingFollowUp;
-      const historyCalls = scopeEdit ? scopeEdit.calls : remainingFollowUp ? retailRemainingCalls(previousRetailPlan)
+      // Reuse the frozen-call execution path without invoking the model for
+      // this closed, complete intent. Do not inherit unrelated historic cuts.
+      const historyFollowUp = Boolean(directAlcoholCall) || Boolean(scopeEdit) || isRetailHistoryQuestion(question) || latestFollowUp || remainingFollowUp;
+      const historyCalls = directAlcoholCall
+        ? [{ tool: directAlcoholCall.tool, ...finalizeRetailToolCall(directAlcoholCall.tool,
+          directAlcoholCall, question).args }]
+        : scopeEdit ? scopeEdit.calls : remainingFollowUp ? retailRemainingCalls(previousRetailPlan)
         : historyFollowUp ? retailHistoryCalls(previousRetailPlan).map(call => {
           if (call.product_offset != null) call.limit = 15;
           delete call.product_offset;
@@ -10823,7 +10857,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         retailRequiredBlocks = historyCalls.map((call, index) => `${index + 1}:${call.tool}`);
         retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
-          execution: { analysis_type: scopeEdit ? "scope_edit" : remainingFollowUp ? "remaining_skus_follow_up" : latestFollowUp ? "latest_monthly_follow_up" : "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
+          execution: { analysis_type: directAlcoholCall ? "alcohol_free_ranking" : scopeEdit ? "scope_edit" : remainingFollowUp ? "remaining_skus_follow_up" : latestFollowUp ? "latest_monthly_follow_up" : "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
         });
         for (const [index, call] of historyCalls.entries()) {
           const result = await withRetailSources(call, index + 1, args => {

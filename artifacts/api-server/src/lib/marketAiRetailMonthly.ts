@@ -1,4 +1,5 @@
 import { RetailRowQuery, type RetailRow } from "./retailRowQuery.js";
+import { normalizeRetailAlcoholEdit } from "./marketAiRetailAlcohol.js";
 import type { RetailComparisonPeriod, RetailComparisonSnapshot } from "./marketAiRetailMonthlyComparison.js";
 
 export const RETAIL_MONTHLY_TABLE = "market_ai_brasil_retail_mensal";
@@ -56,7 +57,7 @@ export function isRetailLatestPriceRevision(question: string): boolean {
 }
 
 export function selectRetailTemporalSource(question: string, previous?: unknown): RetailTemporalSelection {
-  const q = normalize(question);
+  const q = normalize(normalizeRetailAlcoholEdit(question) ?? question);
   const consolidated = /\b(?:CONSOLIDAD[OA]|CONSOLIDATED|CONSOLIDE|CONSOLIDAT[OA]|BASE MAE|BASE MADRE|MOTHER BASE|24 (?:MESES|MONTHS|MOIS|MESI))\b/.test(q);
   const monthCandidates = MONTH_ALIASES.flatMap((names,index) =>
     names.some(name => [...q.matchAll(new RegExp(`\\b${name}\\b`,"g"))].some(match =>

@@ -1,6 +1,6 @@
 import { explicitRetailCategory, retailBeverageCategory } from "./marketAiRetailCategories.js";
 import { applyRetailNewDimensionConstraints, formatRetailNewScope, matchesRetailNewDimensions } from "./marketAiRetailDimensions.js";
-import { isRetailAlcoholEdit, isRetailAlcoholFreeRequest, retailAlcoholFreeLabel, retailAlcoholQuestion } from "./marketAiRetailAlcohol.js";
+import { isRetailAlcoholEdit, isRetailAlcoholFreeRequest, retailAlcoholFreeLabel, retailAlcoholQuestion, retailAlcoholBrandQuery } from "./marketAiRetailAlcohol.js";
 
 type Args = Record<string, any>;
 const norm = (value: unknown) => String(value ?? "").normalize("NFD")
@@ -236,7 +236,9 @@ const checkedKeys = [...scopeKeys, "rank_by", "order_by", "group_by", "top_n", "
 
 /** Pre-dispatch semantic check, independent of model claims or answer prose. */
 export function validateRetailScopeConstraints(question: string, args: Args): string[] {
-  const expected = structuredClone(args);
+  // Check the WHOLE canonical scope, including absence of invented filters.
+  // This also rejects legacy receipts carrying BRUT/Mesa/etc. on this question.
+  const expected = retailAlcoholBrandQuery(question) ?? structuredClone(args);
   applyRetailScopeConstraints(expected, question);
   return checkedKeys.filter(key => JSON.stringify(expected[key]) !== JSON.stringify(args[key]))
     .map(key => `retail_scope_mismatch:${key}`);
