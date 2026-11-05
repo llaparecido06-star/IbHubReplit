@@ -87,7 +87,8 @@ export function normalizeMonthlyRetailRows(raw: RetailRow[], period: RetailPerio
       CATEGORIA: row.CATEGORIA,
       TIPO: normalize(row.CATEGORIA) === "VINHO" && /^(?:BRANCO|TINTO|ROSE|OUTROS)$/.test(color)
         ? `VINHO ${color}` : row.TIPO,
-      UVA: row.UVA, "TIPO ESPUMANTE": row["TIPO ESPUMANTE"],
+      REGIAO: row.REGIAO, DOC: row.DOC, UVA: row.UVA, "TIPO ESPUMANTE": row["TIPO ESPUMANTE"],
+      "FORMATO EMBALAGEM": row.FORMATO_EMBALAGEM,
       "NAC / IMP": origin === "NACIONAL" ? "Nacional" : origin === "IMPORTADO" ? "Importado" : row["NACIONAL / IMPORTADO"],
       "PAIS DE ORIGEM": row.ORIGEM,
       "FINO / MESA": row["FINO / MESA / SIDRA"], "SEG PRECO RETAIL": row["SEG PRECO RETAIL"],

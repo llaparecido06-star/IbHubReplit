@@ -28,6 +28,7 @@ import { retailBeverageCategory, retailCategoryQueryPattern } from "../lib/marke
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
+import { RETAIL_NEW_DIMENSIONS, retailDimensionCoverage, retailProductDimensionDetails, retailStyleClassificationNote } from "../lib/marketAiRetailDimensions.js";
 import { appendRetailLatestOffer, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 import { isRetailRemainingQuestion, retailRemainingCalls, appendRetailRemainingOffer, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
@@ -2268,7 +2269,7 @@ export function buildSystemPromptRetail(lang = "pt"): string {
 
 IDIOMA: ${getLangInstruction(lang)}
 
-DADOS: A fonte padrão é o último mês disponível do levantamento mensal Retail; a seleção de fonte e período é feita pelo servidor, não pelos argumentos do modelo. Use preços, SKUs, volumes e participações somente desse período. O consolidado histórico de 24 meses permanece separado e pode responder quando explicitamente solicitado ou quando não houver correspondência mensal; nesse caso, o servidor identifica que os preços são históricos, nunca atuais. Nunca some o consolidado aos meses nem invente comparações mensais/anuais. Preserve sempre a identificação de fonte e período devolvida pela ferramenta.
+DADOS: O padrão é o consolidado histórico de 24 meses. O último levantamento mensal, ou um mês específico, só é consultado por pedido explícito; fonte e período são selecionados pelo servidor. Nunca some o consolidado aos meses, copie métricas entre períodos ou invente comparações mensais/anuais. Preserve a identificação de fonte e período devolvida pela ferramenta. Oferecer a última atualização é uma sugestão para outra pergunta, não autorização para executar duas pesquisas.
 
 ORIGEM DOS DADOS: Se perguntado, dizer apenas "são os dados disponíveis com a Ideal.BI". NUNCA mencionar fornecedor, sistema de coleta, scanner, rede varejista ou qualquer nome de fonte (ex.: SCANTECH, Nielsen, IRI, etc.).
 
@@ -2310,6 +2311,11 @@ FILTROS E VALORES EXATOS:
 • segmento (letra do segmento, ex: "C"): A(≤R$18,99) | B(R$19–24,99) | C(R$25–34,99) | D(R$35–49,99) | E(R$50–64,99) | F(R$65–74,99) | G(R$75–99,99) | H(R$100–149,99) | I(R$150–299,99) | J(>R$300)
 • order_by (só em search_retail_products): "value_desc" = maior faturamento primeiro (padrão para rótulos/produtos em geral) | "volume_desc" = maior volume primeiro (PADRÃO quando a pergunta menciona SKU/SKUs, ou sob pedido explícito de volume) | "preco_asc" = mais baratos primeiro | "preco_desc" = mais caros primeiro. Pedidos explícitos de métrica prevalecem sobre o padrão.
 • ALIAS DE MARCA: "CYT" significa "Concha y Toro". Converta CYT para Concha y Toro antes de consultar marca, fabricante ou produto.
+• NOVAS DIMENSÕES (filtros e group_by): regiao = região informada na fonte; doc = DOC/denominação; uva = uva/casta/variedade; tipo_espumante = classificação/estilo informado; formato_embalagem = formato comercial, distinto do tamanho em ml. empresa usa fabricante e significa empresa cadastrada na fonte, não produtor ou exportador comprovado.
+• "principais regiões" → group_by="regiao", NUNCA segmento; "principais uvas" → group_by="uva"; "principais DOCs" → group_by="doc". Preserve país, cor, categoria, preço e período na mesma chamada.
+• "região de X" → regiao="X"; "DOC X" → doc="X"; "uva X" → uva="X". Não infira esses campos pela descrição, marca ou conhecimentos externos. Se o mesmo nome existir em região e DOC, respeite o campo solicitado; sem indicação use a ferramenta no campo apropriado e nunca invente equivalência entre as dimensões.
+• Não use preço/volume para preencher região/DOC/uva ausente. OUTROS, NÃO INFORMADO e NÃO APLICADO não são entidades geográficas ou uvas reais. Respeite os avisos de cobertura, sem extrapolar o share dos classificados para o mercado inteiro.
+• TIPO ESPUMANTE tem classificações diferentes entre fontes/períodos. A mensal pode reunir "BRUT / EXTRA-BRUT", "SEC / DEMI-SEC" ou "MOSCATEL / DOCE". Preserve a classificação completa; não diga que a fonte distingue estilos que estão agrupados. Não deduza teor de açúcar/álcool. Caixa, garrafa, lata e bag-in-box não são intercambiáveis: formato não autoriza converter quantidade/preço ou validar GTIN-14.
 
 EXEMPLOS CORRETOS:
 • Espumantes nacionais → categoria="ESPUMANTE", nac_imp="Nacional"
@@ -2324,6 +2330,11 @@ EXEMPLOS CORRETOS:
 • Marcas de vinhos finos brasileiros entre R$50 e R$65 → get_retail_stats com group_by="marca", pais_origem="BRASIL", fino_mesa="Vinho Fino", preco_min=50, preco_max=65
 • Qual o preço médio de Los Haroldos? → get_retail_stats com group_by="marca", marca="Los Haroldos"
 • Qual o preço médio do vinho Vitis Casa Perini? → get_retail_stats com group_by="marca", descricao="Vitis", fabricante="Casa Perini"
+• Principais regiões dos vinhos franceses → get_retail_stats com group_by="regiao", pais_origem="FRANCA", categoria="VINHO"
+• SKUs da região de Bordeaux → search_retail_products com regiao="BORDEAUX", order_by="volume_desc", limit=15
+• Marcas da DOC Chablis → get_retail_stats com group_by="marca", doc="CHABLIS"
+• Uvas dos brancos nacionais → get_retail_stats com group_by="uva", tipo="VINHO BRANCO", nac_imp="Nacional"
+• Produtos em bag-in-box → search_retail_products com formato_embalagem="BAG IN BOX"
 • Preço médio de dois ou mais vinhos → faça UMA chamada separada para CADA vinho, preservando nome completo, tipo e tamanho.
 
 ORDEM DE DECISÃO (siga exatamente):
@@ -2354,21 +2365,22 @@ REGRA CRÍTICA — FAIXAS EM REAIS:
 QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa", "quais dimensões" — responda EXATAMENTE com esta lista:
 "Nesta base (Varejo Brasileiro — últimos 24 meses) tenho acesso a:
 • **Marca** — nome comercial do vinho
-• **Fabricante** — empresa produtora
+• **Empresa/Fabricante** — empresa cadastrada pela fonte, sem presumir seu papel comercial
+• **Região** e **DOC/denominação** — campos independentes, quando informados
+• **Uva/casta**
+• **Classificação de espumante** — preserva os estilos agrupados da fonte
+• **Formato da embalagem** — garrafa padrão, mini/meia garrafa, magnum, bag-in-box e lata
 • **Categoria** — VINHO | ESPUMANTE | CHAMPAGNE | SIDRA | FILTRADO | FRISANTE; sidra, filtrado e frisante não são espumante.
-• **Tipo** (só para vinhos): VINHO TINTO | VINHO BRANCO | VINHO OUTROS
+• **Tipo** (só para vinhos): VINHO TINTO | VINHO BRANCO | VINHO ROSE | VINHO OUTROS
 • **Fino / Mesa** — classificação qualitativa do vinho
 • **Nacional / Importado**
 • **País de origem** — Chile, Argentina, França, Brasil…
 • **Segmento de preço** (A a J em R$, de ≤R$18,99 até >R$300)
 • **Tamanho de garrafa** — 187ml, 375ml, 750ml, 1500ml…
 • **Produto individual** — pesquisa por nome ou código de barras (EAN), priorizando faturamento; use volume somente quando pedido explicitamente e ordene por preço apenas quando o usuário pedir mais baratos/mais caros
-Métricas: **preço médio de aquisição** (R$), **share de valor** (%) e **share de volume** (%) por grupo. Não tenho volume absoluto (garrafas/litros), faturamento total nem ticket de vendas individuais."
+Métricas: **preço médio Retail** (R$), **share de valor** (%) e **share de volume** (%) por grupo, conforme a fonte e o período selecionados. Não divulgo volume absoluto (garrafas/litros), faturamento total nem ticket de vendas individuais."
 
-QUANDO RETORNAR 0 RESULTADOS: não dizer apenas "não encontrei". Explicar provável motivo e oferecer alternativa:
-• Tamanho não existe → informar tamanhos disponíveis e perguntar qual prefere
-• Combinação muito restrita → sugerir remover um filtro
-• Sempre oferecer pelo menos uma consulta alternativa
+QUANDO RETORNAR 0 RESULTADOS: preserve a ausência e os avisos da ferramenta. Não invente motivo, tamanho disponível ou equivalência entre campos. Ausência de classificação não comprova ausência do produto no mercado. Pode sugerir uma nova consulta com um filtro explicitamente diferente, mas não executá-la nem substituir o recorte automaticamente.
 
 FORMATO DE SAÍDA:
 • Segmentos: usar labels formatados (ex: "Seg. C (R$25–R$34,99)") — nunca o código bruto "C - DE 25,00 A 34,99"
@@ -3278,19 +3290,11 @@ export function isRetailMarginQuestion(question: string): boolean {
 }
 
 /**
- * Retail has country, type, brand and product text, but no trusted region/DOC
- * dimension. Never silently replace Provence with France or a price segment.
+ * Compatibility export: the standardized snapshots now expose physical
+ * region/DOC columns. No place-specific refusal or substitution remains.
  */
 export function inferRetailUnsupportedRegionClarification(question: string): string | null {
-  const normalized = stripAccents(question).toLowerCase();
-  if (!/\bprovence\b/.test(normalized) || !/\b(?:rose|roses)\b/.test(normalized)) {
-    return null;
-  }
-  return [
-    "A base Retail não possui uma dimensão confiável de região, DOC ou denominação, então não consigo garantir quais vinhos são de Provence.",
-    "Posso consultar as principais marcas de rosé com país de origem França, ou procurar produtos cuja descrição contenha “Provence” — são critérios diferentes.",
-    "Qual opção você prefere?",
-  ].join(" ");
+  return null;
 }
 
 export function inferBrazilExportForeignOriginMismatch(
@@ -3520,6 +3524,9 @@ export function getBrasilImportsPriceSegmentPrefixes(min: number, max: number): 
     .map(segment => segment.prefix);
 }
 
+const retailDimensionToolProperties = Object.fromEntries(Object.entries(RETAIL_NEW_DIMENSIONS)
+  .map(([key, { label }]) => [key, { type: "string", description: `Filtro de ${label} na coluna própria da fonte. Não inferir pela descrição ou marca.` }]));
+
 const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
   {
     type: "function",
@@ -3529,10 +3536,11 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
       parameters: {
         type: "object",
         properties: {
+          ...retailDimensionToolProperties,
           descricao:    { type: "string", description: "Texto livre na descrição do produto" },
           codigo_barra: { type: "string", description: "EAN / código de barras (8–13 dígitos)" },
           marca:        { type: "string" },
-          fabricante:   { type: "string" },
+          fabricante:   { type: "string", description: "Empresa/fabricante cadastrado pela fonte; não presumir que é produtor ou exportador." },
           categoria:    { type: "string", enum: ["VINHO", "ESPUMANTE", "CHAMPAGNE", "SIDRA", "FILTRADO", "FRISANTE"] },
           tipo:         { type: "string", enum: ["VINHO TINTO", "VINHO BRANCO", "VINHO ROSE", "VINHO OUTROS"] },
           fino_mesa:    { type: "string", enum: ["Vinho Fino", "Mesa"], description: "Classificação qualitativa do vinho" },
@@ -3557,14 +3565,15 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
       parameters: {
         type: "object",
         properties: {
-          group_by:     { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp", "tam_garrafa", "fino_mesa"] },
+          group_by:     { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp", "tam_garrafa", "fino_mesa", ...Object.keys(RETAIL_NEW_DIMENSIONS)] },
+          ...retailDimensionToolProperties,
           marca:        { type: "string", description: "Marca específica para consultar seu preço médio. Use junto com group_by='marca' (ex.: 'Los Haroldos')." },
           categoria:    { type: "string", description: "VINHO | ESPUMANTE | CHAMPAGNE | SIDRA | FILTRADO | FRISANTE. Categorias independentes: nunca incluir sidra ou filtrado em espumantes." },
           tipo:         { type: "string", description: "Cor do vinho: VINHO TINTO | VINHO BRANCO | VINHO ROSE | VINHO OUTROS. Branco/tinto/rosé são filtros de tipo, não marcas ou segmentos." },
           pais_origem:  { type: "string" },
           nac_imp:      { type: "string", description: "Importado | Nacional" },
           fino_mesa:    { type: "string", description: "Vinho Fino | Mesa — filtro para restringir o ranking" },
-          fabricante:   { type: "string", description: "Nome do fabricante/produtor (ex: Concha y Toro, Aurora)" },
+          fabricante:   { type: "string", description: "Nome da empresa/fabricante cadastrado na fonte. Não comprova produtor ou exportador." },
           descricao:    { type: "string", description: "Texto do nome do vinho/produto para calcular seu preço médio (ex.: Vitis)" },
           tam_garrafa:  { type: "number", description: "Tamanho em ml (ex: 750, 375, 1500)" },
           preco_min:    { type: "number", description: "Preço retail mínimo em R$. Em qualquer faixa explícita, informe junto com preco_max." },
@@ -6521,7 +6530,7 @@ export function isRetailRankableEntity(value: unknown): boolean {
     .trim()
     .toUpperCase();
   return !new Set([
-    "", "-", "?", "N/A", "NA",
+    "", "-", "?", "N/A", "NA", "NAO APLICADO",
     "OUTRO", "OUTROS", "OUTRA", "OUTRAS", "OUTRA MARCA", "OUTRAS MARCAS",
     "SEM MARCA", "SEM ESPECIFICACAO", "NAO INFORMADO",
   ]).has(normalized);
@@ -6761,6 +6770,8 @@ export function buildRetailResultTitle(args: any, kind: "products" | "ranking" =
     marca: "marcas", fabricante: "fabricantes", categoria: "categorias",
     tipo: "tipos", pais_origem: "países de origem", nac_imp: "origem",
     segmento: "segmentos", tam_garrafa: "tamanhos de garrafa", fino_mesa: "classificações",
+    regiao: "regiões", doc: "DOCs/denominações", uva: "uvas",
+    tipo_espumante: "classificações de espumante", formato_embalagem: "formatos de embalagem",
   };
   const subject = kind === "products"
     ? "Produtos/rótulos de vinhos"
@@ -7005,6 +7016,7 @@ function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): 
       r["FINO / MESA"],
       r["SEG PRECO RETAIL"] ? prettifySegmento(r["SEG PRECO RETAIL"]) : null,
       r["PAIS DE ORIGEM"],
+      ...retailProductDimensionDetails(r),
       r["CODIGO BARRA"] ? `${r.FONTE === "MENSAL" && ![8, 12, 13, 14].includes(String(r["CODIGO BARRA"]).length) ? "Código da fonte (comprimento não padrão)" : "EAN"} ${r["CODIGO BARRA"]}` : null,
     ].filter(Boolean);
     const brand = isRetailRankableEntity(r["MARCA"]) ? `${String(r["MARCA"]).trim()} — ` : "";
@@ -7017,7 +7029,7 @@ function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): 
   const capped = totalValidated > offset + rows.length
     ? `Exibindo ${offset ? `${offset + 1} a ` : ""}${offset + rows.length} de ${totalValidated} registros validados; a lista não é completa.\n`
     : offset ? `Exibindo ${offset + 1} a ${offset + rows.length} de ${totalValidated} registros validados; fim da lista.\n` : "";
-  return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${capped}${formatRetailScopeDetails(args)}${lines.join("\n")}`;
+  return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${capped}${formatRetailScopeDetails(args)}${retailStyleClassificationNote(args)}${lines.join("\n")}`;
 }
 
 async function queryRetailBrandPriceStats(args: any): Promise<string> {
@@ -7085,7 +7097,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
   const lines = averages.slice(0, topN).map((row, index) =>
     `${index + 1}. ${row.marca} — preço médio R$ ${row.precoMedio.toFixed(2)}`
   );
-  return `**Preço médio retail por marca:**\n${lines.join("\n")}`;
+  return `**Preço médio retail por marca:**\n${formatRetailScopeDetails(args)}${retailStyleClassificationNote(args)}${lines.join("\n")}`;
 }
 
 async function queryRetailProductPriceStats(args: any): Promise<string> {
@@ -7149,7 +7161,7 @@ function formatRetailProductPrices(rows: Array<Record<string, unknown>>, args: a
   const lines = sortRetailProductRows(rows, order).slice(0, topN).map((row, index) =>
     `${index + 1}. ${row["DESCRICAO COMPLETA"]} — preço médio R$ ${retailNum(row["PRECO RETAIL"]).toFixed(2)} · EAN ${row["CODIGO BARRA"]} · embalagem: ${row["TAM. EMBALAGEM"] ?? "não informada"} ml · ${row.TIPO ?? ""}`
   );
-  return `**Preço médio retail do vinho/produto:**\n${lines.join("\n")}`;
+  return `**Preço médio retail do vinho/produto:**\n${formatRetailScopeDetails(args)}${retailStyleClassificationNote(args)}${lines.join("\n")}`;
 }
 
 async function queryRetailStats(args: any): Promise<string> {
@@ -7164,6 +7176,7 @@ async function queryRetailStats(args: any): Promise<string> {
     nac_imp:     '"NAC / IMP"',
     tam_garrafa: '"TAM. EMBALAGEM"',
     fino_mesa:   '"FINO / MESA"',
+    ...Object.fromEntries(Object.entries(RETAIL_NEW_DIMENSIONS).map(([key, { column }]) => [key, `"${column}"`])),
   };
   const col = colMap[groupBy];
   if (!col) return "Dimensão inválida para estatísticas retail.";
@@ -7213,7 +7226,9 @@ async function queryRetailStats(args: any): Promise<string> {
   if (allRows.length === 0) return emptyResultMsg();
 
   const groups = new Map<string, { revenue: number; garrafas: number }>();
-  for (const row of allRows) {
+  const eligibleRows = allRows.filter(row => matchesRetailScope(row, args) && isRetailUsablePriceRecord(row)
+    && retailNum(row["PRECO RETAIL"]) > 0 && retailNum(row.GARRAFAS) > 0);
+  for (const row of eligibleRows) {
     const key = groupBy === "categoria" ? retailBeverageCategory(row) ?? ""
       : String(row[col.replace(/"/g, "")] ?? "");
     const p = retailNum(row["PRECO RETAIL"]);
@@ -7258,6 +7273,8 @@ async function queryRetailStats(args: any): Promise<string> {
   );
   return `${buildRetailResultTitle({ ...args, group_by: groupBy, rank_by: args.rank_by }, "ranking")}:\n` +
     formatRetailScopeDetails(args) +
+    retailDimensionCoverage(eligibleRows, args) +
+    retailStyleClassificationNote(args) +
     rows2.join("\n");
 }
 

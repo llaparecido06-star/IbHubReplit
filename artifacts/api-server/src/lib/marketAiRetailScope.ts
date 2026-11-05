@@ -1,4 +1,5 @@
 import { explicitRetailCategory, retailBeverageCategory } from "./marketAiRetailCategories.js";
+import { applyRetailNewDimensionConstraints, formatRetailNewScope, matchesRetailNewDimensions } from "./marketAiRetailDimensions.js";
 
 type Args = Record<string, any>;
 const norm = (value: unknown) => String(value ?? "").normalize("NFD")
@@ -45,7 +46,7 @@ function explicitRetailColors(question: string): string[] {
 export function retailHasSkuIntent(question: string): boolean {
   return /\bSKUS?\b/.test(norm(question));
 }
-export const RETAIL_SCOPE_COLUMNS = '"CATEGORIA","DESCRICAO COMPLETA","MARCA","FABRICANTE","TIPO","PAIS DE ORIGEM","SEG PRECO RETAIL","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"';
+export const RETAIL_SCOPE_COLUMNS = '"CATEGORIA","DESCRICAO COMPLETA","MARCA","FABRICANTE","TIPO","PAIS DE ORIGEM","SEG PRECO RETAIL","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP","REGIAO","DOC","UVA","TIPO ESPUMANTE","FORMATO EMBALAGEM"';
 
 /** Empty searches can refine scope without becoming paid turns. */
 export function previousRetailScopePlan(filters: Args | null | undefined): unknown {
@@ -155,10 +156,12 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
     if (args.order_by != null) args.order_by = "value_desc";
     else args.rank_by = "value";
   }
+  applyRetailNewDimensionConstraints(args, question);
 }
 
 const scopeKeys = ["preco_min", "preco_max", "preco_min_exclusivo", "preco_max_exclusivo", "segmento",
-  "categoria", "tipo", "vinho_tranquilo", "fino_mesa", "tam_garrafa", "pais_origem", "nac_imp", "marca", "fabricante", "descricao", "codigo_barra", "exclude_entities"];
+  "categoria", "tipo", "vinho_tranquilo", "fino_mesa", "tam_garrafa", "pais_origem", "nac_imp", "marca", "fabricante", "descricao", "codigo_barra", "exclude_entities",
+  "regiao", "doc", "uva", "tipo_espumante", "formato_embalagem"];
 const checkedKeys = [...scopeKeys, "rank_by", "order_by", "group_by", "top_n", "limit", "result_kind"];
 
 /** Pre-dispatch semantic check, independent of model claims or answer prose. */
@@ -242,6 +245,7 @@ export function retailHasExplicitVolume(question: string): boolean {
 
 /** Apply the same row-level scope before aggregation, denominator calculation or SKU ranking. */
 export function matchesRetailScope(row: Args, args: Args): boolean {
+  if (!matchesRetailNewDimensions(row, args)) return false;
   // Source numbers follow the existing Retail SQL/parser semantics: a dot
   // alone is a decimal separator; only comma-bearing values remove thousands.
   const sourceNumber = (value: unknown) => {
@@ -279,6 +283,7 @@ export function matchesRetailScope(row: Args, args: Args): boolean {
 
 export function formatRetailScopeDetails(args: Args): string {
   const parts = [
+    ...formatRetailNewScope(args),
     args.categoria ? `categoria: ${args.categoria}` : "",
     args.tipo ? `cor/tipo: ${args.tipo}` : "",
     args.pais_origem ? `origem: ${args.pais_origem}` : "",

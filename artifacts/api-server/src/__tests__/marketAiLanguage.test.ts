@@ -1239,12 +1239,9 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
   it.each([
     "Quais são as 20 marcas de rosé de provence mais vendidas no Brasil?",
     "Qual é o preço médio dos vinhos rosé de provence e seu marketshare no mercado de vinho rosé total?",
-  ])("clarifies unsupported Provence geography instead of changing the Retail dimension: %s", question => {
+  ])("does not refuse standardized Retail geography using the legacy Provence rule: %s", question => {
     const message = inferRetailUnsupportedRegionClarification(question);
-    expect(message).toMatch(/não possui.*região, DOC ou denominação/i);
-    expect(message).toMatch(/país de origem França/i);
-    expect(message).toMatch(/descrição contenha “Provence”/i);
-    expect(message).not.toMatch(/segmento/i);
+    expect(message).toBeNull();
   });
 
   it("turns the Provence text-search choice into an aggregated brand ranking", () => {

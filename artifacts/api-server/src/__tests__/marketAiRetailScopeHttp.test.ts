@@ -169,6 +169,105 @@ const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_arg
 
 const remainingQuestion = "Mostrar os demais SKUs deste mesmo recorte.";
 
+describe("standardized Retail dimensions over HTTP", () => {
+  it.each([
+    ["Quais as principais DOCs?", "doc", "DOC", "CHABLIS", "MEDOC"],
+    ["Quais as principais uvas?", "uva", "UVA", "MERLOT", "CHARDONNAY"],
+    ["Quais os principais formatos de embalagem?", "formato_embalagem", "FORMATO EMBALAGEM", "LATA", "BAG IN BOX"],
+    ["Quais os principais estilos de espumantes?", "tipo_espumante", "TIPO ESPUMANTE", "BRANCO BRUT", "ROSE MOSCATEL"],
+  ])("groups the physical dimension for %s", async (question, group, column, a, b) => {
+    const category = group === "tipo_espumante" ? { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO BRUT" } : {};
+    state.rows = [
+      row(1, "ALFA", 80, { ...category, [column]: a }),
+      row(2, "BETA", 80, { ...category, [column]: b }),
+      row(3, "GAMMA", 80, { ...category, [column]: "NAO APLICADO" }),
+    ];
+    state.proposed = { group_by: "segmento" };
+    const response = await ask(question);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain(a);
+    expect(response.body.answer).toContain(b);
+    expect(response.body.answer).toContain("Cobertura parcial");
+    expect(lastArgs().group_by).toBe(group);
+  });
+  it("preserves monthly grouped sparkling styles rather than pretending to split them", async () => {
+    state.monthlyRows = [
+      monthlyRow(1, "ALFA", 80, { "MÊS": "OUTUBRO", CATEGORIA: "ESPUMANTE",
+        TIPO: "ESPUMANTE", "TIPO ESPUMANTE": "BRUT / EXTRA-BRUT" }),
+      monthlyRow(2, "BETA", 80, { "MÊS": "OUTUBRO", CATEGORIA: "ESPUMANTE",
+        TIPO: "ESPUMANTE", "TIPO ESPUMANTE": "SEC / DEMI-SEC" }),
+    ];
+    state.proposed = { group_by: "tipo_espumante", categoria: "ESPUMANTE" };
+    const response = await ask("Quais os principais estilos de espumantes em outubro de 2026?");
+    expect(response.body.answer).toContain("BRUT / EXTRA-BRUT");
+    expect(response.body.answer).toContain("SEC / DEMI-SEC");
+    expect(response.body.answer).toContain("estilos agrupados não podem ser separados");
+    expect(response.body.answer).toContain("10/2026");
+  });
+  it("ranks physical regions, not price bands, with unknown coverage excluded", async () => {
+    state.rows = [
+      row(1, "ALFA", 80, { REGIAO: "BORDEAUX", DOC: "MEDOC", UVA: "MERLOT", "PAIS DE ORIGEM": "FRANCA" }),
+      row(2, "BETA", 80, { REGIAO: "BORGONHA", DOC: "CHABLIS", UVA: "CHARDONNAY", "PAIS DE ORIGEM": "FRANCA" }),
+      row(3, "GAMMA", 80, { REGIAO: "OUTROS", "PAIS DE ORIGEM": "FRANCA" }),
+    ];
+    state.proposed = { group_by: "segmento", pais_origem: "FRANCA" };
+    const response = await ask("Quais as principais regiões dos vinhos franceses?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("Ranking retail por regiões");
+    expect(response.body.answer).toContain("BORDEAUX");
+    expect(response.body.answer).toContain("BORGONHA");
+    expect(response.body.answer).toContain("Cobertura parcial");
+    expect(response.body.answer).toContain("50.0% valor");
+    expect(lastArgs()).toMatchObject({ group_by: "regiao", pais_origem: "FRANCA" });
+  });
+  it.each([
+    ["região de Bordeaux", "regiao", "REGIAO", "BORDEAUX"],
+    ["DOC Chablis", "doc", "DOC", "CHABLIS"],
+    ["uva Malbec", "uva", "UVA", "MALBEC"],
+    ["formato de embalagem BAG IN BOX", "formato_embalagem", "FORMATO EMBALAGEM", "BAG IN BOX"],
+  ])("applies %s to products before ranking, not text in a name", async (phrase, key, column, value) => {
+    state.rows = [
+      row(1, "ALFA", 80, { [column]: value }),
+      row(2, "BETA", 80, { [column]: "OUTROS", "DESCRICAO COMPLETA": `VINHO ${value} 750ML` }),
+    ];
+    state.proposedTool = "search_retail_products";
+    state.proposed = { marca: value };
+    const response = await ask(`Quais os SKUs da ${phrase}?`);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("ALFA");
+    expect(response.body.answer).not.toContain("BETA");
+    expect(lastArgs()[key]).toBe(value);
+  });
+  it("keeps new filters when offering and querying October instead of mixing the 24M source", async () => {
+    state.rows = [row(1, "HISTORICA", 80, { REGIAO: "BORDEAUX" })];
+    state.monthlyRows = [
+      monthlyRow(1, "SETEMBRO", 90, { REGIAO: "BORDEAUX" }),
+      monthlyRow(2, "OUTUBRO", 100, { "MÊS": "OUTUBRO", REGIAO: "BORDEAUX" }),
+      monthlyRow(3, "ERRADA", 100, { "MÊS": "OUTUBRO", REGIAO: "OUTROS" }),
+    ];
+    state.proposedTool = "search_retail_products";
+    state.proposed = { regiao: "BORDEAUX" };
+    const first = await ask("Quais os SKUs da região de Bordeaux?");
+    const latest = first.body.suggestions.find((value: string) => isRetailLatestQuestion(value));
+    expect(latest).toBeTruthy();
+    const second = await ask(latest);
+    expect(second.body.answer).toContain("10/2026");
+    expect(second.body.answer).toContain("OUTUBRO");
+    expect(second.body.answer).not.toContain("HISTORICA");
+    expect(second.body.answer).not.toContain("ERRADA");
+    expect(lastArgs().regiao).toBe("BORDEAUX");
+  });
+  it("does not charge for an absent physical classification or broaden to another field", async () => {
+    state.rows = [row(1, "BORDEAUX", 80, { REGIAO: "OUTROS" })];
+    state.proposedTool = "search_retail_products";
+    state.proposed = { regiao: "BORDEAUX" };
+    const response = await ask("Quais os SKUs da região de Bordeaux?");
+    expect(response.body.answer).toMatch(/NÃO ENCONTRADO|Nenhum registro/i);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+});
+
 describe("Retail beverage category separation over HTTP", () => {
   const prepare = () => {
     state.rows = [

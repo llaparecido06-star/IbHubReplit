@@ -66,8 +66,18 @@ da revisão e da autorização do escopo correspondente.
 - Nenhuma escrita em conversas, planos ou carteiras; nenhuma pesquisa paga.
 
 Os campos novos foram armazenados sem remover os nomes físicos já usados
-pelas consultas. Isso não habilita, por si só, novas dimensões geográficas ou
-comparações na IA: tais capacidades exigem implementação e validação próprias.
+pelas consultas. A IA utiliza região, DOC, uva, classificação de espumante e
+formato da embalagem em filtros, rankings e continuação de recorte, sempre
+nas colunas próprias da fonte selecionada. Empresa permanece a empresa
+cadastrada pela fonte, sem comprovar seu papel como produtor ou exportador.
+Comparações temporais ainda exigem implementação própria; não se deve
+usar a atualização cadastral para inferir variação de vendas.
+
+A cobertura de região/DOC/uva pode ser parcial. Rankings dessas dimensões
+excluem marcadores sem informação e identificam a cobertura e o denominador
+dos classificados. Os grupos de estilos não são uniformes: a mensal reúne
+classificações como BRUT / EXTRA-BRUT, enquanto o consolidado contém
+classificações distintas. O rótulo original deve permanecer completo.
 
 ## Qualidade e proveniência
 
