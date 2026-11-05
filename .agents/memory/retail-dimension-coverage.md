@@ -30,6 +30,12 @@ ser separados e não comparar as classificações como se fossem idênticas.
 
 **How to apply:** confira a classificação física em cada fonte/período, sem inferir álcool por marca, descrição, açúcar ou estilo genérico. Preserve o filtro em edições e resultados vazios; pedir alternativas não autoriza removê-lo silenciosamente nem trocar de dimensão. Não interprete uma classificação agrupada com estilos alcoólicos como prova de que todo o grupo é sem álcool.
 
+Testes de interpretação precisam simular também restrições adicionais indevidas propostas pelo modelo, não somente a presença do filtro solicitado.
+
+**Why:** um entendimento com “sem álcool” correto ainda pode ganhar VINHO OUTROS sem pedido, excluindo cores válidas. Conferir apenas o filtro principal não detecta esse erro.
+
+**How to apply:** confronte o recorte inteiro com a intenção: cor e álcool são dimensões independentes. Rejeite cores inferidas em perguntas novas sem essa restrição, mas preserve cores explicitamente selecionadas ou provenientes de um recorte validado em edições de continuação.
+
 Valores de filtros cadastrais explicitamente identificados pelo usuário devem
 ser preservados antes da interpretação, inclusive quando parecem erros de
 digitação de palavras analíticas.

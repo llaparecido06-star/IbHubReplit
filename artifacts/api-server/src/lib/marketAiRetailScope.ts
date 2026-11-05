@@ -1,6 +1,6 @@
 import { explicitRetailCategory, retailBeverageCategory } from "./marketAiRetailCategories.js";
 import { applyRetailNewDimensionConstraints, formatRetailNewScope, matchesRetailNewDimensions } from "./marketAiRetailDimensions.js";
-import { isRetailAlcoholFreeRequest, retailAlcoholFreeLabel, retailAlcoholQuestion } from "./marketAiRetailAlcohol.js";
+import { isRetailAlcoholEdit, isRetailAlcoholFreeRequest, retailAlcoholFreeLabel, retailAlcoholQuestion } from "./marketAiRetailAlcohol.js";
 
 type Args = Record<string, any>;
 const norm = (value: unknown) => String(value ?? "").normalize("NFD")
@@ -63,6 +63,17 @@ function explicitRetailColors(question: string): string[] {
   if (short) phrases.push(short[0]);
   return [...new Set(phrases.flatMap(phrase => [...phrase.matchAll(/\b(BRANCOS?|TINTOS?|ROSES?)\b/g)]
     .map(match => match[1].replace(/S$/, ""))))];
+}
+export function retailHasExplicitColor(question: string): boolean {
+  return explicitRetailColors(question).length > 0
+    || /\b(?:VINHOS?\s+OUTROS|(?:COR|TIPO)\s*[:=]?\s*(?:VINHO\s+)?OUTROS)\b/.test(norm(question));
+}
+
+function isRetailScopeContinuation(q: string): boolean {
+  return /^(?:APENAS|SOMENTE|CONSIDER(?:AR|E)|EXCLU(?:IR|A)|REMOV(?:ER|A)|ACRESCENT(?:AR|E)|E\b|AGORA\b)/.test(q)
+    || /\b(?:MESMO|NESSE|NESTE)\s+RECORTE\b/.test(q)
+    || /\bNAO\s+(?:E|SAO)\s+(?:UM[A]?\s+)?VINHOS?\b/.test(q)
+    || /^QUAIS (?:OS )?(?:ITENS|SKUS|PRODUTOS|ROTULOS)\??$/.test(q);
 }
 /** SKU inventory requests use volume unless the user explicitly chooses another metric. */
 export function retailHasSkuIntent(question: string): boolean {
@@ -197,6 +208,13 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
   applyRetailNewDimensionConstraints(args, question);
   if (isRetailAlcoholFreeRequest(question)) {
     args.sem_alcool = true;
+    // Alcohol content is not a color. A fresh analytical question cannot
+    // acquire OUTROS (or another color) merely because the model guessed it.
+    // Bounded edits/continuations retain an already validated color.
+    if (!retailHasExplicitColor(question) && !isRetailAlcoholEdit(question) && !isRetailScopeContinuation(q)) {
+      delete args.tipo;
+      if (/^(?:VINHO )?(?:BRANCO|TINTO|ROSE|OUTROS)$/.test(norm(args.tipo_espumante))) delete args.tipo_espumante;
+    }
     // ZERO ALCOOL (monthly) and BRANCO/TINTO/ROSE SEM ALCOOL
     // (consolidated) are one semantic constraint, not one literal style.
     if (retailAlcoholFreeLabel(args.tipo_espumante)) {
@@ -235,10 +253,7 @@ export function inheritRetailScope(name: string, proposed: Args, question: strin
   const plan = previous as { mode?: string; table_name?: string; question?: string; execution?: { tool_args?: Args[] } } | undefined;
   const q = norm(question);
   const metricOnly = /^(?:E\s+)?(?:(?:AGORA|ORDENE?)\s+)?(?:EM|POR)\s+(?:VOLUME(?:\s+VENDIDO)?|FATURAMENTO|VALOR|QUANTIDADE|PRECO(?:\s+(?:CRESCENTE|DECRESCENTE))?)\s*[?.!]*$/.test(q);
-  const continuation = /^(?:APENAS|SOMENTE|CONSIDER(?:AR|E)|EXCLU(?:IR|A)|REMOV(?:ER|A)|ACRESCENT(?:AR|E)|E\b|AGORA\b)/.test(q)
-    || /\b(?:MESMO|NESSE|NESTE)\s+RECORTE\b/.test(q)
-    || /\bNAO\s+(?:E|SAO)\s+(?:UM[A]?\s+)?VINHOS?\b/.test(q)
-     || /^QUAIS (?:OS )?(?:ITENS|SKUS|PRODUTOS|ROTULOS)\??$/.test(q) || metricOnly;
+  const continuation = isRetailScopeContinuation(q) || metricOnly;
   const reset = /\b(?:NOVA (?:PESQUISA|CONSULTA)|DO ZERO|SEM FILTROS)\b/.test(q);
   const calls = plan?.mode === "retail" && plan.table_name === "market_brasil_retail"
     ? (plan.execution?.tool_args ?? []).map(call => {

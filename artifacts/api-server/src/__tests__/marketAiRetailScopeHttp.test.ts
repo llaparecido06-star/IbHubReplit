@@ -205,13 +205,15 @@ describe("Retail mandatory question check", () => {
       row(2, "ZERO_VINHO", 50, { CATEGORIA: "VINHO", "TIPO ESPUMANTE": "TINTO SEM ALCOOL" }),
       row(3, "REGULAR_ALCOOL", 30, { CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "BRUT" }),
     ];
-    state.proposed = { group_by: "marca", categoria: "ESPUMANTE", tipo_espumante: "ZERO ALCOOL",
+    state.proposed = { group_by: "marca", categoria: "ESPUMANTE", tipo: "VINHO OUTROS", tipo_espumante: "ZERO ALCOOL",
       marca: "ZERO ALCOOL", top_n: 15 };
     const receipt = await rawAsk("Quais as principais marcas de zero alcool?");
     expect(receipt.body.pending_confirmation).toBe(true);
     expect(receipt.body.answer).toContain("sem álcool");
     const call = state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0];
     expect(call.sem_alcool).toBe(true);
+    expect(call.tipo).toBeUndefined();
+    expect(receipt.body.answer).not.toContain("cor/tipo:");
     expect(call.tipo_espumante).toBeUndefined();
     expect(call.categoria).toBeUndefined();
     expect(call.marca).toBeUndefined();

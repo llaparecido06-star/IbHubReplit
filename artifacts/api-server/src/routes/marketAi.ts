@@ -26,6 +26,7 @@ import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLa
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, matchesRetailType, retailTypeQueryPattern, validateRetailScopeConstraints, validateRetailScopeExecution, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import { deduplicateRetailCalls, materializeRetailEdit } from "../lib/marketAiRetailEdits.js";
 import { isRetailAlcoholFreeRequest } from "../lib/marketAiRetailAlcohol.js";
+import { retailHasExplicitColor } from "../lib/marketAiRetailScope.js";
 import { retailBeverageCategory, retailCategoryQueryPattern, explicitRetailCategory } from "../lib/marketAiRetailCategories.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
@@ -3672,6 +3673,12 @@ export function finalizeRetailToolCall(
   const inherited = inheritRetailScope(toolName, toolArgs, sourceQuestion ?? "", previousPlan);
   toolName = inherited.name;
   const args = inherited.args;
+  if (isRetailAlcoholFreeRequest(sourceQuestion ?? "") && inherited.preserveOrder === undefined
+    && !retailHasExplicitColor(sourceQuestion ?? "")) {
+    // Even a bare new "Sem álcool" must not accept a model-inferred color.
+    delete args.tipo;
+    if (/^(?:VINHO )?(?:BRANCO|TINTO|ROSE|OUTROS)$/i.test(String(args.tipo_espumante ?? ""))) delete args.tipo_espumante;
+  }
   if (isRetailAlcoholFreeRequest(sourceQuestion ?? "") && inherited.preserveOrder === undefined
     && !explicitRetailCategory(sourceQuestion ?? "") && !/\bvinhos?\b/i.test(sourceQuestion ?? "")) {
     // A style column shared with still wines does not imply ESPUMANTE.

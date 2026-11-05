@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isRetailAlcoholFreeRequest, retailAlcoholFreeLabel } from "../lib/marketAiRetailAlcohol.js";
-import { applyRetailScopeConstraints, matchesRetailScope } from "../lib/marketAiRetailScope.js";
+import { applyRetailScopeConstraints, matchesRetailScope, validateRetailScopeConstraints } from "../lib/marketAiRetailScope.js";
 import { retailQuestionNeedsCatalog } from "../lib/marketAiRetailCatalog.js";
 import { materializeRetailEdit } from "../lib/marketAiRetailEdits.js";
 import { selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
@@ -40,4 +40,33 @@ describe("Retail source-proven alcohol-free classification", () => {
         .toEqual({ ...previous.execution.tool_args[0], sem_alcool: true });
       expect(selectRetailTemporalSource(question, previous).source).toBe("monthly");
     });
+  it.each(["VINHO OUTROS", "VINHO BRANCO", "VINHO TINTO", "VINHO ROSE"])(
+    "removes an unrequested model color %s from a fresh alcohol-free question", tipo => {
+      const args = { group_by: "marca", tipo, sem_alcool: true };
+      const question = "Quais as principais marcas de zero alcool?";
+      expect(validateRetailScopeConstraints(question, args)).toContain("retail_scope_mismatch:tipo");
+      applyRetailScopeConstraints(args, question);
+      expect(args.tipo).toBeUndefined();
+      expect(args.sem_alcool).toBe(true);
+    });
+  it("retains a requested white filter independently of alcohol classification", () => {
+    const args: Record<string, any> = { tipo: "VINHO OUTROS" };
+    applyRetailScopeConstraints(args, "Quais as principais marcas de vinhos brancos sem alcool?");
+    expect(args).toMatchObject({ categoria: "VINHO", tipo: "VINHO BRANCO", sem_alcool: true });
+    expect(validateRetailScopeConstraints("Quais as principais marcas de vinhos brancos sem alcool?", args)).toEqual([]);
+  });
+  it.each(["VINHO BRANCO", "VINHO OUTROS"])(
+    "preserves an existing validated color %s when adding only alcohol classification", tipo => {
+      const previous = { mode: "retail", table_name: "market_brasil_retail", execution: {
+        tool_args: [{ tool: "get_retail_stats", group_by: "marca", top_n: 15, categoria: "VINHO", tipo }],
+      } };
+      const call = materializeRetailEdit("Sem alcool", previous)?.calls[0];
+      expect(call).toMatchObject({ tipo, sem_alcool: true });
+      expect(validateRetailScopeConstraints("Sem alcool", call!)).toEqual([]);
+    });
+  it("does not remove an explicitly selected OUTROS classification", () => {
+    const args = { tipo: "VINHO OUTROS" };
+    applyRetailScopeConstraints(args, "Quais marcas de zero alcool com tipo OUTROS?");
+    expect(args.tipo).toBe("VINHO OUTROS");
+  });
 });
