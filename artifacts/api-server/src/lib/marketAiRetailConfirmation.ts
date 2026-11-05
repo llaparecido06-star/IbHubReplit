@@ -109,6 +109,13 @@ export function formatRetailConfirmation(pending: RetailConfirmation, lang = "pt
     tipo: "cores/tipos", pais_origem: "países", nac_imp: "origem nacional/importada", segmento: "segmentos",
     tam_garrafa: "tamanhos", fino_mesa: "classificações", regiao: "regiões", doc: "DOCs/denominações",
     uva: "uvas", tipo_espumante: "classificações de espumante", formato_embalagem: "formatos de embalagem" };
+  const segmentNotes: Record<string, string> = {
+    pt: "Segmentos são faixas de preço, não produtos. A quantidade é um limite máximo: serão mostradas apenas as faixas existentes no recorte.",
+    en: "Segments are price bands, not products. The quantity is a maximum: only bands available in this scope will be shown.",
+    es: "Los segmentos son franjas de precio, no productos. La cantidad es un máximo: solo se mostrarán las franjas existentes en este recorte.",
+    fr: "Les segments sont des tranches de prix, pas des produits. La quantité est un maximum : seules les tranches présentes dans ce périmètre seront affichées.",
+    it: "I segmenti sono fasce di prezzo, non prodotti. La quantità è un massimo: saranno mostrate solo le fasce presenti nel perimetro.",
+  };
   const blocks = execution.tool_args.map((call: any, index: number) => {
     if (call.tool === "query_retail_monthly_prices") {
       const limit = Math.min(50, Math.max(1, Number(call.limit ?? call.top_n) || 15));
@@ -127,7 +134,8 @@ export function formatRetailConfirmation(pending: RetailConfirmation, lang = "pt
     if (call.preco_min != null) entities.push(`preço ${call.preco_min_exclusivo ? ">" : "≥"} R$ ${Number(call.preco_min).toFixed(2).replace(".", ",")}`);
     if (call.preco_max != null) entities.push(`preço ${call.preco_max_exclusivo ? "<" : "≤"} R$ ${Number(call.preco_max).toFixed(2).replace(".", ",")}`);
     const limit = Math.min(Math.max(Number(call.limit ?? call.top_n) || (call.tool === "search_retail_products" ? 20 : 15), 1), 50);
-    return `${execution.tool_args.length > 1 ? `${index + 1}. ` : ""}${t[5]}: ${subject}${priceSummary ? "" : ` · ${limit}\n${t[6]}: ${ordering}`}\n${scope}${entities.length ? `\n${entities.join("; ")}` : ""}`;
+    const segmentNote = call.group_by === "segmento" ? `\n${segmentNotes[lang.slice(0, 2)] ?? segmentNotes.pt}` : "";
+    return `${execution.tool_args.length > 1 ? `${index + 1}. ` : ""}${t[5]}: ${subject}${priceSummary ? "" : ` · ${limit}\n${t[6]}: ${ordering}`}\n${scope}${entities.length ? `\n${entities.join("; ")}` : ""}${segmentNote}`;
   });
   const fallbackLabels: Record<string, string> = {
     pt: "Se não houver resultado mensal, será consultado o consolidado histórico, sem somar períodos.",

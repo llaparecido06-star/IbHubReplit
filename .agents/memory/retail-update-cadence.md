@@ -88,6 +88,8 @@ sem preencher lacunas por EAN ou por métricas do consolidado.
 
 Uma edição curta como “Último preço” muda para a atualização mensal mais recente, preservando o produto, embalagem e demais filtros da pesquisa que estava em revisão.
 
+Edições curtas de cor, quantidade, origem ou tamanho mantêm a competência já selecionada, inclusive antes da primeira pesquisa paga. Acrescentar “tipo branco” não autoriza trocar a fonte mensal pelo consolidado.
+
 **Why:** o usuário aprovou corrigir a edição que permanecia no consolidado e deixava o modelo reinterpretar o produto e seus filtros. O consolidado continua sendo o padrão sem pedido de atualização.
 
 **How to apply:** gere novo entendimento gratuito com nova identidade de confirmação antes de consultar ou cobrar. Exiba a competência disponível. Se o contrato daquela consulta autorizar fallback por ausência mensal, avise que o preço entregue é histórico; o clique de consulta mensal exclusiva continua sem substituição automática.

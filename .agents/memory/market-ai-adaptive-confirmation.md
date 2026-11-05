@@ -11,6 +11,12 @@ O check de preço Retail deve resumir produto, fonte/período, filtros relevante
 
 O usuário também confirmou o formato em um ranking Retail por segmentos após alterar a pesquisa para o último mês. Essa aprovação é da apresentação e da clareza do período, não uma auditoria independente das métricas entregues.
 
+Na confirmação de uma revisão Retail, a herança de fonte/período deve partir do próprio recibo pendente, não da última pesquisa paga.
+
+**Why:** uma revisão mensal pode existir enquanto a última execução ainda é consolidada, ou sem qualquer execução anterior. Revalidar o recibo contra esse contexto antigo troca a fonte ou rejeita um check válido.
+
+**How to apply:** preserve o recorte aprovado ao conferir disponibilidade atual da fonte. Repetir o texto de uma edição apenas apresenta outro check gratuito; não substitui o comando explícito de confirmação.
+
 **How to apply:** mantenha uma única explicação de custo e um conjunto de ações; preserve compatibilidade dos comandos e a restauração de confirmações anteriores. Recibos de rankings e comparações ainda precisam explicitar seus critérios próprios.
 
 Um assentimento informal a um esclarecimento não equivale à aprovação de uma pesquisa paga.

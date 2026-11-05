@@ -24,6 +24,7 @@ import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, matchesRetailType, retailTypeQueryPattern, validateRetailScopeConstraints, validateRetailScopeExecution, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
+import { deduplicateRetailCalls, materializeRetailEdit } from "../lib/marketAiRetailEdits.js";
 import { retailBeverageCategory, retailCategoryQueryPattern } from "../lib/marketAiRetailCategories.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
@@ -10542,6 +10543,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return;
         }
         approvedRetail = pendingRetail;
+        // Short edits derive their period from this receipt, not an older paid
+        // turn (which may belong to the consolidated source).
+        previousRetailPlan = pendingRetail.plan;
         // Also repairs unexpired receipts created before Retail persisted the
         // common RPC binding. The frozen plan/hash/turn are preserved verbatim.
         await writeRetailPending(approvedRetail);
@@ -10590,11 +10594,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
+      const scopeEdit = !approvedRetail ? materializeRetailEdit(question, previousRetailPlan) : null;
       const latestFollowUp = isRetailLatestQuestion(question)
         || Boolean(previousRetailPlan && isRetailLatestPriceRevision(question));
       const remainingFollowUp = isRetailRemainingQuestion(question);
-      const historyFollowUp = isRetailHistoryQuestion(question) || latestFollowUp || remainingFollowUp;
-      const historyCalls = remainingFollowUp ? retailRemainingCalls(previousRetailPlan)
+      const historyFollowUp = Boolean(scopeEdit) || isRetailHistoryQuestion(question) || latestFollowUp || remainingFollowUp;
+      const historyCalls = scopeEdit ? scopeEdit.calls : remainingFollowUp ? retailRemainingCalls(previousRetailPlan)
         : historyFollowUp ? retailHistoryCalls(previousRetailPlan).map(call => {
           if (call.product_offset != null) call.limit = 15;
           delete call.product_offset;
@@ -10794,7 +10799,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         retailRequiredBlocks = historyCalls.map((call, index) => `${index + 1}:${call.tool}`);
         retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
-          execution: { analysis_type: remainingFollowUp ? "remaining_skus_follow_up" : latestFollowUp ? "latest_monthly_follow_up" : "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
+          execution: { analysis_type: scopeEdit ? "scope_edit" : remainingFollowUp ? "remaining_skus_follow_up" : latestFollowUp ? "latest_monthly_follow_up" : "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
         });
         for (const [index, call] of historyCalls.entries()) {
           const result = await withRetailSources(call, index + 1, args => {
@@ -10895,7 +10900,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           break;
         }
 
-         const proposedCalls = choice.message.tool_calls.map((tc, index) => {
+         const rawProposedCalls = choice.message.tool_calls.map((tc, index) => {
            const fn = (tc as any).function;
            const finalized = finalizeRetailToolCall(
              String(fn.name),
@@ -10911,6 +10916,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
              block: `${index + 1}:${finalized.name}`,
            };
          });
+         const materializedCalls = deduplicateRetailCalls(rawProposedCalls.map(call => ({
+           tool: call.name, ...call.args,
+         })));
+         const proposedCalls = rawProposedCalls;
          if (!retailPlan) {
            retailPlan = createRetailPlan({
              tableName: "market_brasil_retail",
@@ -10919,8 +10928,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
              filtros,
              execution: {
                analysis_type: "ranking",
-               required_blocks: proposedCalls.map(call => call.block),
-               tool_args: proposedCalls.map(call => ({ tool: call.name, ...call.args })),
+               required_blocks: materializedCalls.map((call, index) => `${index + 1}:${call.tool}`),
+               tool_args: materializedCalls,
              },
            });
          } else {

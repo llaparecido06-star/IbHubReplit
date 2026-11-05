@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   userId: "retail-fixture-user", sessionId: "retail-fixture-session",
   filtros: {} as Record<string, any>, credits: 20, phase: 0,
   proposed: {} as Record<string, any>, sourceFail: false,
+  proposedCalls: null as null | Array<{ tool: string; args: Record<string, any> }>,
   proposedTool: "get_retail_stats", evidenceFail: false, commitFail: false,
   evidenceMissing: false, repeatEvidencePage: false,
   failedSources: [] as string[], missingEvidenceSources: [] as string[], truncatedSources: [] as string[],
@@ -144,7 +145,10 @@ vi.mock("openai", () => ({
   default: class MockOpenAI {
     chat = { completions: { create: async () => ({
       choices: [{ message: ++state.phase % 2 ? {
-        role: "assistant", content: null, tool_calls: [{
+        role: "assistant", content: null, tool_calls: state.proposedCalls?.map((call, i) => ({
+          id: `retail-fixture-${i}`, type: "function",
+          function: { name: call.tool, arguments: JSON.stringify(call.args) },
+        })) ?? [{
           id: "retail-fixture-call", type: "function",
           function: { name: state.proposedTool, arguments: JSON.stringify(state.proposed) },
         }],
@@ -195,6 +199,66 @@ describe("Retail mandatory question check", () => {
       row(2, "ERRADO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO" })];
     state.proposed = { group_by: "marca" };
   };
+  it("replays the reported sequence with one scope, retained month and explicit paid confirmation only", async () => {
+    state.rows = [row(1, "HISTORICO", 22, { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO" })];
+    state.monthlyRows = [monthlyRow(1, "MENSAL_BRANCO", 77, {
+      "MÊS": "OUTUBRO", CATEGORIA: "ESPUMANTE", TIPO: "BRANCO",
+    }), monthlyRow(2, "MENSAL_ROSE", 99, { "MÊS": "OUTUBRO", CATEGORIA: "ESPUMANTE", TIPO: "ROSE" })];
+    state.proposed = { group_by: "segmento", top_n: 15 };
+    const first = await rawAsk("Qual o preço retail médio dos vinhos por segmento?");
+    expect(first.body.pending_confirmation).toBe(true);
+    await rawAsk("Alterar pesquisa", {}, tokens(first));
+    for (const question of ["50 ranking", "Resultado: Ranking por segmentos · 50"]) {
+      const edited = await rawAsk(question);
+      expect(edited.body.pending_confirmation).toBe(true);
+      expect(edited.body.answer).toContain("50");
+      expect(edited.body.answer).toContain("faixas de preço");
+      expect(state.filtros._pendingRetailConfirmation.plan.execution.tool_args).toHaveLength(1);
+      expect(state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0].top_n).toBe(50);
+      expect(state.phase).toBe(0);
+    }
+    let monthly = await rawAsk("ultimo mes");
+    monthly = await rawAsk("ultimo mes"); // Repeating a request is NOT acceptance.
+    expect(monthly.body.pending_confirmation).toBe(true);
+    expect(monthly.body.answer).toContain("10/2026");
+    expect(state.credits).toBe(20);
+    expect(state.queries.filter(query => query.columns === "*")).toHaveLength(0);
+    expect((await rawAsk(first.body.suggestions[0], {}, tokens(first))).status).toBe(409);
+    const segmentData = await rawAsk(monthly.body.suggestions[0], {}, tokens(monthly));
+    expect(segmentData.status).toBe(200);
+    expect(segmentData.body.answer).toContain("10/2026");
+    expect(state.credits).toBe(19);
+
+    // Even if the model repeats the same query twice, the new manifest has one block.
+    state.proposedCalls = Array.from({ length: 2 }, () => ({ tool: "search_retail_products",
+      args: { categoria: "ESPUMANTE", limit: 50, order_by: "value_desc" } }));
+    const sparkling = await rawAsk("top 50 espumantes mais vendidos no ultimo mes");
+    expect(sparkling.body.pending_confirmation).toBe(true);
+    const frozen = structuredClone(state.filtros._pendingRetailConfirmation.plan.execution.tool_args);
+    expect(frozen).toHaveLength(1);
+    await rawAsk("Alterar pesquisa", {}, tokens(sparkling));
+    let white = await rawAsk("tipo branco");
+    white = await rawAsk("tipo branco");
+    expect(white.body.pending_confirmation).toBe(true);
+    expect(white.body.answer).toContain("10/2026");
+    expect(state.filtros._pendingRetailConfirmation.plan.execution.tool_args).toEqual([{ ...frozen[0], tipo: "BRANCO" }]);
+    expect(state.phase).toBe(0);
+    expect(state.credits).toBe(19);
+    const before = state.queries.filter(query => query.columns === "*").length;
+    const data = await rawAsk(white.body.suggestions[0], {}, tokens(white));
+    expect(data.status).toBe(200);
+    expect(data.body.answer).toContain("10/2026");
+    expect(data.body.answer).toContain("MENSAL_BRANCO");
+    expect(data.body.answer).not.toContain("MENSAL_ROSE");
+    expect(data.body.answer).not.toContain("HISTORICO");
+    expect(state.queries.filter(query => query.columns === "*")).toHaveLength(before + 1);
+    expect(state.commits).toHaveLength(2);
+    expect(state.credits).toBe(18);
+    const replay = await rawAsk(white.body.suggestions[0], {}, tokens(white));
+    expect(replay.body.replayed).toBe(true);
+    expect(state.commits).toHaveLength(2);
+    expect(state.credits).toBe(18);
+  });
   it("changes only the period for Último preço, preserves the product scope and asks for new approval", async () => {
     state.rows = [row(1, "ALMAVIVA", 1000)];
     state.monthlyRows = [monthlyRow(1, "ALMAVIVA", 3500, { "MÊS": "OUTUBRO" })];
@@ -935,6 +999,7 @@ describe("Retail color HTTP regression and pre-delivery double check", () => {
 });
 
 beforeEach(() => {
+  state.proposedCalls = null;
   state.monthlyRows = []; state.monthlyFail = false;
   state.filtros = {};
   state.credits = 20; state.phase = 0; state.sourceFail = false; state.commitFail = false;

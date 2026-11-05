@@ -24,6 +24,7 @@ export function monthlyNumber(value: unknown): number {
 }
 export type RetailPeriod = { year: number; month: number; labels: string[] };
 import { isRetailLatestQuestion } from "./marketAiRetailHistory.js";
+import { retailScopeEdit } from "./marketAiRetailEdits.js";
 import { isRetailRemainingQuestion } from "./marketAiRetailPagination.js";
 
 export type RetailTemporalSelection = { source: "monthly" | "consolidated"; year?: number; month?: number; comparison: boolean; comparisonPeriods?: RetailComparisonPeriod[] };
@@ -75,10 +76,12 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
   const years = [...monthYears, ...[...q.matchAll(/\b(?:ANO(?: DE)?|YEAR|ANNEE|ANNO|EM|IN|EN|NEL)\s+(20\d{2})\b/g)].map(m=>Number(m[1]))];
   const previousPolicy = (previous as any)?.execution?.retail_data_policy;
   const explicitMonthly = /\b(?:MENSAL|MONTHLY|MENSUAL|MENSUEL|MENSILE)\b/.test(q);
-  const inherit = isRetailRemainingQuestion(question) || /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
+  const edit = retailScopeEdit(question);
+  const inherit = Boolean(edit && edit.kind !== "period")
+    || isRetailRemainingQuestion(question) || /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
   const explicitLatest = isRetailLatestQuestion(question)
     || isRetailLatestPriceRevision(question)
-    || /\b(?:ATUAL|ATUAIS|ULTIMO MES|ULTIMA BASE|ULTIM[OA]S? PRECOS?|ULTIMO PRECIO|DERNIER PRIX|ULTIMO PREZZO|LAST PRICE|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
+    || /\b(?:ATUAL|ATUAIS|ULTIMO MES|ULTIMA BASE|ULTIM[OA]S? PRECOS?|ULTIMO PRECIO|DERNIER PRIX|DERNIER MOIS|ULTIMO PREZZO|LAST PRICE|LAST MONTH|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
   const inherited = !consolidated && inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;
   const explicitComparisonPeriods = retailComparisonPeriods(question);
   const comparisonPeriods = explicitComparisonPeriods.length
@@ -224,11 +227,15 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
       }
     }
   } catch (error) { clearTimeout(timer); throw error; }
+  const fieldEdit = retailScopeEdit(question);
+  const preserveMonthlyOnly = fieldEdit && fieldEdit.kind !== "period"
+    && (previous as any)?.execution?.retail_data_policy?.fallback === "none";
   const policy = {
     preferred: selection.source, period: period ? { year: period.year, month: period.month } : null,
     requested_period: { year: selection.year ?? null, month: selection.month ?? null },
     primary_table: selection.source === "monthly" ? RETAIL_MONTHLY_TABLE : "market_brasil_retail",
-    fallback: selection.source === "consolidated" || isRetailLatestQuestion(question) ? "none" : "consolidated_on_empty_only",
+    fallback: selection.source === "consolidated" || isRetailLatestQuestion(question) || preserveMonthlyOnly
+      ? "none" : "consolidated_on_empty_only",
     complement: "metadata_only_exact_identity",
     merge_periods: false, historical_period: "24_months_consolidated_no_monthly_detail",
     ...(selection.comparison ? { comparison_periods: selection.comparisonPeriods ?? [], fallback: "none",
