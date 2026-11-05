@@ -376,6 +376,7 @@ interface GeographyClarification {
   options: Array<"regiao" | "doc">;
 }
 interface ChatMessage {
+  retailConfirmation?: { turn_id: string; plan_hash: string };
   id: string;
   role: "user" | "assistant";
   content: string;
@@ -497,8 +498,9 @@ function isBrazilImportConfirmation(
 ): boolean {
   return pending
     && filtros?.pais === "Brasil"
-    && filtros.direcao === "importacao"
-    && hasBrazilImportScopeSummary(answer);
+    && (filtros.direcao === "importacao" || filtros.direcao === "retail")
+    && (hasBrazilImportScopeSummary(answer)
+      || (filtros.direcao === "retail" && /entendimiento validado|comprensione validata|interprétation validée/i.test(answer)));
 }
 
 function confirmationCommand(suggestions: string[], action: "confirm" | "change" | "cancel", _language = "pt"): string {
@@ -1119,7 +1121,7 @@ function MercadoIAPageInner() {
     } catch { /* ignore — feedback is best-effort */ }
   }, [feedbackSent, sessionId, api, authedFetch]);
 
-  const sendMessage = useCallback(async (q: string, geographyChoice?: "regiao" | "doc") => {
+  const sendMessage = useCallback(async (q: string, geographyChoice?: "regiao" | "doc", receipt?: ChatMessage["retailConfirmation"]) => {
     if (!q.trim() || sending || !filtros || isBlocked) return;
     setSending(true);
     const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: q, suggestions: [] };
@@ -1146,6 +1148,7 @@ function MercadoIAPageInner() {
           filtros,
           lang: localStorage.getItem("ibhub_lang") ?? "pt",
           ...(geographyChoice ? { geography_choice: geographyChoice } : {}),
+          ...(receipt ?? {}),
         }),
         signal: AbortSignal.timeout(120_000),
       });
@@ -1177,6 +1180,8 @@ function MercadoIAPageInner() {
         suggestions: data.suggestions?.length ? data.suggestions : parseSuggestions(data.answer),
         clarification: data.clarification?.kind === "geography_dimension" ? data.clarification : undefined,
         pendingConfirmation: isBrazilImportConfirmation(data.pending_confirmation === true, data.answer, filtros),
+        retailConfirmation: data.pending_confirmation && filtros.direcao === "retail"
+          ? { turn_id: data.turn_id, plan_hash: data.plan_hash } : undefined,
       }]);
       loadSessions();
     } catch {
@@ -1187,10 +1192,10 @@ function MercadoIAPageInner() {
     }
   }, [sending, filtros, sessionId, api, loadSessions, refreshWallets, selectedWalletId, isBlocked, t]);
 
-  const sendConfirmationAction = (command: string) => {
+  const sendConfirmationAction = (command: string, receipt?: ChatMessage["retailConfirmation"]) => {
     if (sending || confirmationActionRef.current) return;
     confirmationActionRef.current = true;
-    void sendMessage(command);
+    void sendMessage(command, undefined, receipt);
   };
 
   const loadSession = useCallback(async (s: Session) => {
@@ -1210,6 +1215,7 @@ function MercadoIAPageInner() {
         const lastAssistant = [...loadedMessages].reverse().find(message => message.role === "assistant");
         if (lastAssistant && isBrazilImportConfirmation(true, lastAssistant.content, data.session?.filtros ?? data.filtros)) {
           lastAssistant.pendingConfirmation = true;
+          lastAssistant.retailConfirmation = data.retail_confirmation ?? undefined;
         }
       }
       if (data.pending_geography_clarification?.kind === "geography_dimension") {
@@ -1923,13 +1929,13 @@ function MercadoIAPageInner() {
                           <div style={{ fontSize: 12, fontWeight: 800, color: NAVY, marginBottom: 3 }}>{receiptLabels.receipt}</div>
                           <div style={{ fontSize: 11, color: MUTED, marginBottom: 9 }}>{receiptLabels.note}</div>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", localStorage.getItem("ibhub_lang") ?? "pt"))} disabled={sending} style={{ padding: "9px 12px", backgroundColor: GOLD, border: "none", borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 800, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
+                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", localStorage.getItem("ibhub_lang") ?? "pt"), msg.retailConfirmation)} disabled={sending} style={{ padding: "9px 12px", backgroundColor: GOLD, border: "none", borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 800, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
                               {receiptLabels.confirm}
                             </button>
-                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "change", localStorage.getItem("ibhub_lang") ?? "pt"))} disabled={sending} style={{ padding: "8px 11px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 700, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
+                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "change", localStorage.getItem("ibhub_lang") ?? "pt"), msg.retailConfirmation)} disabled={sending} style={{ padding: "8px 11px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 700, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
                               {receiptLabels.change}
                             </button>
-                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "cancel", localStorage.getItem("ibhub_lang") ?? "pt"))} disabled={sending} style={{ padding: "8px 11px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 9, fontSize: 12, color: MUTED, fontWeight: 700, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
+                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "cancel", localStorage.getItem("ibhub_lang") ?? "pt"), msg.retailConfirmation)} disabled={sending} style={{ padding: "8px 11px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 9, fontSize: 12, color: MUTED, fontWeight: 700, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
                               {receiptLabels.cancel}
                             </button>
                           </div>

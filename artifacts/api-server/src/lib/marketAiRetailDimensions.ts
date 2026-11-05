@@ -47,9 +47,9 @@ export function applyRetailNewDimensionConstraints(args: Record<string, any>, qu
     ["formato_embalagem", "FORMATO (?:DE )?EMBALAGEM"],
   ];
   for (const [key, words] of syntax) {
-    const match = q.match(new RegExp(`\\b(?:${words})\\s*(?::|=|\\bDE\\b|\\bDA\\b|\\bDO\\b)?\\s+([^?!.;\\n]+)`));
+    const match = q.match(new RegExp(`\\b(?:${words})\\s*(?::|=|\\bDE\\b|\\bDA\\b|\\bDO\\b)?\\s+([^?!;\\n]+)`));
     if (!match) continue;
-    const value = match[1].split(/\s+(?:COM|ENTRE|ATE|ACIMA|ABAIXO|POR|EM|NO|NA|NOS|NAS|ORDENAD[OA]S?|DO MES|DA BASE)\b|,\s*|\s+E\s+(?:DA |DO |DE )?(?:REGIAO|DOC|UVA|CASTA|ESTILO|FORMATO)\b/)[0].trim();
+    const value = match[1].split(/\.(?=\s|$)|\s+(?:COM|ENTRE|ATE|ACIMA|ABAIXO|POR|EM|NO|NA|NOS|NAS|ORDENAD[OA]S?|DO MES|DA BASE)\b|,\s*|\s+E\s+(?:DA |DO |DE )?(?:REGIAO|DOC|UVA|CASTA|ESTILO|FORMATO)\b/)[0].trim();
     if (!value || /^(?:QUAIS|QUAL|MAIS|MENOS|DAS|DOS|DOS VINHOS)$/.test(value)) continue;
     args[key] = value;
     // Recover from a misclassification of that SAME explicitly typed value.

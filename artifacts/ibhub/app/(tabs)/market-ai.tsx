@@ -42,6 +42,7 @@ interface Filtros {
 }
 
 interface ChatMessage {
+  retailConfirmation?: { turn_id: string; plan_hash: string };
   id:          string;
   role:        "user" | "assistant";
   content:     string;
@@ -184,8 +185,9 @@ function hasBrazilImportScopeSummary(text: string): boolean {
 function isBrazilImportConfirmation(pending: boolean, answer: string, filtros: Filtros): boolean {
   return pending
     && filtros.pais === "Brasil"
-    && filtros.direcao === "importacao"
-    && hasBrazilImportScopeSummary(answer);
+    && (filtros.direcao === "importacao" || filtros.direcao === "retail")
+    && (hasBrazilImportScopeSummary(answer)
+      || (filtros.direcao === "retail" && /entendimiento validado|comprensione validata|interprétation validée/i.test(answer)));
 }
 
 function confirmationLabels(language: string) {
@@ -652,6 +654,7 @@ function MarketAIScreenInner() {
           session?:  { filtros: Filtros; pending_confirmation?: boolean };
           filtros?: Filtros;
           pending_confirmation?: boolean;
+          retail_confirmation?: { turn_id: string; plan_hash: string };
           messages?: Array<{ id: string; role: string; content: string }>;
           error?: string;
         };
@@ -669,6 +672,7 @@ function MarketAIScreenInner() {
           const lastAssistant = [...loadedMessages].reverse().find(message => message.role === "assistant");
           if (lastAssistant && isBrazilImportConfirmation(true, lastAssistant.content, data.session.filtros ?? data.filtros ?? { pais: "", direcao: "", periodo: "", produtos: [] })) {
             lastAssistant.pendingConfirmation = true;
+            lastAssistant.retailConfirmation = data.retail_confirmation;
           }
         }
         setMessages(loadedMessages);
@@ -690,8 +694,8 @@ function MarketAIScreenInner() {
   }, [messages, sending]);
 
   // ── Send message ─────────────────────────────────────────────────────────────
-  const sendMessage = useCallback(async (q: string) => {
-    if (!q.trim() || sending || !session?.access_token || isBlocked || selectionPendingRef.current || walletLoading || noCredits) return;
+  const sendMessage = useCallback(async (q: string, receipt?: ChatMessage["retailConfirmation"]) => {
+    if (!q.trim() || sending || !session?.access_token || isBlocked || selectionPendingRef.current || walletLoading || (noCredits && filtros.direcao !== "retail")) return;
     const generation = chatGenerationRef.current;
     setSending(true);
     const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: q, suggestions: [] };
@@ -706,7 +710,7 @@ function MarketAIScreenInner() {
           Authorization:   `Bearer ${session.access_token}`,
           ...(selectedWalletId && !isBlocked ? { "X-Company-Wallet-Id": selectedWalletId } : {}),
         },
-        body: JSON.stringify({ session_id: sessionId, question: q, filtros, lang: i18n.language === "pt-BR" ? "pt" : (i18n.language || "pt") }),
+        body: JSON.stringify({ session_id: sessionId, question: q, filtros, lang: i18n.language === "pt-BR" ? "pt" : (i18n.language || "pt"), ...(receipt ?? {}) }),
       }, 120_000); // respostas da IA podem levar bem mais que os 15s padrão
       const data = await res.json() as {
         answer:            string;
@@ -715,6 +719,8 @@ function MarketAIScreenInner() {
         credits_remaining: number;
         credits_total:     number;
         pending_confirmation?: boolean;
+        turn_id?: string;
+        plan_hash?: string;
         code?:             string;
         error?:            string;
       };
@@ -758,6 +764,8 @@ function MarketAIScreenInner() {
         content:     data.answer,
         suggestions: data.suggestions ?? parseSuggestions(data.answer),
         pendingConfirmation: isBrazilImportConfirmation(data.pending_confirmation === true, data.answer, filtros),
+        retailConfirmation: data.pending_confirmation && filtros.direcao === "retail" && data.turn_id && data.plan_hash
+          ? { turn_id: data.turn_id, plan_hash: data.plan_hash } : undefined,
       };
       setMessages(prev => [...prev, aiMsg]);
     } catch {
@@ -769,10 +777,10 @@ function MarketAIScreenInner() {
     }
   }, [sending, session, sessionId, filtros, isBlocked, selectionPendingRef, walletLoading, noCredits, selectedWalletId, refreshWallet]);
 
-  const sendConfirmationAction = (command: string) => {
+  const sendConfirmationAction = (command: string, receipt?: ChatMessage["retailConfirmation"]) => {
     if (sending || confirmationActionRef.current) return;
     confirmationActionRef.current = true;
-    void sendMessage(command);
+    void sendMessage(command, receipt);
   };
 
   // ── Wizard helpers ───────────────────────────────────────────────────────────
@@ -1323,7 +1331,7 @@ function MarketAIScreenInner() {
                                 accessibilityRole="button"
                                 style={[styles.confirmationPrimary, sending && styles.confirmationDisabled]}
                                 disabled={sending}
-                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", i18n.language))}
+                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", i18n.language), msg.retailConfirmation)}
                               >
                                 <Text style={styles.confirmationPrimaryText}>{receiptLabels.confirm}</Text>
                               </TouchableOpacity>
@@ -1331,7 +1339,7 @@ function MarketAIScreenInner() {
                                 accessibilityRole="button"
                                 style={[styles.confirmationSecondary, sending && styles.confirmationDisabled]}
                                 disabled={sending}
-                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "change", i18n.language))}
+                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "change", i18n.language), msg.retailConfirmation)}
                               >
                                 <Text style={styles.confirmationSecondaryText}>{receiptLabels.change}</Text>
                               </TouchableOpacity>
@@ -1339,7 +1347,7 @@ function MarketAIScreenInner() {
                                 accessibilityRole="button"
                                 style={[styles.confirmationCancel, sending && styles.confirmationDisabled]}
                                 disabled={sending}
-                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "cancel", i18n.language))}
+                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "cancel", i18n.language), msg.retailConfirmation)}
                               >
                                 <Text style={styles.confirmationCancelText}>{receiptLabels.cancel}</Text>
                               </TouchableOpacity>

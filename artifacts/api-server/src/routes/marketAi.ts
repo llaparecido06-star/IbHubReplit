@@ -29,6 +29,9 @@ import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForPro
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
 import { RETAIL_NEW_DIMENSIONS, retailDimensionCoverage, retailProductDimensionDetails, retailStyleClassificationNote } from "../lib/marketAiRetailDimensions.js";
+import { RetailConfirmationNeeded, newRetailConfirmation, parseRetailConfirmation,
+  formatRetailConfirmation, retailConfirmationAction, retailConfirmationPolicyMatches,
+  type RetailConfirmation } from "../lib/marketAiRetailConfirmation.js";
 import { appendRetailLatestOffer, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 import { isRetailRemainingQuestion, retailRemainingCalls, appendRetailRemainingOffer, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
@@ -9564,6 +9567,7 @@ function publicSessionFiltros(filtros: Record<string, unknown> | null | undefine
     _validatedRankingIntent: _internal,
     _pendingBrasilImportsGeographyClarification: _pending,
     _pendingMarketIntentConfirmation: _pendingConfirmation,
+    _pendingRetailConfirmation: _pendingRetailConfirmation,
     _pendingProgressiveMarketIntent: _pendingProgressive,
     _marketAiValidationReceipts: _receipts,
     _marketAiExecutionPlans: _executionPlans,
@@ -9573,6 +9577,7 @@ function publicSessionFiltros(filtros: Record<string, unknown> | null | undefine
   void _internal;
   void _pending;
   void _pendingConfirmation;
+  void _pendingRetailConfirmation;
   void _pendingProgressive;
   void _receipts;
   void _executionPlans;
@@ -9838,8 +9843,13 @@ router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promi
       messages: processedMessages,
       pending_confirmation: Boolean(
         (session as any).filtros?._pendingMarketIntentConfirmation
-        || (session as any).filtros?._pendingRecentLabelConfirmation,
+        || (session as any).filtros?._pendingRecentLabelConfirmation
+        || parseRetailConfirmation((session as any).filtros?._pendingRetailConfirmation),
       ),
+      retail_confirmation: (() => {
+        const pending = parseRetailConfirmation((session as any).filtros?._pendingRetailConfirmation);
+        return pending ? { turn_id: pending.turn_id, plan_hash: pending.plan.plan_hash } : null;
+      })(),
       pending_geography_clarification: (() => {
         const pending = parsePendingBrasilImportsGeographyClarification((session as any).filtros);
         return pending
@@ -10081,7 +10091,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // Fuzzy correction can turn a legitimate DOC name into a different filter
     // (e.g. "Vinhedos" into "vinhos") before the shared Retail scope sees it.
     const preserveRetailDimensionNames = filtros.direcao === "retail"
-      && /\b(?:doc|denomina[cç][aã]o|apela[cç][aã]o|regi[aã]o|uva|casta|variedade|formato\s+(?:de\s+)?embalagem)\b/i.test(question);
+      && /\b(?:doc|denomina[cç][aã]o|apela[cç][aã]o|regi[aã]o|uva|casta|variedade|formato\s+(?:de\s+)?embalagem|importados?|naciona(?:l|is))\b/i.test(question);
     if (!preserveForeignCommercialSyntax && !preserveRetailSourceSuggestion && !preserveRetailDimensionNames) question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
@@ -10169,6 +10179,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // de qualquer geração/resposta paga.
     if (
       credits.credits_remaining <= 0 &&
+      !(filtros.direcao === "retail" && retailConfirmationAction(persistedQuestion) !== "confirm") &&
       (filtros.direcao === "ideal360" || filtros.direcao === "retail" || filtros.source === "global")
     ) {
       res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
@@ -10434,12 +10445,75 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // Internal execution metadata is loaded from the owned session, never
       // accepted from client filters. A failed read must not broaden a follow-up.
       let previousRetailPlan: unknown;
+      let retailStoredFilters: Record<string, any> = {};
       if (session_id) {
         const { data: retailSession, error: retailSessionError } = await supabaseAdmin
           .from("market_ai_sessions").select("filtros")
           .eq("id", session_id).eq("user_id", userId).maybeSingle();
         if (retailSessionError) throw retailSessionError;
-        previousRetailPlan = previousRetailScopePlan((retailSession as any)?.filtros);
+        retailStoredFilters = (retailSession as any)?.filtros ?? {};
+        previousRetailPlan = previousRetailScopePlan(retailStoredFilters);
+      }
+      const pendingRetail = parseRetailConfirmation(retailStoredFilters._pendingRetailConfirmation);
+      const retailAction = retailConfirmationAction(persistedQuestion);
+      let approvedRetail: RetailConfirmation | null = null;
+      const writeRetailPending = async (pending: RetailConfirmation | null) => {
+        if (!finalSessionId) finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        const { data, error } = await supabaseAdmin.from("market_ai_sessions").select("filtros")
+          .eq("id", finalSessionId).eq("user_id", userId).maybeSingle();
+        if (error || !data) throw new Error("Retail confirmation session unavailable");
+        const next = { ...((data as any).filtros ?? {}) };
+        const expectedTurn = approvedRetail?.turn_id ?? pendingRetail?.turn_id;
+        if (!pending && next._pendingRetailConfirmation?.turn_id !== expectedTurn) return;
+        if (pending) next._pendingRetailConfirmation = pending;
+        else delete next._pendingRetailConfirmation;
+        let update = supabaseAdmin.from("market_ai_sessions").update({ filtros: next })
+          .eq("id", finalSessionId).eq("user_id", userId);
+        if (!pending && expectedTurn) update = update.eq("filtros->_pendingRetailConfirmation->>turn_id", expectedTurn);
+        const updated = await update;
+        if (updated.error) throw new Error("Retail confirmation persistence failed");
+      };
+      if (retailAction) {
+        const receiptTurn = typeof turn_id === "string" && /^[0-9a-f-]{36}$/i.test(turn_id) ? turn_id : pendingRetail?.turn_id;
+        const receiptHash = typeof plan_hash === "string" && /^[a-f0-9]{64}$/i.test(plan_hash) ? plan_hash : pendingRetail?.plan.plan_hash;
+        if (retailAction === "confirm" && session_id && receiptTurn && receiptHash) {
+          const committed = await findCommittedMarketAiTurn({ userId, sessionId: session_id, turnId: receiptTurn, planHash: receiptHash });
+          if (committed) {
+            res.json({ answer: committed.answer, suggestions: extractSuggestions(committed.answer), session_id,
+              credits_remaining: committed.credits_remaining, credits_total: committed.credits_total,
+              replayed: true, turn_id: committed.turn_id, plan_hash: committed.plan_hash });
+            return;
+          }
+        }
+        if (!pendingRetail || (turn_id && turn_id !== pendingRetail.turn_id)
+          || (plan_hash && plan_hash !== pendingRetail.plan.plan_hash)) {
+          res.status(409).json({ error: "Essa confirmação expirou ou pertence a outra versão da pesquisa. Refaça a pergunta para revisar o entendimento." });
+          return;
+        }
+        if (retailAction === "cancel") {
+          await writeRetailPending(null);
+          const answer = "Pesquisa cancelada. Nenhum dado foi consultado e nenhum crédito foi descontado.";
+          await saveMessages(finalSessionId!, persistedQuestion, answer);
+          res.json({ answer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
+        if (retailAction === "revise") {
+          const answer = "Diga o que deseja adicionar, remover ou corrigir. Vou apresentar um novo entendimento antes de consultar. Nenhum crédito foi descontado.";
+          await saveMessages(finalSessionId!, persistedQuestion, answer);
+          res.json({ answer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
+        const sameFilters = createMarketAiExecutionPlan({ tableName: "market_brasil_retail", mode: "retail",
+          question: pendingRetail.plan.question, filtros, intent: pendingRetail.plan.intent, execution: pendingRetail.plan.execution });
+        if (sameFilters.plan_hash !== pendingRetail.plan.plan_hash
+          || pendingRetail.wallet !== (req.header("X-Company-Wallet-Id") ?? null)) {
+          res.status(409).json({ error: "Os filtros da base ou a carteira mudaram. Refaça a pergunta e confirme o novo entendimento." });
+          return;
+        }
+        approvedRetail = pendingRetail;
+        question = pendingRetail.plan.question;
+      } else if (pendingRetail && !isRetailRemainingQuestion(question)) {
+        previousRetailPlan = pendingRetail.plan;
       }
       const segmentExplanation = explainRetailPriceSegment(question, userLang);
       if (segmentExplanation) {
@@ -10486,10 +10560,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
         return;
       }
-      const createRetailPlan = (input: Parameters<typeof createMarketAiExecutionPlan>[0]) =>
-        createMarketAiExecutionPlan({ ...input, execution: {
+      if (approvedRetail && !retailConfirmationPolicyMatches(approvedRetail, retailMonthlyContext.policy)) {
+        retailMonthlyContext.close();
+        res.status(409).json({ error: "A fonte ou o período disponível mudou desde o entendimento. Refaça a pergunta para confirmar o período atualizado." });
+        return;
+      }
+      const createRetailPlan = (input: Parameters<typeof createMarketAiExecutionPlan>[0]) => {
+        const plan = createMarketAiExecutionPlan({ ...input, execution: {
           ...(input.execution as object), retail_data_policy: retailMonthlyContext.policy,
         } });
+        if (!approvedRetail && (plan.execution as any)?.required_blocks?.length) throw new RetailConfirmationNeeded(plan);
+        return plan;
+      };
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
         { role: "system", content: buildSystemPromptRetail(userLang) },
         ...history,
@@ -10527,7 +10609,26 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         return result;
       };
 
-      if (retailMonthlyContext.selection.comparison) {
+      try {
+      if (approvedRetail) {
+        // Execute the exact approved manifest; never reinterpret confirmation.
+        retailPlan = approvedRetail.plan;
+        retailToolArgs = structuredClone((retailPlan.execution as any).tool_args);
+        retailRequiredBlocks = [...(retailPlan.execution as any).required_blocks];
+        for (const [index, call] of retailToolArgs.entries()) {
+          const tool = String(call.tool);
+          const result = await withRetailSources(call, index + 1, args => {
+            if (tool === "query_retail_brand_price_stats") return queryRetailBrandPriceStats(args);
+            if (tool === "query_retail_product_price_stats") return queryRetailProductPriceStats(args);
+            if (tool === "query_retail_stats") return queryRetailStats(args);
+            return dispatchTool(tool, args, "market_brasil_retail", filtros, question, true);
+          });
+          usedTools = true;
+          if (isToolDataResult(result)) toolReturnedData = true;
+          groundedToolResults.push(result);
+        }
+        aiAnswer = selectGroundedMarketAnswer("", groundedToolResults);
+      } else if (retailMonthlyContext.selection.comparison) {
         aiAnswer = await retailMonthlyContext.execute({}, 1, async () => emptyResultMsg());
       } else if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
@@ -10690,6 +10791,27 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         msgs.push(...toolResults);
         round++;
       }
+      } catch (error) {
+        retailMonthlyContext.close();
+        if (!(error instanceof RetailConfirmationNeeded)) throw error;
+        const pending = newRetailConfirmation(error.plan, req.header("X-Company-Wallet-Id") ?? null);
+        if (!parseRetailConfirmation(pending)) {
+          const answer = toolFailureMsg("Não foi possível validar o entendimento da pesquisa. Reformule os filtros; nenhum crédito foi descontado.");
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await saveMessages(finalSessionId, persistedQuestion, answer);
+          res.json({ answer, suggestions: [], session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await writeRetailPending(pending);
+        const receipt = formatRetailConfirmation(pending, userLang);
+        await saveMessages(finalSessionId, persistedQuestion, receipt.answer);
+        res.json({ ...receipt, pending_confirmation: true, session_id: finalSessionId,
+          turn_id: pending.turn_id, plan_hash: pending.plan.plan_hash,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
 
     retailMonthlyContext.close();
     aiAnswer = selectGroundedMarketAnswer(
@@ -10751,7 +10873,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       mode: "retail",
       question,
       filtros,
-      turnId: retailTurnId && /^[0-9a-f-]{36}$/i.test(retailTurnId) ? retailTurnId : undefined,
+      turnId: approvedRetail?.turn_id ?? (retailTurnId && /^[0-9a-f-]{36}$/i.test(retailTurnId) ? retailTurnId : undefined),
+      confirmationRequired: Boolean(approvedRetail),
+      confirmationPlanHash: approvedRetail?.plan.plan_hash,
       answer: aiAnswer,
       usedTools,
       toolReturnedData,
@@ -10799,12 +10923,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         return;
       }
         const deliveredAnswer = replayed_answer ?? aiAnswer;
+        await writeRetailPending(null);
         res.json({ answer: deliveredAnswer, suggestions: extractSuggestions(deliveredAnswer), session_id: finalSessionId,
           credits_remaining, credits_total, turn_id: retailTurn.receipt.turn_id, plan_hash: retailTurn.plan.plan_hash });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
         const emptyScope = retailPlan && !retailDynamicPlanInvalid && groundedToolResults.length > 0
           && groundedToolResults.every(result => result === emptyResultMsg() || result.endsWith(`\n${emptyResultMsg()}`));
+        if (approvedRetail && emptyScope) await writeRetailPending(null);
         // Reuse the existing atomic receipt append for valid empty scopes.
         // This does not create a paid turn, alter a balance, or overwrite a paid plan.
         const receipt = { ...retailTurn.receipt, ...(emptyScope ? { retail_scope_plan: retailPlan } : {}) };

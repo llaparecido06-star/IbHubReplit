@@ -1,13 +1,15 @@
 ---
 name: Confirmação adaptativa da IA de Mercado
-description: Regra de confirmação conversacional antes de executar pesquisas complexas ou ambíguas.
+description: Confirmação obrigatória em Brasil Importação e Varejo; confirmação adaptativa nas demais bases.
 ---
 
-Em **Brasil → Importação**, toda pesquisa com escopo validado exige um recibo gratuito antes de consultar dados, inclusive perguntas simples; outras bases ainda podem executar consultas simples diretamente. Pedidos genéricos devem montar a intenção progressivamente, com uma pergunta curta por turno e estado parcial persistido. Consultas complexas, comparativas, móveis, multidimensionais ou multimétricas também devem congelar a intenção validada e pedir confirmação no próprio chat antes de acessar dados.
+Em **Brasil → Importação** e **Brasil → Varejo**, toda pesquisa com escopo validado exige um recibo gratuito antes de consultar dados, inclusive perguntas simples, continuações de rankings e troca de fonte; outras bases ainda podem executar consultas simples diretamente. Pedidos genéricos devem montar a intenção progressivamente, com uma pergunta curta por turno e estado parcial persistido. Consultas complexas, comparativas, móveis, multidimensionais ou multimétricas também devem congelar a intenção validada e pedir confirmação no próprio chat antes de acessar dados.
 
-**Why:** interpretações parcialmente corretas estavam chegando ao executor, produzindo respostas incompletas e cobranças antes que o usuário pudesse corrigir o escopo. O usuário pediu explicitamente o recibo para todas as pesquisas de Brasil → Importação, após consultas de rótulo responderem sem o débito esperado.
+**Why:** interpretações parcialmente corretas estavam chegando ao executor, produzindo respostas incompletas e cobranças antes que o usuário pudesse corrigir o escopo. O usuário pediu explicitamente o recibo para todas as pesquisas de Brasil → Importação e confirmou a mesma regra para Varejo ao revisar cruzamentos das novas colunas.
 
 **How to apply:** mantenha Function Calling obrigatório. Em esclarecimentos, preserve os campos conhecidos em estado estruturado e pergunte apenas pelo próximo campo essencial; histórico textual não substitui esse estado. Montagem, esclarecimento, alteração e cancelamento são gratuitos. A confirmação executa diretamente o plano validado pendente, sem passar novamente por interpretação, catálogo ou merge. Consultas especializadas devem mostrar a entidade canônica e o recorte, mas só podem sondar linhas da fonte após a confirmação. A restauração deve rejeitar qualquer campo inválido ou mudança de semântica antes de consultar ou cobrar. Uma correção em linguagem natural herda o plano pendente quando o modo suporta edição parcial; consultas especializadas podem exigir a pergunta revisada completa. A cobrança só pode ocorrer após execução e validação da resposta.
+
+No Varejo, o recibo deve explicitar fonte/período, entidade, ordenação e todos os filtros, inclusive limites de preço. Metadados de disponibilidade podem resolver o mês antes do aceite; produtos e métricas somente depois. Um plano não executado nunca comprova entrega de uma página para avançar a paginação. Definições sem consulta e explicações de indisponibilidade permanecem gratuitas, sem exigir confirmação artificial.
 
 Não transforme esta regra em entrevista obrigatória. Uma pergunta adicional sobre campo essencial é hipótese experimental, não melhoria comprovada; compare-a em amostra limitada com o chat atual, limite o ciclo e mantenha a decisão de qualidade dependente de revisão cega.
 

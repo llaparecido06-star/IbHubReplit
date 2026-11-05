@@ -103,7 +103,7 @@
 - [Rate limit distribuído](distributed-rate-limit.md) — PostgreSQL aplica cotas globais; falhas degradam para memória local com circuit breaker half-open de uma sonda.
 - [Uploads grandes em streaming](large-upload-streaming.md) — multipart deve fluir direto ao Storage após validar 8 KiB; não use heap nem spool em disco para vídeos de até 2 GB.
 - [Analytics próprio com privacidade](first-party-page-analytics.md) — agregue rotas no servidor, gire IDs anônimos mensalmente, use fuso BRT e retenha eventos por no máximo 13 meses.
-- [Confirmação da IA de Mercado](market-ai-adaptive-confirmation.md) — Brasil Importação exige recibo para toda pesquisa validada; outras bases confirmam consultas complexas.
+- [Confirmação da IA de Mercado](market-ai-adaptive-confirmation.md) — Brasil Importação e Varejo exigem recibo para toda pesquisa validada; outras bases confirmam consultas complexas.
 - [Análises compostas da IA de Mercado](market-ai-composite-analysis.md) — cada bloco usa escopo próprio; cobrança exige completude estrutural de período, métrica e entidade.
 - [Pareamento de históricos da IA de Mercado](market-ai-historical-pairing.md) — UUID não ordena turnos empatados no tempo; valide pares por sessão e horário antes de contar.
 - [Corpus histórico assinado e replay](market-ai-signed-replay-drift.md) — divergência com adaptador puro atual não prova erro em produção; preserve expectativas assinadas.

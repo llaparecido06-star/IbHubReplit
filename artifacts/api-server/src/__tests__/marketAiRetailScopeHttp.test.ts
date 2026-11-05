@@ -151,12 +151,20 @@ const app = express();
 app.use(express.json());
 app.use(marketAiRouter);
 const request = supertest(app);
-const ask = (question: string, extraFilters = {}) => {
+const rawAsk = (question: string, extraFilters = {}, receipt = {}) => {
   state.phase = 0;
   return request.post("/market-ai/chat").send({
     session_id: state.sessionId, question, lang: "pt",
-    filtros: { pais: "Brasil", direcao: "retail", produtos: ["VINHOS"], ...extraFilters },
+    filtros: { pais: "Brasil", direcao: "retail", produtos: ["VINHOS"], ...extraFilters }, ...receipt,
   });
+};
+// Existing scope fixtures exercise the delivered answer, through the same
+// mandatory approval step. Confirmation-specific fixtures use rawAsk.
+const ask = async (question: string, extraFilters = {}) => {
+  const receipt = await rawAsk(question, extraFilters);
+  return receipt.body.pending_confirmation
+    ? rawAsk(receipt.body.suggestions[0], extraFilters,
+      { turn_id: receipt.body.turn_id, plan_hash: receipt.body.plan_hash }) : receipt;
 };
 const row = (id: number, marca: string, price: number, extra: Record<string, any> = {}) => ({
   id, FONTE: "SCANTECH", MARCA: marca, FABRICANTE: "PRODUTOR FIXTURE",
@@ -168,6 +176,122 @@ const row = (id: number, marca: string, price: number, extra: Record<string, any
 const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_args[0];
 
 const remainingQuestion = "Mostrar os demais SKUs deste mesmo recorte.";
+
+describe("Retail mandatory question check", () => {
+  const tokens = (response: any) => ({ turn_id: response.body.turn_id, plan_hash: response.body.plan_hash });
+  const prepare = () => {
+    state.rows = [row(1, "CERTO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO", UVA: "MOSCATO" }),
+      row(2, "ERRADO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO" })];
+    state.proposed = { group_by: "marca" };
+  };
+  it("shows source, rank, price and crossed filters before reading market rows or charging", async () => {
+    prepare();
+    const response = await rawAsk("Marcas de espumantes brancos nacionais, uva Moscato, 750ml entre R$40 e R$80");
+    expect(response.status).toBe(200);
+    expect(response.body.pending_confirmation).toBe(true);
+    for (const text of ["24 meses", "ESPUMANTE", "BRANCO", "Nacional", "MOSCATO", "750 ml", "40,00", "80,00"])
+      expect(response.body.answer).toContain(text);
+    expect(state.queries.filter(q => q.table === "market_brasil_retail")).toHaveLength(0);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("executes the frozen manifest without another model proposal and charges once", async () => {
+    prepare();
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais, uva Moscato, até R$80");
+    state.proposed = { group_by: "categoria", tipo: "ROSE", nac_imp: "Importado" };
+    const response = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(response.body.answer).toContain("CERTO");
+    expect(response.body.answer).not.toContain("ERRADO");
+    expect(state.phase).toBe(0);
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0].p_receipt.confirmation_plan_hash).toBe(receipt.body.plan_hash);
+    const repeated = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(repeated.body.replayed).toBe(true);
+    expect(repeated.body.answer).toBe(response.body.answer);
+    expect(state.credits).toBe(19);
+    expect(state.commits).toHaveLength(1);
+    expect(state.filtros._pendingRetailConfirmation).toBeUndefined();
+  });
+  it("cancels for free and rejects a reused cancelled receipt", async () => {
+    prepare();
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais");
+    const cancelled = await rawAsk("Cancelar", {}, tokens(receipt));
+    expect(cancelled.body.answer).toContain("cancelada");
+    expect((await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(receipt))).status).toBe(409);
+    expect(state.commits).toHaveLength(0);
+    expect(state.queries.filter(q => q.table === "market_brasil_retail")).toHaveLength(0);
+  });
+  it("revises the pending cut for free, preserving its other filters and rejecting the older version", async () => {
+    prepare();
+    const original = await rawAsk("Marcas de espumantes brancos nacionais, uva Moscato, até R$80");
+    const change = await rawAsk("Alterar pesquisa", {}, tokens(original));
+    expect(change.body.answer).toContain("corrigir");
+    const revised = await rawAsk("Apenas importados");
+    expect(state.filtros._pendingRetailConfirmation.plan.question).toBe("Apenas importados");
+    expect(revised.body.pending_confirmation).toBe(true);
+    expect(revised.body.plan_hash).not.toBe(original.body.plan_hash);
+    for (const text of ["ESPUMANTE", "BRANCO", "Importado", "MOSCATO", "80,00"])
+      expect(revised.body.answer).toContain(text);
+    expect((await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(original))).status).toBe(409);
+    expect(state.commits).toHaveLength(0);
+    expect(state.queries.filter(q => q.table === "market_brasil_retail")).toHaveLength(0);
+  });
+  it.each(["expired", "tampered"])("rejects an %s frozen plan before reading business data", async problem => {
+    prepare();
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais");
+    if (problem === "expired") state.filtros._pendingRetailConfirmation.created_at = "2000-01-01T00:00:00Z";
+    else state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0].tipo = "ROSE";
+    expect((await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(receipt))).status).toBe(409);
+    expect(state.commits).toHaveLength(0);
+    expect(state.queries.filter(q => q.table === "market_brasil_retail")).toHaveLength(0);
+  });
+  it("pins the monthly period and refuses a new latest month without a fresh approval", async () => {
+    state.monthlyRows = [monthlyRow(1, "CERTO", 60, { "MÊS": "OUTUBRO", TIPO: "BRANCO" })];
+    state.proposed = { group_by: "marca" };
+    const receipt = await rawAsk("Marcas de vinhos brancos na última base disponível");
+    expect(receipt.body.answer).toContain("10/2026");
+    expect(state.queries.filter(q => q.table === "market_ai_brasil_retail_mensal" && q.columns === "*")).toHaveLength(0);
+    state.monthlyRows.push(monthlyRow(2, "NOVO", 70, { "MÊS": "NOVEMBRO", TIPO: "BRANCO" }));
+    const response = await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(receipt));
+    expect(response.status).toBe(409);
+    expect(state.commits).toHaveLength(0);
+    expect(state.queries.filter(q => q.table === "market_ai_brasil_retail_mensal" && q.columns === "*")).toHaveLength(0);
+  });
+  it("presents a free understanding with an empty wallet but refuses paid execution", async () => {
+    prepare(); state.credits = 0;
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais");
+    expect(receipt.body.pending_confirmation).toBe(true);
+    const response = await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(receipt));
+    expect(response.status).toBe(402);
+    expect(state.commits).toHaveLength(0);
+    expect(state.queries.filter(q => q.table === "market_brasil_retail")).toHaveLength(0);
+  });
+  it("keeps the approved plan recoverable after a source failure, without charging the failed attempt", async () => {
+    prepare();
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais");
+    state.sourceFail = true;
+    const failed = await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(receipt));
+    expect(failed.body.answer).toContain("FALHA NA CONSULTA");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+    expect(state.filtros._pendingRetailConfirmation.turn_id).toBe(receipt.body.turn_id);
+    state.sourceFail = false;
+    const recovered = await rawAsk("Confirmar e consultar (1 crédito)", {}, tokens(receipt));
+    expect(recovered.body.answer).toContain("CERTO");
+    expect(recovered.body.turn_id).toBe(receipt.body.turn_id);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19);
+  });
+  it("restores only the pending receipt identity and hides its internal plan from session filters", async () => {
+    prepare();
+    const receipt = await rawAsk("Marcas de espumantes brancos nacionais");
+    const restored = await request.get(`/market-ai/sessions/${state.sessionId}`);
+    expect(restored.body.pending_confirmation).toBe(true);
+    expect(restored.body.retail_confirmation).toEqual(tokens(receipt));
+    expect(restored.body.session.filtros._pendingRetailConfirmation).toBeUndefined();
+    expect(state.commits).toHaveLength(0);
+  });
+});
 
 describe("standardized Retail dimensions over HTTP", () => {
   it.each([
