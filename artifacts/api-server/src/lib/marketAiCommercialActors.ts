@@ -1,4 +1,5 @@
 import { extractForeignCommercialActors, hasForeignCommercialLabels, isForeignCommercialActorCorrection } from "./marketAiCommercialActorLanguages.js";
+import { BRASIL_IMPORTS_COUNTRY_ALIASES } from "./marketAiBrasilImportsCountries.js";
 
 /** Commercial roles are syntactic facts; names still resolve against the catalog. */
 export interface BrasilImportsCommercialActor {
@@ -21,11 +22,11 @@ const ROLE = `(?:${PRODUCER}|${DISTRIBUTOR})`;
 const IMPORTS = String.raw`(?:importa(?:m|va|vam)?|importou|importaram|distribui|distribuem|comercializa(?:m)?)`;
 const PASSIVE = String.raw`(?:importad[oa]s?|distribu[ií]d[oa]s?|comercializad[oa]s?)`;
 // A period inside wine.com.br is part of the name, not sentence punctuation.
-const END = String.raw`(?=\s+(?:(?:em|entre|durante|nos?|nas?)\s+(?:(?:os\s+)?anos?\s+)?20\d{2}|(?:(?:nos?|nas?)\s+)?(?:[uú]ltimos?|recentes?)\s+(?:\d+\s+)?(?:anos?|meses)|por\s+(?:volume|valor|faturamento|pre[cç]o)|(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:da|do|de|na|no)\s+(?:regi[aã]o|DOC|denomina[cç][aã]o)\b)|[?!;,\n]|\.(?=\s|$)|$)`;
+const END = String.raw`(?=\s+(?:(?:em|entre|durante|nos?|nas?)\s+(?:(?:os\s+)?anos?\s+)?20\d{2}|(?:(?:nos?|nas?)\s+)?(?:[uú]ltimos?|recentes?)\s+(?:\d+\s+)?(?:anos?|meses)|por\s+(?:volume|valor|faturamento|pre[cç]o)|(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:da|do|de|na|no)\s+(?:regi[aã]o|DOC|denomina[cç][aã]o|pa[ií]s)\b|pa[ií]s\s+(?:de\s+)?origem\b)|[?!;,\n]|\.(?=\s|$)|$)`;
 const ACTOR_END = String.raw`(?=\s+(?:(?:(?:e|com|pelo|pela|do|da|de)\s+)?${ROLE}\b|que\s+(?:a|o|${IMPORTS})\b|(?:(?:s[aã]o|foi|foram|[eé])\s+)?${PASSIVE}\b)|${END})`;
 
 export function stripBrasilImportsCommercialGeographySuffix(value: string): string {
-  return value.replace(/\s+(?:da|do|de|na|no)\s+(?:regi[aã]o|DOC|denomina[cç][aã]o)\b[\s\S]*$/i, "");
+  return value.replace(/\s+(?:da|do|de|na|no)\s+(?:regi[aã]o|DOC|denomina[cç][aã]o|pa[ií]s)\b[\s\S]*$/i, "");
 }
 
 function cleanActor(value: string): string | null {
@@ -47,9 +48,12 @@ export function extractBrasilImportsCommercialActors(
   question: string,
 ): BrasilImportsCommercialActor[] {
   const actors = new Map<BrasilImportsCommercialActor["dim"], string>();
-  const add = (dim: BrasilImportsCommercialActor["dim"], value: string | undefined) => {
+  const add = (dim: BrasilImportsCommercialActor["dim"], value: string | undefined, implicit = false) => {
     if (!value) return;
     const name = cleanActor(value);
+    if (name && implicit && dim === "produtor" && BRASIL_IMPORTS_COUNTRY_ALIASES[
+      name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    ]) return;
     if (name) actors.set(dim, name);
   };
 
@@ -96,8 +100,8 @@ export function extractBrasilImportsCommercialActors(
   for (const { pattern, first } of pairPatterns) {
     const match = question.match(pattern);
     if (!match) continue;
-    add(first, removeRole(match[1]));
-    add(first === "produtor" ? "distribuidor" : "produtor", removeRole(match[2]));
+    add(first, removeRole(match[1]), !new RegExp(`^${ROLE}\\s+`, "i").test(match[1]));
+    add(first === "produtor" ? "distribuidor" : "produtor", removeRole(match[2]), !new RegExp(`^${ROLE}\\s+`, "i").test(match[2]));
     break;
   }
   for (const actor of extractForeignCommercialActors(question)) {

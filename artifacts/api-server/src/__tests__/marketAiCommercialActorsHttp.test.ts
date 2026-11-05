@@ -12,6 +12,13 @@ const state = vi.hoisted(() => ({
   committed: new Map<string, any>(),
   completions: 0, empty: false, wrongData: false, failCommit: false,
   geography: false, geographyRaw: null as any,
+  geographyRows: [
+    { producer: "DOMAINE EXEMPLE", distributor: "CASA FLORA", entity: "BORDEAUX LABEL", country: "FRANÇA", region: "BORDEAUX", doc: "BORDEAUX SUPERIEUR", color: "TINTO", grape: "CABERNET SAUVIGNON" },
+    { producer: "DOMAINE EXEMPLE", distributor: "WINE", entity: "BOURGOGNE LABEL", country: "FRANÇA", region: "BOURGOGNE", doc: "CHABLIS", color: "BRANCO", grape: "CHARDONNAY" },
+    { producer: "VILLA FIXTURE", distributor: "CASA FLORA", entity: "TOSCANA LABEL", country: "ITÁLIA", region: "TOSCANA", doc: "BRUNELLO", color: "TINTO", grape: "SANGIOVESE" },
+    { producer: "DOMAINE EXEMPLE", distributor: "OUTRO", entity: "DECOY ORIGIN", country: "CHILE", region: "BORDEAUX", doc: "", color: "TINTO", grape: "CABERNET SAUVIGNON" },
+    { producer: "BODEGA FIXTURE", distributor: "WINE", entity: "CHILE LABEL", country: "CHILE", region: "", doc: "", color: "TINTO", grape: "CABERNET SAUVIGNON" },
+  ],
 }));
 
 vi.mock("../lib/planCheck.js", () => ({
@@ -68,18 +75,40 @@ vi.mock("../lib/supabase.js", () => ({
       chain.then = (resolve: (value: unknown) => unknown) => {
         if (table === "market_brasil_imports") {
           if (head) return Promise.resolve({ data: null, error: null, count: state.empty && actorScoped ? 0 : 6 }).then(resolve);
-          if (selected === "ANO" || selected === "ANO,MÊS") {
+          if (selected.replaceAll('"', "") === "ANO" || selected.replaceAll('"', "") === "ANO,MÊS") {
             return Promise.resolve({ data: [{ ANO: 2025, "MÊS": "L-DEZ" }], error: null }).then(resolve);
           }
-          // Chablis has an intentional physical-row path to distinguish Petit
-          // Chablis. Permit only that explicitly scoped path, not raw fallback.
-          if (state.geography && selected.includes('"PROVÁVEL DISTRIBUIDOR"')
-            && selected.includes('"FOB US$"') && physicalFilters.some(filter =>
-              filter.column.replaceAll('"', "") === "DOC" && String(filter.value).includes("CHABLIS"))) {
-            return Promise.resolve({ data: state.empty ? [] : [{
-              "PROVÁVEL DISTRIBUIDOR": "WINE", "FOB US$": 1200, C9L: 10,
-            }], error: null }).then(resolve);
+          // DOC rankings deliberately use scoped physical rows, not a raw
+          // fallback after an RPC error. Apply every pushed-down AND filter.
+          if (state.geography && selected.includes('"FOB US$"') && physicalFilters.some(filter =>
+            filter.column.replaceAll('"', "") === "DOC")) {
+            state.calls.push({ kind: "scoped_rows", name: table, args: { filters: structuredClone(physicalFilters) } });
+            const fold = (value: unknown) => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+            const valueAt = (row: typeof state.geographyRows[number], column: string): unknown => {
+              const key = fold(column.replaceAll('"', ""));
+              if (/DISTRIBUIDOR|IMPORTADOR/.test(key)) return row.distributor;
+              if (/ROTULO|DESCRICAO DETALHADA DO PRODUTO|MARCA COMPLETA/.test(key)) return row.entity;
+              if (/MARCA RELATORIO/.test(key)) return row.producer;
+              if (/PAIS/.test(key) && /ORIGEM/.test(key)) return row.country;
+              if (/NCM/.test(key)) return "VINHOS";
+              if (key === "REGIAO") return row.region;
+              if (key === "DOC") return row.doc;
+              if (key === "TIPO") return row.color;
+              if (key === "UVA") return row.grape;
+              if (key === "ANO") return 2025;
+              if (key === "MES") return "L-DEZ";
+              state.calls.push({ kind: "fixture_error", name: column, args: {} });
+              throw new Error(`Unexpected physical fixture column: ${column}`);
+            };
+            const rows = state.geographyRows.filter(row => physicalFilters.every(filter =>
+              fold(valueAt(row, filter.column)).includes(fold(filter.value).replaceAll("%", ""))));
+            const columns = [...selected.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+            return Promise.resolve({ data: state.empty ? [] : rows.map((row, id) => ({
+              ...Object.fromEntries(columns.filter(col => !["ID", "FOB US$", "C9L"].includes(col)).map(col => [col, valueAt(row, col)])),
+              ID: id + 1, "FOB US$": 1200, C9L: 10,
+            })), error: null }).then(resolve);
           }
+          state.calls.push({ kind: "fixture_error", name: selected, args: { filters: physicalFilters } });
           throw new Error(`Commercial ranking must use the filtered aggregate, not raw-table fallback (${selected})`);
         }
         const data = table === "market_ai_messages" ? [...state.messages].reverse()
@@ -94,6 +123,7 @@ vi.mock("../lib/supabase.js", () => ({
             { dimension: "regiao", normalized_value: "bourgogne", display_value: "BOURGOGNE" },
             { dimension: "regiao", normalized_value: "toscana", display_value: "TOSCANA" },
             { dimension: "doc", normalized_value: "chablis", display_value: "CHABLIS" },
+            { dimension: "doc", normalized_value: "bordeaux superieur", display_value: "BORDEAUX SUPERIEUR" },
             { dimension: "regiao", normalized_value: "valpolicella", display_value: "VALPOLICELLA" },
             { dimension: "doc", normalized_value: "valpolicella", display_value: "VALPOLICELLA" },
           ] : [];
@@ -152,12 +182,7 @@ vi.mock("../lib/supabase.js", () => ({
       }
       if (name === "market_brasil_imports_filtered") {
         // Decoys share only one actor. Dropping either filter would leak them.
-        const rows = state.geography ? [
-          { producer: "DOMAINE EXEMPLE", distributor: "CASA FLORA", entity: "BORDEAUX LABEL", country: "FRANÇA", region: "BORDEAUX", doc: "BORDEAUX SUPERIEUR" },
-          { producer: "DOMAINE EXEMPLE", distributor: "WINE", entity: "BOURGOGNE LABEL", country: "FRANÇA", region: "BOURGOGNE", doc: "CHABLIS" },
-          { producer: "OUTRO", distributor: "CASA FLORA", entity: "TOSCANA LABEL", country: "ITÁLIA", region: "TOSCANA", doc: "BRUNELLO" },
-          { producer: "DOMAINE EXEMPLE", distributor: "OUTRO", entity: "DECOY ORIGIN", country: "CHILE", region: "BORDEAUX", doc: "" },
-        ] : [
+        const rows = state.geography ? state.geographyRows : [
           { producer: "SANTA CAROLINA", distributor: "CASA FLORA", entity: "CAROLINA RESERVA" },
           { producer: "UNDURRAGA", distributor: "WINE", entity: "UNDURRAGA RESERVA" },
           { producer: "SANTA CAROLINA", distributor: "WINE", entity: "CAROLINA WINE" },
@@ -176,12 +201,14 @@ vi.mock("../lib/supabase.js", () => ({
             distribuidor: row.distributor, importador: row.distributor,
             descricao_ncm: "VINHOS", pais_origem: "country" in row ? String(row.country) : "CHILE", rotulo: row.entity,
             regiao: "region" in row ? String(row.region) : "", doc: "doc" in row ? String(row.doc) : "",
+            tipo: "color" in row ? String(row.color) : "", uva: "grape" in row ? String(row.grape) : "",
           };
           if (!(filter.dim in values)) throw new Error(`Unexpected fixture dimension ${filter.dim}`);
           const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
           return normalize(values[filter.dim]).includes(normalize(String(filter.val)));
         }))).map(row => ({
           entity: state.geography && args.p_dimension === "distribuidor" ? row.distributor
+            : state.geography && ["marca", "produtor"].includes(args.p_dimension) ? row.producer
             : state.geography && args.p_dimension === "regiao" && "region" in row ? row.region : row.entity,
           share_pct: 100, avg_price_c9l: 120,
           fob_usd: 1200, volume_cx9l: 10, total_value: 1200, total_volume: 10,
@@ -258,6 +285,101 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("real Market AI HTTP endpoint: commercial intersections", () => {
+  it.each([
+    { question: "Quais rótulos de vinhos tintos da França do distribuidor Casa Flora, região de Bordeaux em 2025 por volume?",
+      filters: [{ dim: "tipo", val: "TINTO" }, { dim: "regiao", val: "BORDEAUX" }], country: "FRANÇA", distributor: "CASA FLORA", label: "BORDEAUX LABEL", dimension: "rotulo", metric: "volume" },
+    { question: "Quais rótulos do país França do distribuidor Casa Flora, DOC Bordeaux Superieur em 2025 por volume?",
+      filters: [{ dim: "doc", val: "BORDEAUX SUPERIEUR" }], country: "FRANÇA", distributor: "CASA FLORA", label: "BORDEAUX LABEL", dimension: "rotulo", metric: "volume" },
+    { question: "Quais rótulos de vinhos tintos do Chile do distribuidor Wine, uva Cabernet Sauvignon em 2025 por volume?",
+      filters: [{ dim: "tipo", val: "TINTO" }, { dim: "uva", val: "CABERNET SAUVIGNON" }], country: "CHILE", distributor: "WINE", label: "CHILE LABEL", dimension: "rotulo", metric: "volume" },
+    { question: "Quais produtores de vinhos tintos da Itália do distribuidor Casa Flora, região de Toscana em 2025 por valor?",
+      filters: [{ dim: "tipo", val: "TINTO" }, { dim: "regiao", val: "TOSCANA" }], country: "ITÁLIA", distributor: "CASA FLORA", label: "VILLA FIXTURE", dimension: "produtor", metric: "value" },
+  ])("keeps additional attributes intersected with country and company: $question", async ({ question, filters, country, distributor, label, dimension, metric }) => {
+    state.geography = true;
+    state.geographyRaw = {
+      action: "ranking", dimension, dimensions: [dimension], filters,
+      ano: 2025, rank_by: metric, confidence: 1, ambiguities: [], unsupported_filters: [],
+    };
+    const preview = await ask(question);
+    expect(preview.body.pending_confirmation, JSON.stringify(preview.body)).toBe(true);
+    expect(pending().intent).toMatchObject({ dimension, ano: 2025, rank_by: metric });
+    expect(pending().intent.filters).toEqual(expect.arrayContaining([
+      { dim: "pais_origem", val: country }, { dim: "distribuidor", val: distributor }, ...filters,
+    ]));
+    expect(sources()).toHaveLength(0);
+    expect(state.calls.filter(call => call.kind === "scoped_rows")).toHaveLength(0);
+    const result = await confirm(preview);
+    expect(result.body.answer, JSON.stringify(state.calls.filter(call => call.kind === "fixture_error"))).toContain(label);
+    expect(result.body.answer).not.toContain("DECOY ORIGIN");
+    expect(state.commits, JSON.stringify(result.body)).toHaveLength(1);
+    expect(state.commits[0].p_execution_plan.plan_hash).toBe(preview.body.plan_hash);
+    const numerator = sources().filter(source => filtersOfRpc(source.args).length > 0);
+    if (filters.some(filter => filter.dim === "doc")) {
+      const query = state.calls.find(call => call.kind === "scoped_rows");
+      expect(query).toBeDefined();
+      const physical = query!.args.filters as Array<{ column: string; value: unknown }>;
+      expect(physical.some(filter => /DOC/.test(filter.column) && String(filter.value).includes("BORDEAUX SUPERIEUR"))).toBe(true);
+      expect(physical.some(filter => /DISTRIBUIDOR/.test(filter.column) && String(filter.value).includes(distributor))).toBe(true);
+      expect(physical.some(filter => /ORIGEM/.test(filter.column)
+        && String(filter.value).includes(country.normalize("NFD").replace(/[\u0300-\u036f]/g, "")))).toBe(true);
+      return;
+    }
+    expect(numerator.length).toBeGreaterThan(0);
+    for (const source of numerator) expect(filtersOfRpc(source.args)).toEqual(expect.arrayContaining([
+      { dim: "pais_origem", val: country.normalize("NFD").replace(/[\u0300-\u036f]/g, "") },
+      { dim: "distribuidor", val: distributor }, ...filters,
+    ]));
+  });
+  it("does not drop an unavailable French grape filter to deliver a broader paid ranking", async () => {
+    state.geography = true;
+    const response = await ask("Quais rótulos de vinhos brancos da França do distribuidor Wine, uva Chardonnay em 2025 por volume?");
+    expect(response.body.answer).toContain("uva para este país de origem");
+    expect(state.credits).toBe(5);
+    expect(state.commits).toHaveLength(0);
+    expect(sources()).toHaveLength(0);
+  });
+  it.each([
+    ["Quais os principais rótulos de vinhos da França do distribuidor Casa Flora em 2025 por volume?", "FRANÇA", "CASA FLORA", "BORDEAUX LABEL"],
+    ["Quais os principais rótulos do distribuidor Casa Flora com origem França em 2025 por volume?", "FRANÇA", "CASA FLORA", "BORDEAUX LABEL"],
+    ["Quais rótulos do distribuidor Casa Flora, país de origem França, em 2025 por volume?", "FRANÇA", "CASA FLORA", "BORDEAUX LABEL"],
+    ["Quais os principais rótulos do distribuidor Casa Flora do país Itália em 2025 por volume?", "ITÁLIA", "CASA FLORA", "TOSCANA LABEL"],
+    ["Quais os principais rótulos de vinhos franceses importados pela Casa Flora em 2025 por volume?", "FRANÇA", "CASA FLORA", "BORDEAUX LABEL"],
+    ["Quais os principais rótulos da França importados pela Casa Flora em 2025 por volume?", "FRANÇA", "CASA FLORA", "BORDEAUX LABEL"],
+    ["Quais os principais rótulos de vinhos italianos do importador Casa Flora em 2025 por volume?", "ITÁLIA", "CASA FLORA", "TOSCANA LABEL"],
+    ["Quais os principais rótulos do país França do distribuidor Wine em 2025 por volume?", "FRANÇA", "WINE", "BOURGOGNE LABEL"],
+  ])("keeps country AND distributor through approval and execution: %s", async (question, country, distributor, label) => {
+    state.geography = true;
+    state.geographyRaw = {
+      action: "ranking", dimension: "rotulo", dimensions: ["rotulo"], filters: [],
+      ano: 2025, rank_by: "volume", confidence: 1, ambiguities: [], unsupported_filters: [],
+    };
+    const preview = await ask(question);
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation, JSON.stringify(preview.body)).toBe(true);
+    const intent = pending().intent;
+    expect(intent.dimension).toBe("rotulo");
+    expect(intent.filters).toEqual(expect.arrayContaining([
+      { dim: "pais_origem", val: country }, { dim: "distribuidor", val: distributor },
+    ]));
+    expect(intent.filters.some((filter: any) => filter.dim === "produtor")).toBe(false);
+    expect(sources()).toHaveLength(0);
+    const result = await confirm(preview);
+    expect(result.status).toBe(200);
+    expect(result.body.answer).toContain(label);
+    for (const decoy of ["DECOY ORIGIN", "BORDEAUX LABEL", "BOURGOGNE LABEL", "TOSCANA LABEL", "CHILE LABEL"].filter(item => item !== label))
+      expect(result.body.answer).not.toContain(decoy);
+    expect(sources().length).toBeGreaterThan(0);
+    // The executor also requests an unfiltered denominator. Only the numerator
+    // must carry the cut; the denominator is deliberately not a second ranking.
+    const numeratorCalls = sources().filter(source => filtersOfRpc(source.args).length > 0);
+    expect(numeratorCalls.length).toBeGreaterThan(0);
+    for (const source of numeratorCalls) expect(filtersOfRpc(source.args)).toEqual(expect.arrayContaining([
+      { dim: "pais_origem", val: country.normalize("NFD").replace(/[\u0300-\u036f]/g, "") },
+      { dim: "distribuidor", val: distributor },
+    ]));
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0].p_execution_plan.plan_hash).toBe(preview.body.plan_hash);
+  });
   it.each([false, true, "short"] as const)("ranks French regions through confirmation and dispatch, price correction=%s", async correctPrice => {
     state.geography = true;
     state.geographyRaw = {

@@ -34,3 +34,18 @@ podia ser desviado para totais anuais confidenciais depois da confirmação.
 verifique confirmação, revisões e despacho juntos. Um lugar no nome de uma
 empresa não prova um filtro geográfico; uma região no recorte não muda a
 dimensão solicitada nem transforma participação em volume absoluto.
+
+País de origem e distribuidor são recortes independentes e devem ser combinados,
+não alternativas. Um país sem papel empresarial explícito não vira produtor
+inferido em construções como “rótulos da França importados pela empresa”.
+
+**Why:** Além de confundir o recorte com o alvo do ranking, um corretor de
+vocabulário pode transformar o particípio “importados” no papel “importador”,
+alterando o significado de uma pergunta comercial válida antes da interpretação.
+
+**How to apply:** Preserve a sintaxe e os nomes comerciais ao normalizar a
+pergunta; normalize aliases geográficos sem reclassificá-los como empresas.
+Nos testes, confira os filtros juntos na confirmação e na consulta executada,
+inclusive o caminho físico de DOC. Um atributo indisponível para a origem
+selecionada deve gerar esclarecimento gratuito, nunca ser descartado para
+entregar um ranking mais amplo.

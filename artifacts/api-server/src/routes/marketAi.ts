@@ -76,7 +76,7 @@ import {
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 import { isMarketBaseCapabilitiesQuestion, buildArgentinaExportCapabilitiesReply } from "../lib/marketAiCapabilities.js";
 import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion, type RecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
-import { enforceRequestedCommercialDimension, requestedAnswerLimitation, requestedCommercialDimension } from "../lib/marketAiRequestedAnswer.js";
+import { enforceRequestedCommercialDimension, requestedAnswerLimitation, requestedCommercialDimension, requestedLabelDimension } from "../lib/marketAiRequestedAnswer.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
 import { selectedCorporateAccess } from "../lib/corporateAccess.js";
@@ -1508,7 +1508,7 @@ export function isBrasilImportsDenominationYearSeriesQuestion(question: string):
   // A named geography is the scope of a commercial ranking, not its output
   // dimension. "Distribuidores de Bordeaux por volume" must not become an
   // absolute annual-volume request after the user confirms that ranking.
-  if (requestedCommercialDimension(question)) return false;
+  if (requestedCommercialDimension(question) || requestedLabelDimension(question)) return false;
   return Boolean(inferBrasilImportsWineRegionRankingIntent(question))
     && /\b(?:valor(?:\s+importado)?|volume|c9l|caixas?|por\s+ano|ano\s+a\s+ano|crescimento|cresceu|evolu[cç][aã]o|varia[cç][aã]o)\b/i.test(question);
 }
@@ -10083,6 +10083,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const preserveForeignCommercialSyntax = filtros.pais === "Brasil"
       && filtros.direcao === "importacao"
       && extractForeignCommercialActors(question).length > 0;
+    // Company names and the passive "importados pela" are already valid
+    // commercial syntax. A trade vocabulary spellchecker can change
+    // "importados" into "importador", corrupting the following entity name.
+    const preserveBrasilImportsCommercialSyntax = filtros.pais === "Brasil" && filtros.direcao === "importacao"
+      && /\b(?:(?:produtor(?:a)?|exportador(?:a)?|distribuidor(?:a)?|importador(?:a)?|marca)\s+|importad[oa]s?\s+(?:pela?|pelo|por)\b)/i.test(question);
     // Canonical server-owned source chips are executable commands. Fuzzy typo
     // correction can change their wording and lose the exact replay contract.
     const preserveRetailSourceSuggestion = filtros.direcao === "retail"
@@ -10092,7 +10097,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // (e.g. "Vinhedos" into "vinhos") before the shared Retail scope sees it.
     const preserveRetailDimensionNames = filtros.direcao === "retail"
       && /\b(?:doc|denomina[cç][aã]o|apela[cç][aã]o|regi[aã]o|uva|casta|variedade|formato\s+(?:de\s+)?embalagem|importados?|naciona(?:l|is))\b/i.test(question);
-    if (!preserveForeignCommercialSyntax && !preserveRetailSourceSuggestion && !preserveRetailDimensionNames) question = normalizeMarketQuestionTypos(question);
+    if (!preserveForeignCommercialSyntax && !preserveBrasilImportsCommercialSyntax
+      && !preserveRetailSourceSuggestion && !preserveRetailDimensionNames) question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
     // evita somar três latências de banco antes mesmo de interpretar a pergunta.

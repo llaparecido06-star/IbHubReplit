@@ -2,6 +2,14 @@ import type { RawMarketQueryIntent } from "./marketAiIntent.js";
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
+/** A label listing ordered by volume is not a request for absolute volumes. */
+export function requestedLabelDimension(question: string): "rotulo" | null {
+  const text = fold(question);
+  const head = text.match(/^(?:(?:e\s+)?(?:quais?\s+(?:sao\s+)?|(?:mostre|liste|listar|mostrar|ranking)\s+(?:de\s+)?))?(?:(?:os|as)\s+)?(?:(?:principais|maiores|top\s+\d+)\s+)?(?:rotulos?|labels?|vinhos?)\b/);
+  if (!head || /^\s*(?:e|ou|\/|,)\s*(?:os?\s+|as?\s+)?(?:produtor|exportador|importador|distribuidor)/.test(text.slice(head[0].length))) return null;
+  return "rotulo";
+}
+
 /**
  * Identify the requested output, not every actor mentioned in the sentence.
  * "Rótulos do produtor X importados pelo distribuidor Y" is not an actor ranking.

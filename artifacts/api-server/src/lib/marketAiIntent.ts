@@ -1,8 +1,9 @@
 import { BASE_PROFILE } from "./marketAiBaseInfo.js";
+import { BRASIL_IMPORTS_COUNTRY_ALIASES } from "./marketAiBrasilImportsCountries.js";
 import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo } from "./marketAiRouter.js";
 import { inferImporterPortuguesePortfolio, isSimilarOptionsRequest } from "./marketAiImporterPortfolio.js";
 import { extractBrasilImportsCommercialActors, hasBrasilImportsCommercialLabels, isBrasilImportsCommercialActorCorrection, brasilImportsGeographicActorPhrase, stripBrasilImportsCommercialGeographySuffix } from "./marketAiCommercialActors.js";
-import { requestedCommercialDimension } from "./marketAiRequestedAnswer.js";
+import { requestedCommercialDimension, requestedLabelDimension } from "./marketAiRequestedAnswer.js";
 import { pairMarketAuditExchanges, isMarketAuditControlAnswer, marketAuditPlanHasFilter, type MarketAuditMessage, type MarketAuditPlan } from "./marketAiAuditEvidence.js";
 import { applyRetailScopeConstraints, inheritRetailScope } from "./marketAiRetailScope.js";
 
@@ -550,31 +551,15 @@ function normalizeReceiptEntity(value: string): string {
     .toLocaleUpperCase("pt-BR");
 }
 
-const BRASIL_IMPORTS_COUNTRY_ALIASES: Record<string, string> = {
-  br: "BRASIL", brazil: "BRASIL", brasil: "BRASIL", brasileiro: "BRASIL", brasileiros: "BRASIL", brasileira: "BRASIL", brasileiras: "BRASIL",
-  eua: "ESTADOS UNIDOS", usa: "ESTADOS UNIDOS", us: "ESTADOS UNIDOS", "u.s.a": "ESTADOS UNIDOS", "u.s.a.": "ESTADOS UNIDOS", "estados unidos": "ESTADOS UNIDOS",
-  uk: "REINO UNIDO", inglaterra: "REINO UNIDO", "reino unido": "REINO UNIDO",
-  germany: "ALEMANHA", alemania: "ALEMANHA", alemanha: "ALEMANHA",
-  france: "FRANÇA", francia: "FRANÇA", franca: "FRANÇA", frances: "FRANÇA", franceses: "FRANÇA", francesa: "FRANÇA", francesas: "FRANÇA",
-  italy: "ITÁLIA", italia: "ITÁLIA", italiano: "ITÁLIA", italianos: "ITÁLIA", italiana: "ITÁLIA", italianas: "ITÁLIA",
-  spain: "ESPANHA", espana: "ESPANHA", espanha: "ESPANHA", espanhol: "ESPANHA", espanhois: "ESPANHA", espanhola: "ESPANHA", espanholas: "ESPANHA",
-  portugal: "PORTUGAL", portugues: "PORTUGAL", portugueses: "PORTUGAL", portuguesa: "PORTUGAL", portuguesas: "PORTUGAL", chile: "CHILE",
-  argentino: "ARGENTINA", argentinos: "ARGENTINA", argentina: "ARGENTINA", argentinas: "ARGENTINA",
-  chileno: "CHILE", chilenos: "CHILE", chilena: "CHILE", chilenas: "CHILE",
-  uruguay: "URUGUAI", uruguai: "URUGUAI", paraguay: "PARAGUAI", paraguai: "PARAGUAI",
-  mexico: "MÉXICO", peru: "PERU", colombia: "COLÔMBIA", ecuador: "EQUADOR", equador: "EQUADOR",
-  netherlands: "HOLANDA", holanda: "HOLANDA", "paises baixos": "HOLANDA",
-  switzerland: "SUÍÇA", suica: "SUÍÇA", japan: "JAPÃO", japao: "JAPÃO",
-  china: "CHINA", "africa do sul": "ÁFRICA DO SUL", australia: "AUSTRÁLIA",
-  "nova zelandia": "NOVA ZELÂNDIA", canada: "CANADÁ", russia: "RÚSSIA",
-  coreia: "COREIA DO SUL", "coreia do sul": "COREIA DO SUL",
-  "republica dominicana": "REPÚBLICA DOMINICANA",
-};
-
 function extractExplicitReceiptEntities(
   question: string,
 ): Array<{ dim: MarketIntentFilter["dim"]; val: string }> {
+  const cadastralEnd = String.raw`(?=\s+(?:(?:em|nos?|nas?|entre|durante)\s+(?:(?:os\s+)?anos?\s+)?20\d{2}\b|por\s+(?:volume|valor|faturamento|pre[cç]o)\b|(?:(?:e|com|de|do|da|no|na)\s+)?(?:regi[aã]o|DOC|uva|casta|variedade|origem|pa[ií]s)\b|(?:do|da|pelo|pela)\s+(?:produtor|distribuidor|importador|exportador)\b|(?:at[eé]|acima|abaixo|entre)\s+(?:US|USD|R\$))|[,;!?\n]|\.(?=\s|$)|$)`;
   const patterns: Array<[MarketIntentFilter["dim"], RegExp, boolean?]> = [
+    ...(["regiao", "doc", "uva"] as const).map(dim => [dim, new RegExp(
+      String.raw`\b${dim === "regiao" ? "regi[aã]o" : dim === "doc" ? "(?:DOC|denomina[cç][aã]o)" : "(?:uva|casta|variedade)"}(?:\s*[:=]\s*|\s+(?:(?:de|do|da)\s+)?)(.+?)${cadastralEnd}`,
+      "gi",
+    )] as [MarketIntentFilter["dim"], RegExp]),
     ["produtor", /\b(?:produtor|marca|exportador)\s+(.+?)(?=\s+(?:(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!,;:]|$)/gi, true],
     ["produtor", /(?<!\branking\s)\b(?:dos|das|de)\s+(?:produtores|marcas|exportadores)\s+(.+?)(?=\s+e\s+(?:principais?|maiores?|ranking|top)\b|\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi, true],
     ["distribuidor", /\b(?:distribuidor(?:a)?|importador(?:a)?)\s+(?!d[oa]s?\b|de\b)(.+?)(?=\s+(?:(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b)|[?.!,;:]|$)/gi],
@@ -590,6 +575,8 @@ function extractExplicitReceiptEntities(
         : [match[1] ?? ""];
       for (const value of values) {
         const val = normalizeReceiptEntity(value);
+        if (["regiao", "doc", "uva"].includes(dim)
+          && /^(?:E|OU|POR|DOC|REGIAO|UVA|E DOC|E REGIAO|E UVA)$/.test(val)) continue;
         if (val && !entities.some(entity => entity.dim === dim && entity.val === val)) {
           entities.push({ dim, val });
         }
@@ -736,7 +723,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
         Math.max(0, (match.index ?? 0) - 48),
         match.index ?? 0,
       );
-      const inRankingClause = /(?:top(?:\s*\d+)?|principais?|maiores?|ranking\s+(?:de|do|da|dos|das|por)|evolucao\s+(?:de|do|da|dos|das|por)|por)\s+$/
+      const inRankingClause = /(?:top(?:\s*\d+)?|principais?|maiores?|(?:quais?|mostre|mostrar|liste|listar)(?:\s+(?:sao|o|a|os|as))*|ranking\s+(?:de|do|da|dos|das|por)|evolucao\s+(?:de|do|da|dos|das|por)|por)\s+$/
         .test(before);
       const connector = lastAcceptedTokenEnd == null
         ? ""
@@ -4611,7 +4598,12 @@ export function inferBrasilImportsEntityRelationshipIntent(
     };
   }
   let dimension: BrasilImportsRelationshipDimension | null = null;
-  if (/\b(?:pais\s+de\s+origem|origem|de\s+qual\s+pais)\b/.test(normalized)) {
+  const asksLabelsFirst = requestedLabelDimension(question) !== null;
+  if (requestedRoleDimension) {
+    dimension = requestedRoleDimension;
+  } else if (asksLabelsFirst) {
+    dimension = "rotulo";
+  } else if (/\b(?:pais\s+de\s+origem|origem|de\s+qual\s+pais)\b/.test(normalized)) {
     dimension = "pais_origem";
   } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+|as?\s+)?(?:(?:principais?|maiores?)\s+)?(?:produtores?|exportadores?|vinicolas?|bodegas?|fabricantes?)\b/.test(normalized)
     || /\bquem\s+(?:produz|fabrica|exporta)\b/.test(normalized)

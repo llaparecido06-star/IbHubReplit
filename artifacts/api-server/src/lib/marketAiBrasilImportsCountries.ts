@@ -1,0 +1,21 @@
+/** Shared origin vocabulary. A geographic origin is not an implicit company. */
+export const BRASIL_IMPORTS_COUNTRY_ALIASES: Record<string, string> = {
+  br: "BRASIL", brazil: "BRASIL", brasil: "BRASIL", brasileiro: "BRASIL", brasileiros: "BRASIL", brasileira: "BRASIL", brasileiras: "BRASIL",
+  eua: "ESTADOS UNIDOS", usa: "ESTADOS UNIDOS", us: "ESTADOS UNIDOS", "u.s.a": "ESTADOS UNIDOS", "u.s.a.": "ESTADOS UNIDOS", "estados unidos": "ESTADOS UNIDOS",
+  uk: "REINO UNIDO", inglaterra: "REINO UNIDO", "reino unido": "REINO UNIDO",
+  germany: "ALEMANHA", alemania: "ALEMANHA", alemanha: "ALEMANHA",
+  france: "FRANÇA", francia: "FRANÇA", franca: "FRANÇA", frances: "FRANÇA", franceses: "FRANÇA", francesa: "FRANÇA", francesas: "FRANÇA",
+  italy: "ITÁLIA", italia: "ITÁLIA", italiano: "ITÁLIA", italianos: "ITÁLIA", italiana: "ITÁLIA", italianas: "ITÁLIA",
+  spain: "ESPANHA", espana: "ESPANHA", espanha: "ESPANHA", espanhol: "ESPANHA", espanhois: "ESPANHA", espanhola: "ESPANHA", espanholas: "ESPANHA",
+  portugal: "PORTUGAL", portugues: "PORTUGAL", portugueses: "PORTUGAL", portuguesa: "PORTUGAL", portuguesas: "PORTUGAL", chile: "CHILE",
+  argentino: "ARGENTINA", argentinos: "ARGENTINA", argentina: "ARGENTINA", argentinas: "ARGENTINA",
+  chileno: "CHILE", chilenos: "CHILE", chilena: "CHILE", chilenas: "CHILE",
+  uruguay: "URUGUAI", uruguai: "URUGUAI", paraguay: "PARAGUAI", paraguai: "PARAGUAI",
+  mexico: "MÉXICO", peru: "PERU", colombia: "COLÔMBIA", ecuador: "EQUADOR", equador: "EQUADOR",
+  netherlands: "HOLANDA", holanda: "HOLANDA", "paises baixos": "HOLANDA",
+  switzerland: "SUÍÇA", suica: "SUÍÇA", japan: "JAPÃO", japao: "JAPÃO",
+  china: "CHINA", "africa do sul": "ÁFRICA DO SUL", australia: "AUSTRÁLIA",
+  "nova zelandia": "NOVA ZELÂNDIA", canada: "CANADÁ", russia: "RÚSSIA",
+  coreia: "COREIA DO SUL", "coreia do sul": "COREIA DO SUL",
+  "republica dominicana": "REPÚBLICA DOMINICANA",
+};
