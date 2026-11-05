@@ -9,6 +9,8 @@ O check de preço Retail deve resumir produto, fonte/período, filtros relevante
 
 **Why:** o usuário aprovou o resumo de preço mais claro e a remoção da duplicação de ações e avisos entre a mensagem e o quadro de botões.
 
+O usuário também confirmou o formato em um ranking Retail por segmentos após alterar a pesquisa para o último mês. Essa aprovação é da apresentação e da clareza do período, não uma auditoria independente das métricas entregues.
+
 **How to apply:** mantenha uma única explicação de custo e um conjunto de ações; preserve compatibilidade dos comandos e a restauração de confirmações anteriores. Recibos de rankings e comparações ainda precisam explicitar seus critérios próprios.
 
 Um assentimento informal a um esclarecimento não equivale à aprovação de uma pesquisa paga.
