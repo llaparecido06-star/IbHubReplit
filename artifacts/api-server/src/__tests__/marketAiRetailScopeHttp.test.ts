@@ -199,6 +199,112 @@ describe("Retail mandatory question check", () => {
       row(2, "ERRADO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO" })];
     state.proposed = { group_by: "marca" };
   };
+  it("queries source-equivalent alcohol-free labels without inventing a sparkling-only category", async () => {
+    state.rows = [
+      row(1, "ZERO_ESPUMANTE", 40, { CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "BRANCO SEM ALCOOL" }),
+      row(2, "ZERO_VINHO", 50, { CATEGORIA: "VINHO", "TIPO ESPUMANTE": "TINTO SEM ALCOOL" }),
+      row(3, "REGULAR_ALCOOL", 30, { CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "BRUT" }),
+    ];
+    state.proposed = { group_by: "marca", categoria: "ESPUMANTE", tipo_espumante: "ZERO ALCOOL",
+      marca: "ZERO ALCOOL", top_n: 15 };
+    const receipt = await rawAsk("Quais as principais marcas de zero alcool?");
+    expect(receipt.body.pending_confirmation).toBe(true);
+    expect(receipt.body.answer).toContain("sem álcool");
+    const call = state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0];
+    expect(call.sem_alcool).toBe(true);
+    expect(call.tipo_espumante).toBeUndefined();
+    expect(call.categoria).toBeUndefined();
+    expect(call.marca).toBeUndefined();
+    expect(state.credits).toBe(20);
+    const response = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(response.body.answer).toContain("ZERO_ESPUMANTE");
+    expect(response.body.answer).toContain("ZERO_VINHO");
+    expect(response.body.answer).not.toContain("REGULAR_ALCOOL");
+    expect(state.credits).toBe(19);
+  });
+  it("keeps zero alcohol on empty-result follow-ups and monthly revisions instead of returning unrelated manufacturers", async () => {
+    state.rows = [row(1, "REGULAR_ALCOOL", 30, { "TIPO ESPUMANTE": "BRUT" })];
+    state.monthlyRows = [monthlyRow(1, "MENSAL_ZERO", 40, {
+      "MÊS": "OUTUBRO", CATEGORIA: "ESPUMANTE", "TIPO ESPUMANTE": "ZERO ALCOOL",
+    }), monthlyRow(2, "MENSAL_REGULAR", 20, { "MÊS": "OUTUBRO", "TIPO ESPUMANTE": "MOSCATEL / DOCE" })];
+    state.proposed = { group_by: "marca", tipo_espumante: "ZERO ALCOOL" };
+    const first = await rawAsk("Quais as principais marcas de zero alcool?");
+    const empty = await rawAsk(first.body.suggestions[0], {}, tokens(first));
+    expect(empty.body.answer).toContain("NÃO ENCONTRADO");
+    expect(state.credits).toBe(20);
+    state.proposed = { group_by: "fabricante", top_n: 30, nac_imp: "Nacional" };
+    const similar = await rawAsk("Procure opções semelhantes que realmente existam nesta base.");
+    expect(similar.body.answer).toContain("manter o filtro sem álcool");
+    expect(similar.body.pending_confirmation).not.toBe(true);
+    expect(state.phase).toBe(0);
+    const latest = await rawAsk("ultimo mes Sem alcool");
+    expect(latest.body.pending_confirmation).toBe(true);
+    expect(latest.body.answer).toContain("10/2026");
+    const repeated = await rawAsk("Sem alcool");
+    expect(repeated.body.pending_confirmation).toBe(true);
+    expect(repeated.body.answer).toContain("10/2026");
+    const call = state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0];
+    expect(call).toMatchObject({ sem_alcool: true, group_by: "marca" });
+    expect(state.credits).toBe(20);
+    const result = await rawAsk(repeated.body.suggestions[0], {}, tokens(repeated));
+    expect(result.body.answer).toContain("MENSAL_ZERO");
+    expect(result.body.answer).not.toContain("MENSAL_REGULAR");
+    expect(state.credits).toBe(19);
+  });
+  it.each([false, true])("recognizes table wine, including a legacy catalog clarification (%s)", async legacy => {
+    const original = "Quais são principais vinhos de mesa no ultimo mes?";
+    state.rows = [row(1, "HISTORICO_MESA", 12, { "FINO / MESA": "Vinho de Mesa" })];
+    state.monthlyRows = [
+      monthlyRow(1, "MESA_DO_MES", 18, { "MÊS": "OUTUBRO", "FINO / MESA / SIDRA": "Vinho de Mesa" }),
+      monthlyRow(2, "FINO_DO_MES", 90, { "MÊS": "OUTUBRO", "FINO / MESA / SIDRA": "Vinho Fino" }),
+    ];
+    // Deliberately wrong provider interpretation must not override the class.
+    state.proposed = { group_by: "marca", marca: "MESA", fino_mesa: "Vinho Fino", top_n: 15 };
+    if (legacy) {
+      state.filtros._pendingRetailCatalog = {
+        question: "Vinho de Mesa é categoria",
+        choices: ["marca", "regiao", "doc", "uva"].map(field => ({ field, value: "MESA E CATEGORIA" })),
+      };
+      state.messages = [{ role: "user", content: original },
+        { role: "assistant", content: "Não identifiquei MESA..." },
+        { role: "user", content: "Vinho de Mesa é categoria" }];
+    }
+    const receipt = await rawAsk(legacy ? "Vinho de Mesa é categoria" : original);
+    expect(receipt.body.pending_confirmation).toBe(true);
+    expect(receipt.body.answer).toContain("10/2026");
+    expect(receipt.body.answer).toContain("Vinho de Mesa");
+    expect(receipt.body.answer).not.toContain("Não identifiquei");
+    expect(receipt.body.suggestions).toHaveLength(3);
+    const calls = state.filtros._pendingRetailConfirmation.plan.execution.tool_args;
+    expect(calls[0]).toMatchObject({ categoria: "VINHO", fino_mesa: "Vinho de Mesa" });
+    expect(calls[0].marca).toBeUndefined();
+    expect(state.queries.filter(query => query.columns === "*")).toHaveLength(0);
+    expect(state.credits).toBe(20);
+    const data = await rawAsk(receipt.body.suggestions[0], {}, tokens(receipt));
+    expect(data.status).toBe(200);
+    expect(data.body.answer).toContain("10/2026");
+    expect(data.body.answer).toContain("MESA_DO_MES");
+    expect(data.body.answer).not.toContain("FINO_DO_MES");
+    expect(data.body.answer).not.toContain("HISTORICO_MESA");
+    expect(state.credits).toBe(19);
+  });
+  it("changes fine wine to table wine without losing the monthly scope or other filters", async () => {
+    state.monthlyRows = [monthlyRow(1, "MESA_DO_MES", 18, {
+      "MÊS": "OUTUBRO", "FINO / MESA / SIDRA": "Vinho de Mesa",
+    })];
+    state.proposed = { group_by: "marca", fino_mesa: "Vinho Fino", top_n: 50 };
+    const fine = await rawAsk("Top 50 vinhos finos no ultimo mes");
+    expect(fine.body.pending_confirmation).toBe(true);
+    const previous = structuredClone(state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0]);
+    await rawAsk("Alterar pesquisa", {}, tokens(fine));
+    const mesa = await rawAsk("Vinho de Mesa é categoria");
+    expect(mesa.body.pending_confirmation).toBe(true);
+    expect(mesa.body.answer).toContain("10/2026");
+    expect(state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0])
+      .toEqual({ ...previous, fino_mesa: "Vinho de Mesa" });
+    expect(state.phase).toBe(0);
+    expect(state.credits).toBe(20);
+  });
   it("replays the reported sequence with one scope, retained month and explicit paid confirmation only", async () => {
     state.rows = [row(1, "HISTORICO", 22, { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO" })];
     state.monthlyRows = [monthlyRow(1, "MENSAL_BRANCO", 77, {

@@ -1,5 +1,7 @@
 import { retailDimensionText as norm } from "./marketAiRetailDimensions.js";
 import { RETAIL_MONTHLY_TABLE, type RetailPeriod } from "./marketAiRetailMonthly.js";
+import { isRetailWineClassEdit, retailWineClassification } from "./marketAiRetailScope.js";
+import { retailAlcoholQuestion } from "./marketAiRetailAlcohol.js";
 
 export const RETAIL_CATALOG_FIELDS = {
   marca: { column: "MARCA", monthly: "Marca SKU", label: "Marca" },
@@ -33,7 +35,7 @@ const contains = (text: string, value: string) => ` ${text} `.includes(` ${value
 /** Discover only untyped named clauses. Generic rankings and already typed
  * physical filters keep their existing execution and partial-source policy. */
 export function retailQuestionNeedsCatalog(question: string): boolean {
-  const q = norm(question);
+  const q = norm(retailAlcoholQuestion(retailWineClassification(question).catalogQuestion).catalogQuestion);
   const clauses = [...q.matchAll(/\b(?:SKUS?|ROTULOS?|PRODUTOS?|VINHOS?|MARCAS?|FABRICANTES?|PRECO MEDIO)\s+(?:DE|DA|DO)\s+(.+?)(?=\s+(?:EM|NO|NA|COM|ENTRE|ATE|ACIMA|ABAIXO|POR)\b|$)/g)]
     .map(match => match[1]);
   if (/^(?:E|AGORA|APENAS|SOMENTE)\s+/.test(q)) clauses.push(q.replace(/^\S+\s+/, ""));
@@ -87,7 +89,7 @@ export async function readRetailCatalog(db: any, selection: {
 export function resolveRetailCatalog(question: string, entries: RetailCatalogEntry[],
   explicit: Record<string, any> = {}, knownTerms: string[] = [],
   aliases: RetailVerifiedAlias[] = verifiedAliases): RetailCatalogResolution {
-  const q = norm(question);
+  const q = norm(retailAlcoholQuestion(retailWineClassification(question).catalogQuestion).catalogQuestion);
   const explicitFields = fields.filter(field => Boolean(explicit[field]));
   const filters: RetailCatalogResolution["filters"] = Object.fromEntries(
     explicitFields.map(field => [field, String(explicit[field])]));
@@ -165,4 +167,20 @@ export function retailCatalogChoiceQuestion(pending: {
   if (selected.length !== 1) return;
   const choice = selected[0];
   return `${pending.question}; ${RETAIL_CATALOG_FIELDS[choice.field].label}: ${choice.value}`;
+}
+
+/** Repair an old classification-as-name clarification without losing the
+ * original time request. Only a short explicit class correction can do this.
+ */
+export function retailCatalogWineClassQuestion(pending: { question: string } | undefined,
+  answer: string, history: ReadonlyArray<{ role: string; content?: unknown }>): string | undefined {
+  if (!pending?.question || !isRetailWineClassEdit(answer)) return;
+  const kind = retailWineClassification(answer).kind;
+  if (!kind) return;
+  const candidates = [...history].reverse().flatMap(message =>
+    message.role === "user" && typeof message.content === "string" ? [message.content] : []).slice(0, 4);
+  const base = [pending.question, ...candidates].find(question =>
+    retailWineClassification(question).kind === kind
+      && /\b(?:quais|principais|ranking|pre[cç]o|top)\b/i.test(question)) ?? pending.question;
+  return `${base}; classificação: ${kind}`;
 }

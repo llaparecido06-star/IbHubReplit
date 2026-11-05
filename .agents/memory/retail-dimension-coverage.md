@@ -24,6 +24,12 @@ estilo nem demonstra açúcar ou álcool de cada SKU.
 **How to apply:** Preservar os rótulos completos, avisar que grupos não podem
 ser separados e não comparar as classificações como se fossem idênticas.
 
+“Zero álcool” e “sem álcool” expressam a mesma restrição analítica quando a fonte declara essa condição. Os arquivos fornecidos usam ZERO ALCOOL na mensal e classificações com cor + SEM ALCOOL no consolidado. A coluna chamada TIPO ESPUMANTE também contém classificações de vinhos; seu nome não autoriza limitar toda consulta sem álcool a espumantes.
+
+**Why:** reutilizar literalmente a classificação mensal no consolidado produziu uma ausência falsa; depois, uma sugestão de semelhantes abandonou o filtro e retomou fabricantes de outra pesquisa.
+
+**How to apply:** confira a classificação física em cada fonte/período, sem inferir álcool por marca, descrição, açúcar ou estilo genérico. Preserve o filtro em edições e resultados vazios; pedir alternativas não autoriza removê-lo silenciosamente nem trocar de dimensão. Não interprete uma classificação agrupada com estilos alcoólicos como prova de que todo o grupo é sem álcool.
+
 Valores de filtros cadastrais explicitamente identificados pelo usuário devem
 ser preservados antes da interpretação, inclusive quando parecem erros de
 digitação de palavras analíticas.
@@ -51,3 +57,9 @@ classificação para filtrar registros da fonte principal. Preservar a escolha
 temporal durante esclarecimentos e não cobrar pela descoberta cadastral.
 Heurísticas comerciais legadas não contam como campos explícitos e devem ceder
 à escolha cadastral, inclusive quando já expandiram um alias para outro nome.
+
+O usuário chama “vinho de mesa” de categoria. Essa expressão descreve a classificação do vinho; não é uma solicitação para escolher marca, região, DOC ou uva.
+
+**Why:** pedir um desses campos após essa expressão criou um ciclo em que até a correção “Vinho de Mesa é categoria” foi tratada como um nome desconhecido.
+
+**How to apply:** aceite esse vocabulário sem exigir terminologia técnica do usuário e preserve o pedido temporal durante o esclarecimento. Isso não autoriza descartar um nome comercial homônimo que tenha sido pedido explicitamente.

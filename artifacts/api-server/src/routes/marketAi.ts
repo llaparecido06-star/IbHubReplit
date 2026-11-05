@@ -25,12 +25,13 @@ import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, matchesRetailType, retailTypeQueryPattern, validateRetailScopeConstraints, validateRetailScopeExecution, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import { deduplicateRetailCalls, materializeRetailEdit } from "../lib/marketAiRetailEdits.js";
-import { retailBeverageCategory, retailCategoryQueryPattern } from "../lib/marketAiRetailCategories.js";
+import { isRetailAlcoholFreeRequest } from "../lib/marketAiRetailAlcohol.js";
+import { retailBeverageCategory, retailCategoryQueryPattern, explicitRetailCategory } from "../lib/marketAiRetailCategories.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery, isRetailLatestPriceRevision } from "../lib/marketAiRetailMonthly.js";
 import { compareRetailMonthlyPrices, retailMonthlyComparisonUnsupported } from "../lib/marketAiRetailMonthlyComparison.js";
-import { readRetailCatalog, resolveRetailCatalog, applyRetailCatalogResolution, retailCatalogChoiceQuestion,
+import { readRetailCatalog, resolveRetailCatalog, applyRetailCatalogResolution, retailCatalogChoiceQuestion, retailCatalogWineClassQuestion,
   retailQuestionNeedsCatalog, RETAIL_CATALOG_FIELDS, type RetailCatalogResolution } from "../lib/marketAiRetailCatalog.js";
 import { RETAIL_NEW_DIMENSIONS, retailDimensionText, retailDimensionCoverage, retailProductDimensionDetails, retailStyleClassificationNote } from "../lib/marketAiRetailDimensions.js";
 import { RetailConfirmationNeeded, newRetailConfirmation, parseRetailConfirmation,
@@ -3671,6 +3672,11 @@ export function finalizeRetailToolCall(
   const inherited = inheritRetailScope(toolName, toolArgs, sourceQuestion ?? "", previousPlan);
   toolName = inherited.name;
   const args = inherited.args;
+  if (isRetailAlcoholFreeRequest(sourceQuestion ?? "") && inherited.preserveOrder === undefined
+    && !explicitRetailCategory(sourceQuestion ?? "") && !/\bvinhos?\b/i.test(sourceQuestion ?? "")) {
+    // A style column shared with still wines does not imply ESPUMANTE.
+    delete args.categoria;
+  }
   for (const key of Object.keys(args)) if (key.startsWith("_")) delete args[key];
   delete args.product_offset; // Pagination is derived only from the saved server plan.
   applyRetailQuestionConstraints(args, sourceQuestion);
@@ -10555,7 +10561,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
       const pendingRetailCatalog = retailStoredFilters._pendingRetailCatalog;
       const chosenCatalogQuestion = !approvedRetail
-        ? retailCatalogChoiceQuestion(pendingRetailCatalog, question) : undefined;
+        ? retailCatalogChoiceQuestion(pendingRetailCatalog, question)
+          ?? retailCatalogWineClassQuestion(pendingRetailCatalog, question, history) : undefined;
       if (chosenCatalogQuestion) question = chosenCatalogQuestion;
       const saveRetailCatalogPending = async (pending: unknown) => {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -10595,6 +10602,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
       const scopeEdit = !approvedRetail ? materializeRetailEdit(question, previousRetailPlan) : null;
+      if (!approvedRetail && /^procure op[cç][oõ]es semelhantes que realmente existam nesta base[.!?]*$/i.test(question.trim())
+        && retailHistoryCalls(previousRetailPlan).some(call => call.sem_alcool === true)) {
+        const answer = "Vou manter o filtro sem álcool. Informe qual período, categoria ou outro filtro deseja alterar; não substituirei esta pesquisa por fabricantes ou produtos sem essa classificação. Este esclarecimento não consome crédito.";
+        await writeRetailPending(null);
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, persistedQuestion, answer);
+        res.json({ answer, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
       const latestFollowUp = isRetailLatestQuestion(question)
         || Boolean(previousRetailPlan && isRetailLatestPriceRevision(question));
       const remainingFollowUp = isRetailRemainingQuestion(question);

@@ -1,5 +1,6 @@
-import { applyRetailScopeConstraints } from "./marketAiRetailScope.js";
+import { applyRetailScopeConstraints, isRetailWineClassEdit } from "./marketAiRetailScope.js";
 import { retailHistoryCalls } from "./marketAiRetailHistory.js";
+import { isRetailAlcoholEdit } from "./marketAiRetailAlcohol.js";
 
 type Call = Record<string, any>;
 type Edit = { kind: "period" | "filter" | "limit" | "metric"; limit?: number };
@@ -11,6 +12,8 @@ const norm = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g,
  */
 export function retailScopeEdit(question: string): Edit | null {
   const q = norm(question);
+  if (isRetailWineClassEdit(question)) return { kind: "filter" };
+  if (isRetailAlcoholEdit(question)) return { kind: "filter" };
   const limit = q.match(/^(?:TOP\s*|(?:MOSTRAR|EXIBIR|QUERO)\s+)?(\d{1,2})(?:\s+(?:NO\s+)?RANKING|\s+(?:RESULTADOS|ITENS|SKUS|PRODUTOS))?$/)
     ?? q.match(/^(?:RESULTADO:\s*)?RANKING(?:\s+POR\s+SEGMENTOS)?\s*[·:]?\s*(\d{1,2})$/);
   if (limit && Number(limit[1]) >= 1 && Number(limit[1]) <= 50) {
@@ -68,10 +71,18 @@ export function materializeRetailEdit(question: string, previous: unknown): (Edi
   if (edit.kind === "limit" && /\bPOR SEGMENTOS\b/.test(norm(question))
     && calls.some(call => call.group_by !== "segmento")) return null;
   for (const call of calls) {
+    const previousClassScope = isRetailWineClassEdit(question) || isRetailAlcoholEdit(question) ? structuredClone(call) : null;
     // Only new turns lose pagination; frozen confirmations are never mutated.
     delete call.product_offset;
     if (edit.kind !== "period") {
       applyRetailScopeConstraints(call, question.replace(/\b(tipo|cor)\s*:\s*/gi, "$1 "));
+    }
+    if (previousClassScope) {
+      // A frozen named filter is not a fresh model guess of the word MESA.
+      // A class-only edit must not remove it or a still-wine constraint.
+      for (const key of ["marca", "fabricante", "descricao", "regiao", "doc", "uva", "vinho_tranquilo"]) {
+        if (previousClassScope[key] !== undefined) call[key] = previousClassScope[key];
+      }
     }
     if (edit.limit) {
       if (call.tool === "search_retail_products") { call.limit = edit.limit; delete call.top_n; }

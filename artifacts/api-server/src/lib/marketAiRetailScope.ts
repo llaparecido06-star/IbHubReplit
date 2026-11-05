@@ -1,9 +1,31 @@
 import { explicitRetailCategory, retailBeverageCategory } from "./marketAiRetailCategories.js";
 import { applyRetailNewDimensionConstraints, formatRetailNewScope, matchesRetailNewDimensions } from "./marketAiRetailDimensions.js";
+import { isRetailAlcoholFreeRequest, retailAlcoholFreeLabel, retailAlcoholQuestion } from "./marketAiRetailAlcohol.js";
 
 type Args = Record<string, any>;
 const norm = (value: unknown) => String(value ?? "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+
+/** Physical wine classification is not a named brand/region/grape. Protect
+ * explicitly named fields while masking only analytical classification spans.
+ */
+export function retailWineClassification(question: string): {
+  kind?: "Vinho Fino" | "Vinho de Mesa"; catalogQuestion: string;
+} {
+  const q = norm(question);
+  const kinds = new Set<"Vinho Fino" | "Vinho de Mesa">();
+  const catalogQuestion = q.replace(/\bVINHOS?\s+(?:TRANQUILOS?\s+)?(?:(?:DE\s+)?MESA|FINOS?)\b/g,
+    (match: string, offset: number) => {
+      if (/\b(?:MARCA|FABRICANTE|EMPRESA|REGIAO|DOC|UVA|DESCRICAO)\s*(?::|=|DE|DA|DO)?\s*["“']?\s*$/.test(q.slice(0, offset))) return match;
+      kinds.add(/\bMESA$/.test(match) ? "Vinho de Mesa" : "Vinho Fino");
+      return "VINHO";
+    });
+  return { kind: kinds.size === 1 ? [...kinds][0] : undefined, catalogQuestion };
+}
+
+export function isRetailWineClassEdit(question: string): boolean {
+  return /^VINHOS?\s+(?:TRANQUILOS?\s+)?(?:(?:DE\s+)?MESA|FINOS?)(?:\s+E\s+(?:UMA?\s+)?(?:CATEGORIA|CLASSIFICACAO))?[.!?]*$/.test(norm(question));
+}
 
 /** Physical Retail snapshots use both prefixed colors and color/style labels.
  * Never infer color from a product description (or from BORDO/OUTROS).
@@ -114,7 +136,9 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
   }
   const size = q.match(/\b(\d{2,4})\s*ML\b/);
   if (size) args.tam_garrafa = Number(size[1]);
-  const fine = /\bVINHOS?\s+(?:TRANQUILOS?\s+)?FINOS?\b/.test(q);
+  const classification = retailWineClassification(question);
+  const fine = classification.kind === "Vinho Fino";
+  const tableWine = classification.kind === "Vinho de Mesa";
   const still = /\b(?:VINHOS?\s+(?:FINOS?\s+)?TRANQUILOS?|TRANQUILOS?\s+FINOS?)\b/.test(q);
   const category = explicitRetailCategory(question);
   if (category) {
@@ -123,11 +147,19 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
     if (!fine) delete args.fino_mesa;
     if (["SIDRA", "FILTRADO", "FRISANTE"].includes(category)
       && !explicitRetailColors(question).length) delete args.tipo;
-  } else if (fine || still || /\bAPENAS\s+VINHOS?\b/.test(q)) {
+  } else if (fine || tableWine || still || /\bAPENAS\s+VINHOS?\b/.test(q)) {
     args.categoria = "VINHO";
     if (still) args.vinho_tranquilo = true;
   }
-  if (fine) args.fino_mesa = "Vinho Fino";
+  if (classification.kind) {
+    args.fino_mesa = classification.kind;
+    const aliases = tableWine ? ["MESA", "VINHO DE MESA", "MESA E CATEGORIA", "MESA E CLASSIFICACAO"]
+      : ["FINO", "FINOS", "VINHO FINO"];
+    for (const field of ["marca", "fabricante", "descricao", "regiao", "doc", "uva"]) {
+      const value = norm(args[field]);
+      if (aliases.includes(value) && !new RegExp(`\\b${value}\\b`).test(classification.catalogQuestion)) delete args[field];
+    }
+  }
   const colors = explicitRetailColors(question);
   if (colors.length === 1) {
     if (/\bVINHOS?\b/.test(q) && !category) args.categoria = "VINHO";
@@ -161,12 +193,27 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
     if (args.order_by != null) args.order_by = "value_desc";
     else args.rank_by = "value";
   }
+  const categoryBeforeDimensions = args.categoria;
   applyRetailNewDimensionConstraints(args, question);
+  if (isRetailAlcoholFreeRequest(question)) {
+    args.sem_alcool = true;
+    // ZERO ALCOOL (monthly) and BRANCO/TINTO/ROSE SEM ALCOOL
+    // (consolidated) are one semantic constraint, not one literal style.
+    if (retailAlcoholFreeLabel(args.tipo_espumante)) {
+      delete args.tipo_espumante;
+      if (!categoryBeforeDimensions && !explicitRetailCategory(question)) delete args.categoria;
+    }
+    const namedQuestion = norm(retailAlcoholQuestion(question).catalogQuestion);
+    for (const field of ["marca", "fabricante", "descricao", "regiao", "doc", "uva"]) {
+      if (retailAlcoholFreeLabel(args[field]) && !namedQuestion.includes(norm(args[field]))) delete args[field];
+    }
+    if (/\bVINHOS?\b/.test(q) && !explicitRetailCategory(question)) args.categoria = "VINHO";
+  }
 }
 
 const scopeKeys = ["preco_min", "preco_max", "preco_min_exclusivo", "preco_max_exclusivo", "segmento",
   "categoria", "tipo", "vinho_tranquilo", "fino_mesa", "tam_garrafa", "pais_origem", "nac_imp", "marca", "fabricante", "descricao", "codigo_barra", "exclude_entities",
-  "regiao", "doc", "uva", "tipo_espumante", "formato_embalagem"];
+  "regiao", "doc", "uva", "tipo_espumante", "formato_embalagem", "sem_alcool"];
 const checkedKeys = [...scopeKeys, "rank_by", "order_by", "group_by", "top_n", "limit", "result_kind"];
 
 /** Pre-dispatch semantic check, independent of model claims or answer prose. */
@@ -251,6 +298,7 @@ export function retailHasExplicitVolume(question: string): boolean {
 
 /** Apply the same row-level scope before aggregation, denominator calculation or SKU ranking. */
 export function matchesRetailScope(row: Args, args: Args): boolean {
+  if (args.sem_alcool === true && !retailAlcoholFreeLabel(row["TIPO ESPUMANTE"])) return false;
   if (!matchesRetailNewDimensions(row, args)) return false;
   // Source numbers follow the existing Retail SQL/parser semantics: a dot
   // alone is a decimal separator; only comma-bearing values remove thousands.
@@ -290,6 +338,7 @@ export function matchesRetailScope(row: Args, args: Args): boolean {
 export function formatRetailScopeDetails(args: Args): string {
   const parts = [
     ...formatRetailNewScope(args),
+    args.sem_alcool === true ? "sem álcool (classificação informada pela fonte)" : "",
     args.categoria ? `categoria: ${args.categoria}` : "",
     args.tipo ? `cor/tipo: ${args.tipo}` : "",
     args.nac_imp ? `origem comercial: ${args.nac_imp}` : "",

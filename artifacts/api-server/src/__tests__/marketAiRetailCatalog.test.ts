@@ -1,12 +1,39 @@
 import { describe, expect, it, vi } from "vitest";
 import { applyRetailCatalogResolution, readRetailCatalog, resolveRetailCatalog,
-  retailCatalogChoiceQuestion, retailQuestionNeedsCatalog, type RetailCatalogEntry } from "../lib/marketAiRetailCatalog.js";
+  retailCatalogChoiceQuestion, retailCatalogWineClassQuestion, retailQuestionNeedsCatalog, type RetailCatalogEntry } from "../lib/marketAiRetailCatalog.js";
 import { applyRetailScopeConstraints } from "../lib/marketAiRetailScope.js";
 
 const entry = (field: RetailCatalogEntry["field"], value: string, source = "SCANTECH"): RetailCatalogEntry =>
   ({ field, value, source, period: "consolidated" });
 const catalog = [entry("regiao", "BORDEAUX"), entry("uva", "CARMÉNÈRE"), entry("doc", "São Émilion")];
 describe("Retail physical catalog resolution (offline fixtures)", () => {
+  it.each(["Quais são principais vinhos de mesa no ultimo mes?", "Vinho de Mesa é categoria",
+    "Quais os principais vinhos finos?", "Vinhos de mesa brancos nacionais"])(
+    "does not interpret an analytical wine classification as a name: %s", question => {
+      expect(retailQuestionNeedsCatalog(question)).toBe(false);
+      expect(resolveRetailCatalog(question, [entry("marca", "MESA"), entry("regiao", "MESA")]))
+        .toEqual({ filters: {}, choices: [] });
+    });
+  it("retains named brands alongside the classification", () => {
+    const args: Record<string, any> = { marca: "MESA", fino_mesa: "Vinho Fino" };
+    applyRetailScopeConstraints(args, "Vinhos de mesa da marca Mesa");
+    expect(args).toMatchObject({ categoria: "VINHO", fino_mesa: "Vinho de Mesa", marca: "MESA" });
+    const branded: Record<string, any> = { marca: "Vinho de Mesa" };
+    applyRetailScopeConstraints(branded, "Marca: Vinho de Mesa");
+    expect(branded.fino_mesa).toBeUndefined();
+    expect(resolveRetailCatalog("Marca: MESA", [entry("marca", "MESA")]).filters.marca).toBe("MESA");
+  });
+  it("recovers the original monthly question from a legacy clarification loop", () => {
+    const recovered = retailCatalogWineClassQuestion({ question: "Vinho de Mesa é categoria" },
+      "Vinho de Mesa é categoria", [
+        { role: "user", content: "Quais os principais vinhos de mesa no último mês?" },
+        { role: "assistant", content: "Não identifiquei MESA..." },
+        { role: "user", content: "Vinho de Mesa é categoria" },
+      ]);
+    expect(recovered).toContain("último mês");
+    expect(recovered).toContain("classificação: Vinho de Mesa");
+    expect(retailCatalogWineClassQuestion({ question: "Vinhos de Mesa" }, "Marca: MESA", [])).toBeUndefined();
+  });
   it("discovers named clauses without forcing catalog reads on generic rankings or metric continuations", () => {
     for (const question of ["SKUs de Bordeaux", "Quais marcas de Carménère?", "E Bordeaux?"]) {
       expect(retailQuestionNeedsCatalog(question)).toBe(true);

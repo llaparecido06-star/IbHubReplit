@@ -9,6 +9,13 @@ const previous = {
       order_by: "volume_desc", pais_origem: "BRASIL", uva: "MOSCATO", tam_garrafa: 750 }] },
 };
 describe("Retail bounded field edits", () => {
+  it("retains a verified brand Mesa and still-wine filter during a class-only correction", () => {
+    const base = structuredClone(previous) as any;
+    base.execution.tool_args[0] = { ...base.execution.tool_args[0], categoria: "VINHO",
+      marca: "MESA", vinho_tranquilo: true, fino_mesa: "Vinho Fino" };
+    expect(materializeRetailEdit("Vinho de Mesa é categoria", base)?.calls[0])
+      .toEqual({ ...base.execution.tool_args[0], fino_mesa: "Vinho de Mesa" });
+  });
   it.each(["tipo branco", "cor: branco", "brancos", "50 ranking",
     "por valor", "nacionais", "750ml"])("inherits the monthly period for %s", question => {
     expect(selectRetailTemporalSource(question, previous)).toMatchObject({ source: "monthly", year: 2026, month: 10 });
