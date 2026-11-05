@@ -25,6 +25,15 @@ mesmos agrupamentos calculados diretamente do arquivo de origem.
 
 ## Integridade na exportação de planilhas
 
+A entrega consolidada de 24 meses padronizada com a mensal, enviada em
+05/11/2026, foi identificada pelo responsável como SCANTECH.
+
+**Why:** O arquivo não inclui a coluna de origem; a atribuição veio de
+confirmação explícita, não de inferência pelos produtos.
+
+**How to apply:** Preserve a proveniência SCANTECH nessa entrega e não remova
+o conjunto VAREJO por supor que ele também foi substituído.
+
 Exija códigos de barras exportados como texto com todos os dígitos. Notação
 científica com poucos algarismos significativos pode já ter destruído a
 identidade no CSV; não reconstrua códigos por marca, descrição ou preenchimento.
