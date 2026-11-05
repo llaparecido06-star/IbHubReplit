@@ -5,6 +5,21 @@ description: App Store anti-steering decision — iOS must never show external p
 
 # iOS follows the reader-app model (no IAP, no steering)
 
+## Historical policy — superseded
+
+The reader-only decision below is historical, not the current iOS purchase
+policy. iOS now has RevenueCat in-app purchases; consult the current store
+configuration and [purchase verification policy](revenuecat-iap-architecture.md).
+Do not restore a blanket ban on iOS purchases based on this historical note.
+
+**Why:** Preserving an earlier App Store rejection as if it were the current
+commercial decision would incorrectly disable the subsequently adopted IAP flow.
+
+**How to apply:** Keep the rejection details as context for external-purchase
+steering, not as instructions to remove supported Apple in-app purchases.
+
+## Original decision
+
 **Rule:** On iOS (`Platform.OS === "ios"`), the app must never show: purchase buttons, plan/credit prices, discount badges, billing toggles, or ANY text directing users to the website ("acesse ibhub.com.br", "no seu navegador", etc.). Only neutral phrasing is allowed: "Não é possível assinar/comprar pelo aplicativo."
 
 **Why:** Apple rejected v1.0 build 33 (July 2026) under Guideline 3.1.1 on the Brazil storefront — the External Purchase Link entitlement only exists for the US storefront, so even informational "buy on our site" texts are violations. The owner explicitly chose to remove steering (Spotify/Netflix model) instead of implementing IAP/RevenueCat, to avoid Apple's 15–30% commission.
