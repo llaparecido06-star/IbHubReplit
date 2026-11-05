@@ -1,4 +1,5 @@
 import { RetailRowQuery, type RetailRow } from "./retailRowQuery.js";
+import type { RetailComparisonPeriod, RetailComparisonSnapshot } from "./marketAiRetailMonthlyComparison.js";
 
 export const RETAIL_MONTHLY_TABLE = "market_ai_brasil_retail_mensal";
 const MONTH_ALIASES = [
@@ -25,7 +26,22 @@ export type RetailPeriod = { year: number; month: number; labels: string[] };
 import { isRetailLatestQuestion } from "./marketAiRetailHistory.js";
 import { isRetailRemainingQuestion } from "./marketAiRetailPagination.js";
 
-export type RetailTemporalSelection = { source: "monthly" | "consolidated"; year?: number; month?: number; comparison: boolean };
+export type RetailTemporalSelection = { source: "monthly" | "consolidated"; year?: number; month?: number; comparison: boolean; comparisonPeriods?: RetailComparisonPeriod[] };
+/** Two explicit month/year observations, never a synthetic 24-month series. */
+export function retailComparisonPeriods(question: string): RetailComparisonPeriod[] {
+  const q = normalize(question);
+  const tokens = [...q.matchAll(/\b(20\d{2})-(0?[1-9]|1[0-2])\b|\b(0?[1-9]|1[0-2])[/-](20\d{2})\b/g)]
+    .map(m => ({ index: m.index!, year: Number(m[1] ?? m[4]), month: Number(m[2] ?? m[3]) }));
+  const allNames = MONTH_ALIASES.flat().join("|");
+  const named = [...q.matchAll(new RegExp(`\\b(${allNames})\\b(?:\\s+(?:DE\\s+)?(20\\d{2}))?`, "g"))];
+  const sharedYear = named.map(m => Number(m[2])).find(Number.isFinite)
+    ?? Number(q.match(/\b(?:ANO|YEAR|ANNEE|ANNO)\s+(20\d{2})\b/)?.[1]);
+  for (const m of named) tokens.push({ index: m.index!, year: Number(m[2]) || sharedYear, month: retailMonth(m[1]) });
+  const periods = tokens.sort((a, b) => a.index - b.index).map(({ year, month }) => ({ year, month }));
+  if (periods.length !== 2 || periods.some(p => !Number.isInteger(p.year))
+    || periods[0].year === periods[1].year && periods[0].month === periods[1].month) return [];
+  return periods.sort((a, b) => a.year - b.year || a.month - b.month);
+}
 export function selectRetailTemporalSource(question: string, previous?: unknown): RetailTemporalSelection {
   const q = normalize(question);
   const consolidated = /\b(?:CONSOLIDAD[OA]|CONSOLIDATED|CONSOLIDE|CONSOLIDAT[OA]|BASE MAE|BASE MADRE|MOTHER BASE|24 (?:MESES|MONTHS|MOIS|MESI))\b/.test(q);
@@ -51,6 +67,9 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
   const explicitLatest = isRetailLatestQuestion(question)
     || /\b(?:ATUAL|ATUAIS|ULTIMO MES|ULTIMA BASE|ULTIMOS PRECOS|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
   const inherited = !consolidated && inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;
+  const explicitComparisonPeriods = retailComparisonPeriods(question);
+  const comparisonPeriods = explicitComparisonPeriods.length
+    ? explicitComparisonPeriods : inherited?.comparison_periods ?? [];
   return {
     source: consolidated ? "consolidated"
       : explicitLatest || explicitMonthly || month || numeric || iso || years.length ? "monthly"
@@ -59,8 +78,9 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
     month: numeric ? Number(numeric[1]) : iso ? Number(iso[2]) : month || inherited?.period?.month || undefined,
     comparison: /\b(?:MES A MES|ANO A ANO|EVOLUCAO|VARIACAO MENSAL|COMPAR\w*.*(?:MESES|ANOS)|MONTH OVER MONTH|YEAR OVER YEAR|EVOLUTION|MONTHLY CHANGE|MESE SU MESE|ANNO SU ANNO)\b/.test(q)
       || !consolidated && /\b(?:ULTIMOS?|LAST|DERNIERS?|ULTIMI) \d+ (?:MESES|MONTHS|MOIS|MESI)\b/.test(q)
-      || new Set(years).size > 1 || namedMonths.length > 1
+      || new Set(years).size > 1 || namedMonths.length > 1 || comparisonPeriods.length === 2
       || /^(?:COMPARE|COMPARAR|COMPARATIVO)\s+20\d{2}\s+(?:E|VS|VERSUS|A)\s+20\d{2}\b/.test(q),
+    ...(comparisonPeriods.length ? { comparisonPeriods } : {}),
   };
 }
 
@@ -79,6 +99,14 @@ export function normalizeMonthlyRetailRows(raw: RetailRow[], period: RetailPerio
       c9l = monthlyNumber(row.CX9L), value = monthlyNumber(row.FATURAMENTO);
     if (![ml, price, bottles, litres, c9l, value].every(Number.isFinite) || ml <= 0 || price <= 0
       || Math.min(bottles, litres, c9l, value) < 0) throw new Error("monthly_numeric");
+    return monthlyRetailReadRow(row, index);
+  });
+}
+function monthlyRetailReadRow(row: RetailRow, index: number): RetailRow {
+    const ean = String(row["Código Barras SKU"] ?? "").trim();
+    const ml = monthlyNumber(row["TAM. EMBALAGEM (ML)"]), price = monthlyNumber(row["PREÇO"]);
+    const bottles = monthlyNumber(row.GARRAFAS), litres = monthlyNumber(row.LITROS),
+      c9l = monthlyNumber(row.CX9L), value = monthlyNumber(row.FATURAMENTO);
     const origin = normalize(row["NACIONAL / IMPORTADO"]);
     const color = normalize(row.TIPO);
     return {
@@ -96,7 +124,6 @@ export function normalizeMonthlyRetailRows(raw: RetailRow[], period: RetailPerio
       "PRECO RETAIL": price, "PRECO POR LITRO": price / (ml / 1000),
       GARRAFAS: bottles, "LITROS TOTAIS": litres, CX9L: c9l, "FATURAMENTO TOTAL": value,
     };
-  });
 }
 const missing = (v: unknown) => ["", "-", "0", "OUTROS", "NAO INFORMADO", "NAO APLICADO"].includes(normalize(v));
 
@@ -191,6 +218,8 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
     fallback: selection.source === "consolidated" || isRetailLatestQuestion(question) ? "none" : "consolidated_on_empty_only",
     complement: "metadata_only_exact_identity",
     merge_periods: false, historical_period: "24_months_consolidated_no_monthly_detail",
+    ...(selection.comparison ? { comparison_periods: selection.comparisonPeriods ?? [], fallback: "none",
+      comparison: "matched_individual_bottle_prices", preferred: "monthly", primary_table: RETAIL_MONTHLY_TABLE } : {}),
   };
   const load = async () => {
     const raw: RetailRow[] = [];
@@ -220,16 +249,82 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
     return { rows, complement, metadataUnavailable };
   };
   const attempts: RetailTemporalAttempt[] = [];
+  let comparisonPeriodsSnapshot: Promise<RetailPeriod[]> | undefined;
+  const discoverComparisonPeriods = async (): Promise<RetailPeriod[]> => {
+    const periods: RetailPeriod[] = [];
+    const yearLabels = new Map<number, Set<string>>();
+    for (const requested of selection.comparisonPeriods ?? []) {
+      if (!yearLabels.has(requested.year)) {
+        const labels = new Set<string>();
+        for (let offset = 0; ; offset += 1000) {
+          if (offset >= 100_000) throw new Error("monthly_period_limit");
+          const page = await read(db.from(RETAIL_MONTHLY_TABLE).select('"MÊS"').eq("ANO", requested.year)
+            .order("Código Barras SKU", { ascending: true }).range(offset, offset + 999));
+          for (const row of page) labels.add(String(row["MÊS"]));
+          if (page.length < 1000) break;
+        }
+        yearLabels.set(requested.year, labels);
+      }
+      periods.push({ ...requested, labels: [...yearLabels.get(requested.year)!]
+        .filter(value => retailMonth(value) === requested.month).sort() });
+    }
+    return periods;
+  };
+  let comparisonSnapshot: Promise<RetailComparisonSnapshot[]> | undefined;
+  const loadComparison = async () => {
+    const snapshots: RetailComparisonSnapshot[] = [];
+    const periods = await (comparisonPeriodsSnapshot ??= discoverComparisonPeriods());
+    for (const requested of periods) {
+      const rows: RetailRow[] = [];
+      if (requested.labels.length) for (let offset = 0; ; offset += 1000) {
+        if (offset >= 50_000) throw new Error("monthly_snapshot_limit");
+        // Complete period evidence, never hidden behind product/brand filters.
+        const page = await read(db.from(RETAIL_MONTHLY_TABLE).select("*").eq("ANO", requested.year)
+          .in("MÊS", requested.labels)
+          .order("Código Barras SKU", { ascending: true }).range(offset, offset + 999));
+        for (const raw of page) {
+          if (Number(raw.ANO) !== requested.year || retailMonth(raw["MÊS"]) !== requested.month) throw new Error("period_mismatch");
+          let mapped: RetailRow;
+          try { mapped = normalizeMonthlyRetailRows([raw], { ...requested, labels: [] })[0]; }
+          catch {
+            // Retain the physical metadata so bad prices cannot disappear from
+            // coverage merely because the caller filtered by brand or region.
+            mapped = monthlyRetailReadRow(raw, 0);
+            mapped._comparisonInvalid = true;
+          }
+          rows.push({ ...mapped, _monthlyProvenance: raw.FONTE ?? RETAIL_MONTHLY_TABLE });
+        }
+        if (page.length < 1000) break;
+      }
+      snapshots.push({ period: {year:requested.year,month:requested.month}, rows });
+    }
+    return snapshots;
+  };
   let catalogPreferredAbsent = false;
   return {
     policy, selection, period, attempts,
+    comparisonCatalogPeriods: () => comparisonPeriodsSnapshot ??= discoverComparisonPeriods(),
     // A complete physical catalog may prove the named scope is absent before
     // the price read. Preserve empty-only fallback without applying a name
     // classified in the historical source to the monthly source.
     markCatalogPreferredAbsent() { catalogPreferredAbsent = true; },
     close() { clearTimeout(timer); },
     async execute(args: Record<string, any>, block: number, run: (args: any) => Promise<string>) {
-      if (selection.comparison) return "ℹ️ NÃO ENCONTRADO NA BASE. Comparações mensais/anuais exigem séries mensais próprias; o consolidado de 24 meses não substitui esses períodos. Esta etapa ainda não executa comparações temporais e não consome crédito.";
+      if (selection.comparison) {
+        if (selection.source === "consolidated" || selection.comparisonPeriods?.length !== 2) {
+          return "ℹ️ NÃO ENCONTRADO NA BASE. Informe dois meses com ano para comparar preços em séries mensais próprias (por exemplo, setembro e outubro de 2026). O consolidado de 24 meses não é uma série mensal.";
+        }
+        try {
+          const snapshots = await (comparisonSnapshot ??= loadComparison());
+          const result = await run({ ...args, _retailMonthlyComparison: snapshots });
+          for (const snapshot of snapshots) attempts.push({ block, source: RETAIL_MONTHLY_TABLE,
+            ...snapshot.period, status: attemptStatus(result) });
+          return result;
+        } catch {
+          attempts.push({ block, source: RETAIL_MONTHLY_TABLE, status: "unavailable" });
+          return "⚠️ FALHA NA CONSULTA. Não foi possível ler os dois meses completos; nenhum dado foi entregue e o consolidado não foi usado. Nenhum crédito será descontado.";
+        }
+      }
       if (selection.source === "consolidated") {
         const result = await run(args);
         attempts.push({ block, source: "market_brasil_retail", status: attemptStatus(result) });

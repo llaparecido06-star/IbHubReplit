@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { createMarketAiExecutionPlan, type MarketAiExecutionPlan } from "./marketAiPaidTurn.js";
 import { formatRetailScopeDetails, validateRetailScopeConstraints } from "./marketAiRetailScope.js";
+import { formatRetailMonthlyComparisonScope } from "./marketAiRetailMonthlyComparison.js";
 
 const tools = new Set(["get_retail_stats", "query_retail_stats", "search_retail_products",
-  "query_retail_brand_price_stats", "query_retail_product_price_stats"]);
+  "query_retail_brand_price_stats", "query_retail_product_price_stats", "query_retail_monthly_prices"]);
 export interface RetailConfirmation {
   kind: "retail_confirmation";
   turn_id: string;
@@ -86,13 +87,20 @@ export function formatRetailConfirmation(pending: RetailConfirmation, lang = "pt
   const period = policy?.period;
   const requested = policy?.requested_period;
   const selected = period ?? (requested?.year && requested?.month ? requested : null);
-  const source = policy?.preferred === "monthly"
+  const comparisonPeriods = policy?.comparison_periods as Array<{ year: number; month: number }> | undefined;
+  const source = comparisonPeriods?.length === 2
+    ? `${t[3]} · ${comparisonPeriods.map(p => `${String(p.month).padStart(2, "0")}/${p.year}`).join(" → ")}`
+    : policy?.preferred === "monthly"
     ? `${t[3]} · ${selected ? `${String(selected.month).padStart(2, "0")}/${selected.year}` : t[4]}` : t[2];
   const dimension: Record<string, string> = { marca: "marcas", fabricante: "empresas", categoria: "categorias",
     tipo: "cores/tipos", pais_origem: "países", nac_imp: "origem nacional/importada", segmento: "segmentos",
     tam_garrafa: "tamanhos", fino_mesa: "classificações", regiao: "regiões", doc: "DOCs/denominações",
     uva: "uvas", tipo_espumante: "classificações de espumante", formato_embalagem: "formatos de embalagem" };
   const blocks = execution.tool_args.map((call: any, index: number) => {
+    if (call.tool === "query_retail_monthly_prices") {
+      const limit = Math.min(50, Math.max(1, Number(call.limit ?? call.top_n) || 15));
+      return `Comparação de preços por produto e embalagem compatíveis, até ${limit} pares em ordem de código; sem inferir vendas.\n${formatRetailMonthlyComparisonScope(call)}`;
+    }
     const ordering = call.order_by === "preco_asc" ? t[9] : call.order_by === "preco_desc" ? t[10]
       : call.order_by === "volume_desc" || call.rank_by === "volume" ? t[7] : t[8];
     const priceSummary = /price/.test(call.tool) || /price|preco/i.test(String(call.result_kind ?? ""));

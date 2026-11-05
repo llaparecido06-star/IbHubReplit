@@ -73,3 +73,15 @@ uma nova consulta que preserva filtros, dimensão e ordenação. A cobrança
 continua condicionada a dados entregues; ausência e falha técnica não cobram.
 No clique de atualização mensal, não retornar novamente o consolidado como
 substituto se não houver dados mensais.
+
+Comparações entre levantamentos mensais devem distinguir variação de preço do
+mesmo produto/embalagem de entradas, ausências e exclusões por cobertura. Elas
+não autorizam inferir evolução de vendas, nem separar estilos agrupados pela fonte.
+
+**Why:** o responsável pediu explicitamente comparação de preços mensais com
+identidade comercial, embalagem e proveniência validadas, mantendo a referência
+consolidada fora da série.
+
+**How to apply:** não transformar alterações na cesta observada em inflação de
+preços ou crescimento de vendas. Exibir os produtos sem par comparável e a razão,
+sem preencher lacunas por EAN ou por métricas do consolidado.

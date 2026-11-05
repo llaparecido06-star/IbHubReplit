@@ -943,6 +943,96 @@ const monthlyRow = (id: number, marca: string, price: number, extra: Record<stri
   GARRAFAS: "10", LITROS: "7,5", CX9L: "0,83", "PREÇO": String(price).replace(".", ","),
   FATURAMENTO: String(price*10), "SEG PRECO RETAIL": "J", ...extra,
 });
+describe("Retail monthly price comparison HTTP fixtures", () => {
+  const question = "Compare os preços dos produtos da marca ALFA em setembro e outubro de 2026";
+  const prepare = () => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = {marca:"ALFA"};
+    state.rows = [row(1,"ALFA",9999)];
+    state.monthlyRows = [
+      monthlyRow(1,"ALFA",100,{FORMATO_EMBALAGEM:"GARRAFA"}),
+      monthlyRow(1,"ALFA",120,{"MÊS":"OUTUBRO",FORMATO_EMBALAGEM:"GARRAFA"}),
+    ];
+  };
+  it("confirms both months without reading prices, then executes and debits exactly once", async () => {
+    prepare();
+    const receipt = await rawAsk(question);
+    expect(receipt.body.pending_confirmation).toBe(true);
+    expect(receipt.body.answer).toContain("09/2026 → 10/2026");
+    expect(receipt.body.answer).not.toContain("consolidado histórico");
+    expect(state.queries.filter(q => q.table==="market_ai_brasil_retail_mensal" && q.columns==="*")).toHaveLength(0);
+    expect(state.commits).toHaveLength(0);
+    const tokens = {turn_id:receipt.body.turn_id,plan_hash:receipt.body.plan_hash};
+    const response = await rawAsk(receipt.body.suggestions[0],{},tokens);
+    expect(response.body.answer).toContain("+20,00 R$ (+20,00%)");
+    expect(response.body.answer).not.toContain("9.999");
+    expect(state.commits).toHaveLength(1);
+    const execution = state.commits[0].p_execution_plan.execution;
+    expect(execution.analysis_type).toBe("monthly_price_comparison");
+    expect(execution.retail_data_policy.comparison_periods).toEqual([{year:2026,month:9},{year:2026,month:10}]);
+    expect(state.commits[0].p_receipt.evidence.retail_temporal_attempts).toHaveLength(2);
+    expect(state.queries.filter(q=>q.table==="market_brasil_retail")).toHaveLength(0);
+    const replay = await rawAsk(receipt.body.suggestions[0],{},tokens);
+    expect(replay.body.answer).toBe(response.body.answer);
+    expect(state.commits).toHaveLength(1);
+  });
+  it("delivers partial pairs and missing-product coverage in the same paid answer",async()=>{
+    prepare();
+    state.monthlyRows.push(monthlyRow(2,"ALFA",80,{FORMATO_EMBALAGEM:"GARRAFA"}));
+    const response = await ask(question);
+    expect(response.body.answer).toContain("1 pares comparáveis");
+    expect(response.body.answer).toContain("7890000000002: sem observação em 10/2026");
+    expect(state.commits).toHaveLength(1);
+  });
+  it("shows price bounds in the receipt and treats leaving the band as coverage", async () => {
+    prepare();
+    state.proposed={marca:"ALFA",preco_max:110};
+    const receipt=await rawAsk(`${question}, até R$110`);
+    expect(receipt.body.answer).toContain("preço ≤ R$ 110,00");
+    expect(receipt.body.answer).toContain("nos dois meses");
+    const response=await rawAsk(receipt.body.suggestions[0],{},
+      {turn_id:receipt.body.turn_id,plan_hash:receipt.body.plan_hash});
+    expect(response.body.answer).toContain("fora do recorte em um dos meses");
+    expect(response.body.answer).not.toContain("variação de preço:");
+    expect(state.commits).toHaveLength(1);
+  });
+  it("does not silently replace an explicit sales comparison with prices", async () => {
+    prepare();
+    const response = await ask("Compare as vendas em setembro e outubro de 2026");
+    expect(response.body.answer).toContain("não evolução de vendas");
+    expect(state.commits).toHaveLength(0);
+    expect(state.queries.filter(q=>q.columns==="*" && q.table==="market_ai_brasil_retail_mensal")).toHaveLength(0);
+  });
+  it("charges delivered coverage even when no pair is commercially compatible",async()=>{
+    prepare();
+    state.monthlyRows[1]["TAM. EMBALAGEM (ML)"]="1500";
+    const response = await ask(question);
+    expect(response.body.answer).toContain("0 pares comparáveis");
+    expect(response.body.answer).toContain("embalagem");
+    expect(response.body.answer).not.toContain("R$ 120,00");
+    expect(state.commits).toHaveLength(1);
+  });
+  it("keeps absent months and technical failures free, without a historical fallback",async()=>{
+    prepare();
+    state.monthlyRows.pop();
+    const absent = await ask(question);
+    expect(absent.body.answer).toContain("séries mensais próprias");
+    expect(state.commits).toHaveLength(0);
+    state.monthlyFail=true;
+    const failed = await ask(question);
+    expect(failed.body.answer).toContain("FALHA NA CONSULTA");
+    expect(state.commits).toHaveLength(0);
+    expect(state.queries.filter(q=>q.table==="market_brasil_retail")).toHaveLength(0);
+  });
+  it("does not pair a reused barcode even if the conflicting sibling is outside the brand filter",async()=>{
+    prepare();
+    state.monthlyRows.push(monthlyRow(1,"BETA",90,{FORMATO_EMBALAGEM:"GARRAFA"}));
+    const response=await ask(question);
+    expect(response.body.answer).toContain("múltiplas observações");
+    expect(response.body.answer).not.toContain("R$ 120,00");
+    expect(state.commits).toHaveLength(1);
+  });
+});
 describe("Explicit partial consolidated product coverage",()=>{
   const sparkling=(id:number,brand:string,extra:Record<string,any>={})=>row(id,brand,80,{
     CATEGORIA:"ESPUMANTE",TIPO:"ESPUMANTE",

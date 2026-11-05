@@ -28,6 +28,7 @@ import { retailBeverageCategory, retailCategoryQueryPattern } from "../lib/marke
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
+import { compareRetailMonthlyPrices, retailMonthlyComparisonUnsupported } from "../lib/marketAiRetailMonthlyComparison.js";
 import { readRetailCatalog, resolveRetailCatalog, applyRetailCatalogResolution, retailCatalogChoiceQuestion,
   retailQuestionNeedsCatalog, RETAIL_CATALOG_FIELDS, type RetailCatalogResolution } from "../lib/marketAiRetailCatalog.js";
 import { RETAIL_NEW_DIMENSIONS, retailDimensionText, retailDimensionCoverage, retailProductDimensionDetails, retailStyleClassificationNote } from "../lib/marketAiRetailDimensions.js";
@@ -10612,7 +10613,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         && retailMonthlyContext.selection.source === "monthly"
         && (approvedRetail.plan.execution as any)?.retail_catalog_resolution?.source === "market_brasil_retail");
       if (retailCatalogUsingFallback) retailMonthlyContext.markCatalogPreferredAbsent();
-      if (!approvedRetail && !retailMonthlyContext.selection.comparison && !marginQuestion
+      if (!approvedRetail && (!retailMonthlyContext.selection.comparison
+        || retailMonthlyContext.selection.source === "monthly"
+          && retailMonthlyContext.selection.comparisonPeriods?.length === 2) && !marginQuestion
         && !historyFollowUp && namedProductQueries.length < 2 && retailQuestionNeedsCatalog(question)) {
         try {
           const explicit: Record<string, any> = {};
@@ -10621,8 +10624,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           applyRetailQuestionConstraints(recognized, question);
           const commercial = question.match(/\b(marca|fabricante)\s*(?::|=|de|da|do)?\s+([^;?!]+?)(?=\s+(?:em|com|entre|por|no|na)\b|$|[;?!])/i);
           if (commercial) explicit[commercial[1].toLowerCase()] = commercial[2].trim();
-          const catalog = await readRetailCatalog(supabaseAdmin, { source: retailMonthlyContext.selection.source,
-            period: retailMonthlyContext.period });
+          const catalog = retailMonthlyContext.selection.comparison
+            ? (await Promise.all((await retailMonthlyContext.comparisonCatalogPeriods()).map(period =>
+              readRetailCatalog(supabaseAdmin, { source: "monthly", period })))).flat()
+            : await readRetailCatalog(supabaseAdmin, { source: retailMonthlyContext.selection.source,
+              period: retailMonthlyContext.period });
           retailCatalogResolution = resolveRetailCatalog(question, catalog, explicit,
             [recognized.pais_origem].filter(Boolean));
           if (retailMonthlyContext.selection.source === "monthly"
@@ -10724,6 +10730,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         for (const [index, call] of retailToolArgs.entries()) {
           const tool = String(call.tool);
           const result = await withRetailSources(call, index + 1, args => {
+            if (tool === "query_retail_monthly_prices") return Promise.resolve(compareRetailMonthlyPrices(args));
             if (tool === "query_retail_brand_price_stats") return queryRetailBrandPriceStats(args);
             if (tool === "query_retail_product_price_stats") return queryRetailProductPriceStats(args);
             if (tool === "query_retail_stats") return queryRetailStats(args);
@@ -10735,7 +10742,33 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         }
         aiAnswer = selectGroundedMarketAnswer("", groundedToolResults);
       } else if (retailMonthlyContext.selection.comparison) {
-        aiAnswer = await retailMonthlyContext.execute({}, 1, async () => emptyResultMsg());
+        if (retailMonthlyComparisonUnsupported(question)) {
+          aiAnswer = "ℹ️ NÃO ENCONTRADO NA BASE. Esta comparação mensal entrega preços de produtos e embalagens compatíveis, não evolução de vendas, volume, faturamento ou participação. Reformule o pedido para comparar preços; nenhum crédito foi descontado.";
+        } else if (retailMonthlyContext.selection.source === "consolidated"
+          || retailMonthlyContext.selection.comparisonPeriods?.length !== 2) {
+          aiAnswer = await retailMonthlyContext.execute({}, 1, async () => emptyResultMsg());
+        } else {
+          // Reuse the existing structured filter interpreter, but freeze a
+          // dedicated price-comparison tool. No sales/ranking tool is executed.
+          const completion = await openai.chat.completions.create({
+            model: "gpt-4o-mini", messages: msgs, tools: retailTools,
+            tool_choice: "required", max_tokens: 1400,
+          });
+          const calls = completion.choices[0]?.message.tool_calls ?? [];
+          if (calls.length !== 1) {
+            aiAnswer = "ℹ️ NÃO ENCONTRADO NA BASE. Informe um único recorte de produtos para comparar os preços dos dois meses.";
+          } else {
+            const fn = (calls[0] as any).function;
+            const finalized = finalizeRetailToolCall(String(fn.name), JSON.parse(fn.arguments || "{}"),
+              question, previousRetailPlan, retailCatalogResolution);
+            retailToolArgs = [{ ...finalized.args, tool: "query_retail_monthly_prices" }];
+            retailPlan = createRetailPlan({
+              tableName: "market_brasil_retail", mode: "retail", question, filtros,
+              execution: { analysis_type: "monthly_price_comparison",
+                required_blocks: ["1:query_retail_monthly_prices"], tool_args: retailToolArgs },
+            });
+          }
+        }
       } else if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
       } else if (historyFollowUp) {
