@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "hello": "tsx ./src/hello.ts",
+    "retail:prepare-refresh": "cd .. && python scripts/src/prepareRetailRefresh.py",
+    "retail:refresh": "cd .. && node scripts/src/importRetailRefresh.mjs",
+    "retail:test-refresh": "cd .. && python scripts/src/testPrepareRetailRefresh.py && node --test scripts/src/testImportRetailRefresh.mjs",
     "seed:revenuecat": "tsx ./src/seedRevenueCat.ts",
     "revenuecat:webhook": "tsx ./src/configureRevenueCatWebhook.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"

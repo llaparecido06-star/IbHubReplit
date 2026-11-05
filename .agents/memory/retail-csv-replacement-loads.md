@@ -31,8 +31,11 @@ A entrega consolidada de 24 meses padronizada com a mensal, enviada em
 **Why:** O arquivo não inclui a coluna de origem; a atribuição veio de
 confirmação explícita, não de inferência pelos produtos.
 
-**How to apply:** Preserve a proveniência SCANTECH nessa entrega e não remova
-o conjunto VAREJO por supor que ele também foi substituído.
+**How to apply:** Preserve a proveniência SCANTECH dessa entrega. O responsável
+autorizou expressamente substituir 100% do consolidado, incluindo os conjuntos
+legados independentemente da origem. Na mensal, autorizou substituir setembro
+e adicionar outubro de 2026. Essa autorização não permite misturar os períodos
+nem tratar futuras cargas como substituição automática.
 
 Exija códigos de barras exportados como texto com todos os dígitos. Notação
 científica com poucos algarismos significativos pode já ter destruído a
