@@ -315,3 +315,17 @@ mtime_ms = 1793368616927
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/2f9f1db1-77ec-452c-8af0-7b20938e3c54/3f9307df-7389-4fae-87c7-b8df3eff65b4"
 storage_version_token = "1793368791622481"
 content_type = "text/html"
+
+[[outputs]]
+id = "oup-lowbuaS2YM2mTXf1n"
+uri = "file://docs/ponytail/diagnostico-inicial.md"
+type = "text"
+title = "Diagnóstico inicial do ibhub — Ponytail"
+description = "Relatório em português com 10 achados priorizados, evidências, correções mínimas sugeridas e limites da auditoria. Nenhuma correção aplicada."
+logical_id = "cf057381-85aa-456c-b412-b4035d446c12"
+content_hash = "sha256:1cf86a6a7cfedf1bacb5289cb805fa86a884aebd0dd53dd98f07177c86237ea4"
+size = 22852
+mtime_ms = 1793720681197
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/cf057381-85aa-456c-b412-b4035d446c12/66a65e72-4f4a-481c-b323-e41e086b9ffe"
+storage_version_token = "1793720702326646"
+content_type = "text/markdown"

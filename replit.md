@@ -56,3 +56,21 @@ The project is structured as a pnpm monorepo using Node.js 24 and TypeScript 5.9
 - **Build Tool**: esbuild (for CJS bundles)
 - **Mobile Development**: Expo (React Native framework)
 - **Web Development**: Vite (React build tool), Tailwind CSS v4 (styling)
+
+# Ponytail — orientação documental opcional
+
+Para pedidos explícitos de auditoria ou revisão com Ponytail, leia primeiro
+[`docs/ponytail/README.md`](docs/ponytail/README.md). É uma adaptação documental
+em português de uma versão fixa da referência oficial, não um plugin instalado.
+Não presuma carregamento automático de `AGENTS.md`, skills ou slash commands.
+As instruções superiores e todas as preferências existentes acima prevalecem:
+desenvolvimento iterativo, consulta antes de mudanças importantes e nenhuma
+alteração à pasta `Z` ou ao arquivo `Y`.
+
+Auditar ou revisar significa **apenas diagnosticar**, salvo nova autorização
+explícita para corrigir achados. Exemplos: “Faça uma auditoria Ponytail da API,
+sem alterar código” ou “Revise com Ponytail este diff, sem aplicar correções”.
+O primeiro diagnóstico está em
+[`docs/ponytail/diagnostico-inicial.md`](docs/ponytail/diagnostico-inicial.md).
+Para retirar a orientação, remova somente esta seção e, se desejar, a pasta
+`docs/ponytail/`; isso não altera a aplicação.

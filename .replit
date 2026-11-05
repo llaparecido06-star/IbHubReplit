@@ -77,35 +77,3 @@ STRIPE_CHECKOUT_ACCOUNT = "new"
 STRIPE_DUAL_ACCOUNT_READY = "true"
 STRIPE_NEW_ACCOUNT_VERIFIED = "acct_1UQTTwQm4E2r8Aup"
 STRIPE_NEW_PORTAL_CONFIGURATION_ID = "bpc_1UVZOeQm4E2r8Aupi25Bn0PT"
-
-[[ports]]
-localPort = 8080
-externalPort = 8080
-
-[[ports]]
-localPort = 8081
-externalPort = 8081
-
-[[ports]]
-localPort = 8082
-externalPort = 3003
-
-[[ports]]
-localPort = 22333
-externalPort = 3000
-
-[[ports]]
-localPort = 22334
-externalPort = 4200
-
-[[ports]]
-localPort = 22832
-externalPort = 80
-
-[[ports]]
-localPort = 23965
-externalPort = 3001
-
-[[ports]]
-localPort = 23966
-externalPort = 5000
