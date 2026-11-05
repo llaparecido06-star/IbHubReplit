@@ -329,6 +329,117 @@ describe("Retail beverage category separation over HTTP", () => {
 
 describe("Retail color HTTP regression and pre-delivery double check", () => {
   afterEach(() => vi.restoreAllMocks());
+  it("intersects category, color, origin, grape, region, DOC, format, size, style and exact price", async () => {
+    const target = { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO", "NAC / IMP": "Nacional",
+      REGIAO: "SERRA GAUCHA", DOC: "VALE DOS VINHEDOS", UVA: "MOSCATO",
+      "TIPO ESPUMANTE": "BRANCO BRUT", "FORMATO EMBALAGEM": "GARRAFA PADRAO (750ML)",
+      "TAM. EMBALAGEM": "750", "PRECO RETAIL": "60" };
+    const misses = [
+      { CATEGORIA: "VINHO" }, { TIPO: "ROSE" }, { "NAC / IMP": "Importado" },
+      { REGIAO: "OUTROS" }, { DOC: "OUTROS" }, { UVA: "CHARDONNAY" },
+      { "TIPO ESPUMANTE": "BRANCO MOSCATEL" }, { "FORMATO EMBALAGEM": "LATA" },
+      { "TAM. EMBALAGEM": "375" }, { "PRECO RETAIL": "100" },
+    ];
+    state.rows = [row(1, "COMBINACAO CERTA", 60, target),
+      ...misses.map((miss, i) => row(i + 2, `FORA DO RECORTE ${i}`, 60, { ...target, ...miss }))];
+    state.proposed = { group_by: "marca" };
+    const question = "Quais as marcas de espumantes brancos nacionais da uva Moscato, região de Serra Gaúcha, DOC Vale dos Vinhedos, formato de embalagem Garrafa Padrao (750ml), estilo Brut, 750ml entre R$40 e R$80?";
+    expect(finalizeRetailToolCall("get_retail_stats", state.proposed, question).args).toMatchObject({
+      categoria: "ESPUMANTE", tipo: "BRANCO", nac_imp: "Nacional", uva: "MOSCATO",
+      regiao: "SERRA GAUCHA", doc: "VALE DOS VINHEDOS",
+      formato_embalagem: "GARRAFA PADRAO (750ML)", tipo_espumante: "BRUT",
+      tam_garrafa: 750, preco_min: 40, preco_max: 80,
+    });
+    expect(retailScope.matchesRetailScope(state.rows[0],
+      finalizeRetailToolCall("get_retail_stats", state.proposed, question).args)).toBe(true);
+    const response = await ask(question);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("COMBINACAO CERTA");
+    expect(response.body.answer).not.toContain("FORA DO RECORTE");
+    expect(response.body.answer).toContain("100.0% vol");
+    expect(lastArgs()).toMatchObject({ categoria: "ESPUMANTE", tipo: "BRANCO", nac_imp: "Nacional",
+      uva: "MOSCATO", regiao: "SERRA GAUCHA", doc: "VALE DOS VINHEDOS",
+      formato_embalagem: "GARRAFA PADRAO (750ML)", tipo_espumante: "BRUT",
+      tam_garrafa: 750, preco_min: 40, preco_max: 80 });
+    expect(lastArgs().rank_by).not.toBe("volume");
+  });
+  it("changes only color in a follow-up, retaining the sparkling category and other filters", async () => {
+    state.rows = [
+      row(1, "BRANCO CERTO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO", UVA: "MOSCATO" }),
+      row(2, "ROSE CERTO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO" }),
+      row(3, "ROSE IMPORTADO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO", "NAC / IMP": "Importado" }),
+      row(4, "ROSE TRANQUILO", 60, { CATEGORIA: "VINHO", TIPO: "ROSE", UVA: "MOSCATO" }),
+    ];
+    state.proposed = { group_by: "marca" };
+    await ask("Marcas de espumantes brancos nacionais da uva Moscato, até R$80");
+    const response = await ask("E somente rosés?");
+    expect(response.body.answer).toContain("ROSE CERTO");
+    expect(response.body.answer).not.toContain("BRANCO CERTO");
+    expect(response.body.answer).not.toContain("ROSE IMPORTADO");
+    expect(response.body.answer).not.toContain("ROSE TRANQUILO");
+    expect(lastArgs()).toMatchObject({ categoria: "ESPUMANTE", tipo: "ROSE",
+      nac_imp: "Nacional", uva: "MOSCATO", preco_max: 80 });
+  });
+  it.each(["consolidated", "monthly"])(
+    "crosses category, color and national origin in %s even when the model confuses color with style", async source => {
+      const fixtures = [
+        { name: "CERTO ALFA", CATEGORIA: "ESPUMANTE", TIPO: "BRANCO", origin: "Nacional", bottles: 10 },
+        { name: "CERTO BETA", CATEGORIA: "ESPUMANTE", TIPO: "BRANCO", origin: "Nacional", bottles: 30 },
+        { name: "ROSE EXCLUIDO", CATEGORIA: "ESPUMANTE", TIPO: "ROSE", origin: "Nacional", bottles: 9000 },
+        { name: "IMPORTADO EXCLUIDO", CATEGORIA: "ESPUMANTE", TIPO: "BRANCO", origin: "Importado", bottles: 9000 },
+        { name: "TRANQUILO EXCLUIDO", CATEGORIA: "VINHO", TIPO: "BRANCO", origin: "Nacional", bottles: 9000 },
+        { name: "SIDRA EXCLUIDA", CATEGORIA: "SIDRA", TIPO: "BRANCO", origin: "Nacional", bottles: 9000 },
+        // A white-sounding name or a Brut style never supplies an absent color.
+        { name: "BRANCO SEM COR EXCLUIDO", CATEGORIA: "ESPUMANTE", TIPO: "ESPUMANTE", origin: "Nacional", bottles: 9000 },
+      ];
+      const question = "Quais os principais espumantes brancos nacionais?";
+      state.proposed = { group_by: "marca", categoria: "VINHO", tipo_espumante: "BRANCO" };
+      if (source === "monthly") {
+        state.monthlyRows = fixtures.map((f, i) => monthlyRow(i + 1, f.name, 80, {
+          "MÊS": "OUTUBRO", CATEGORIA: f.CATEGORIA, TIPO: f.TIPO,
+          "NACIONAL / IMPORTADO": f.origin.toUpperCase(),
+          "Nome SKU": `${f.CATEGORIA} ${f.name} 750ML`,
+          "TIPO ESPUMANTE": "BRUT / EXTRA-BRUT",
+          GARRAFAS: String(f.bottles), LITROS: String(f.bottles * .75),
+          CX9L: String(f.bottles / 12), FATURAMENTO: String(f.bottles * 80),
+        }));
+      } else {
+        state.rows = fixtures.map((f, i) => row(i + 1, f.name, 80, {
+          CATEGORIA: f.CATEGORIA, TIPO: f.TIPO, "NAC / IMP": f.origin,
+          "DESCRICAO COMPLETA": `${f.CATEGORIA} ${f.name} 750ML`,
+          "TIPO ESPUMANTE": "BRUT / EXTRA-BRUT", GARRAFAS: String(f.bottles),
+        }));
+      }
+      const response = await ask(question + (source === "monthly" ? " Na última base disponível." : ""));
+      expect(response.status).toBe(200);
+      expect(response.body.answer).toContain("CERTO BETA");
+      expect(response.body.answer).toContain("CERTO ALFA");
+      expect(response.body.answer).toContain("75.0% vol");
+      for (const f of fixtures.slice(2)) expect(response.body.answer).not.toContain(f.name);
+      expect(lastArgs()).toMatchObject({ categoria: "ESPUMANTE", tipo: "BRANCO", nac_imp: "Nacional" });
+      expect(lastArgs().tipo_espumante).toBeUndefined();
+      expect(state.commits[0].p_receipt.evidence.retail_scope_checks)
+        .toEqual([expect.objectContaining({ pre_query_ok: true, post_query_ok: true, reasons: [] })]);
+      expect(state.credits).toBe(19);
+    },
+  );
+  it.each([
+    "Quais os principais espumantes nacionais brancos?",
+    "Quais os principais espumantes brasileiros brancos?",
+    "Quais os principais espumantes brancos nacionais?",
+  ])("protects reordered compound syntax: %s", async question => {
+    state.proposed = { group_by: "marca" };
+    state.rows = [
+      row(1, "CERTO", 80, { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO" }),
+      row(2, "COR ERRADA", 80, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE" }),
+      row(3, "ORIGEM ERRADA", 80, { CATEGORIA: "ESPUMANTE", TIPO: "BRANCO", "NAC / IMP": "Importado" }),
+    ];
+    const response = await ask(question);
+    expect(response.body.answer).toContain("CERTO");
+    expect(response.body.answer).not.toContain("COR ERRADA");
+    expect(response.body.answer).not.toContain("ORIGEM ERRADA");
+    expect(lastArgs()).toMatchObject({ categoria: "ESPUMANTE", tipo: "BRANCO", nac_imp: "Nacional" });
+  });
   it.each([["brancos", "BRANCO"], ["tintos", "TINTO"], ["rosés", "ROSE"]])(
     "ranks only %s, including source variants and the correct volume denominator", async (word, color) => {
       state.proposed = { group_by: "marca", tipo: "VINHO", rank_by: "value" };

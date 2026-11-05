@@ -2319,6 +2319,10 @@ FILTROS E VALORES EXATOS:
 
 EXEMPLOS CORRETOS:
 • Espumantes nacionais → categoria="ESPUMANTE", nac_imp="Nacional"
+• Principais espumantes brancos nacionais → get_retail_stats com group_by="marca", categoria="ESPUMANTE", tipo="BRANCO", nac_imp="Nacional". São TRÊS filtros simultâneos (AND); branco não é categoria nem estilo e não transforma espumante em vinho tranquilo.
+• Espumantes nacionais brancos → mesmo recorte anterior, independentemente da ordem das palavras. Nunca colocar apenas "BRANCO" em tipo_espumante.
+• Marcas de espumantes brancos nacionais da uva Moscato, 750 ml, entre R$ 40 e R$ 80 → group_by="marca", categoria="ESPUMANTE", tipo="BRANCO", nac_imp="Nacional", uva="MOSCATO", tam_garrafa=750, preco_min=40, preco_max=80; todos os filtros juntos antes do ranking e seus denominadores.
+• Cor, categoria, nacional/importado, país, região, DOC, uva, empresa, marca, estilo, embalagem e preço são dimensões independentes. Combine as solicitadas, não substitua uma pela outra, não acrescente filtros não pedidos nem infira cor por Brut/Moscatel ou pelo nome do produto.
 • Champagnes franceses → categoria="CHAMPAGNE", pais_origem="FRANCA"
 • Tintos chilenos 750ml → tipo="VINHO TINTO", pais_origem="CHILE", tam_garrafa=750
 • Nacional vs Importado → get_retail_stats com group_by="nac_imp"
@@ -3542,7 +3546,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           marca:        { type: "string" },
           fabricante:   { type: "string", description: "Empresa/fabricante cadastrado pela fonte; não presumir que é produtor ou exportador." },
           categoria:    { type: "string", enum: ["VINHO", "ESPUMANTE", "CHAMPAGNE", "SIDRA", "FILTRADO", "FRISANTE"] },
-          tipo:         { type: "string", enum: ["VINHO TINTO", "VINHO BRANCO", "VINHO ROSE", "VINHO OUTROS"] },
+          tipo:         { type: "string", enum: ["VINHO TINTO", "VINHO BRANCO", "VINHO ROSE", "VINHO OUTROS", "BRANCO", "TINTO", "ROSE", "OUTROS"], description: "Cor física de TIPO, independente de categoria e estilo. Espumantes brancos: categoria ESPUMANTE + tipo BRANCO, não tipo_espumante BRANCO." },
           fino_mesa:    { type: "string", enum: ["Vinho Fino", "Mesa"], description: "Classificação qualitativa do vinho" },
           pais_origem:  { type: "string" },
           nac_imp:      { type: "string", enum: ["Importado", "Nacional"] },
@@ -3569,7 +3573,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           ...retailDimensionToolProperties,
           marca:        { type: "string", description: "Marca específica para consultar seu preço médio. Use junto com group_by='marca' (ex.: 'Los Haroldos')." },
           categoria:    { type: "string", description: "VINHO | ESPUMANTE | CHAMPAGNE | SIDRA | FILTRADO | FRISANTE. Categorias independentes: nunca incluir sidra ou filtrado em espumantes." },
-          tipo:         { type: "string", description: "Cor do vinho: VINHO TINTO | VINHO BRANCO | VINHO ROSE | VINHO OUTROS. Branco/tinto/rosé são filtros de tipo, não marcas ou segmentos." },
+          tipo:         { type: "string", description: "Cor física de TIPO: BRANCO | TINTO | ROSE | OUTROS; VINHO BRANCO/TINTO/ROSE/OUTROS para vinhos. Categoria ESPUMANTE + tipo BRANCO são filtros simultâneos, não vinho tranquilo. Nunca tratar cor como estilo, marca ou segmento." },
           pais_origem:  { type: "string" },
           nac_imp:      { type: "string", description: "Importado | Nacional" },
           fino_mesa:    { type: "string", description: "Vinho Fino | Mesa — filtro para restringir o ranking" },
@@ -10073,7 +10077,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // correction can change their wording and lose the exact replay contract.
     const preserveRetailSourceSuggestion = filtros.direcao === "retail"
       && (isRetailLatestQuestion(question) || isRetailHistoryQuestion(question) || isRetailRemainingQuestion(question));
-    if (!preserveForeignCommercialSyntax && !preserveRetailSourceSuggestion) question = normalizeMarketQuestionTypos(question);
+    // Typed cadastral filters contain proper names, not analytical vocabulary.
+    // Fuzzy correction can turn a legitimate DOC name into a different filter
+    // (e.g. "Vinhedos" into "vinhos") before the shared Retail scope sees it.
+    const preserveRetailDimensionNames = filtros.direcao === "retail"
+      && /\b(?:doc|denomina[cç][aã]o|apela[cç][aã]o|regi[aã]o|uva|casta|variedade|formato\s+(?:de\s+)?embalagem)\b/i.test(question);
+    if (!preserveForeignCommercialSyntax && !preserveRetailSourceSuggestion && !preserveRetailDimensionNames) question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
     // evita somar três latências de banco antes mesmo de interpretar a pergunta.

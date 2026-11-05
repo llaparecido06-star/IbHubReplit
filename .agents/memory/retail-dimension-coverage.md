@@ -23,3 +23,16 @@ estilo nem demonstra açúcar ou álcool de cada SKU.
 
 **How to apply:** Preservar os rótulos completos, avisar que grupos não podem
 ser separados e não comparar as classificações como se fossem idênticas.
+
+Valores de filtros cadastrais explicitamente identificados pelo usuário devem
+ser preservados antes da interpretação, inclusive quando parecem erros de
+digitação de palavras analíticas.
+
+**Why:** O corretor aproximado do vocabulário analítico pode transformar uma
+parte legítima de uma denominação em outra palavra. Isso faz uma combinação
+correta de colunas retornar ausência mesmo quando o produto existe.
+
+**How to apply:** Não passar perguntas com campos cadastrais identificados por
+correção aproximada indiscriminada. Resolver aliases e ambiguidades com o
+catálogo real e confirmação quando necessário, não com distância a palavras
+analíticas. Não reescrever nomes persistidos em planos históricos.

@@ -10,7 +10,7 @@ const norm = (value: unknown) => String(value ?? "").normalize("NFD")
  */
 export function retailWineColor(value: unknown): string | undefined {
   const text = norm(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  return text.match(/^(?:VINHO )?(BRANCO|TINTO|ROSE|OUTROS)(?: (?:SECO|SUAVE|DEMI SEC|BRUT|MOSCATEL|SEM ESPECIFICACAO))?$/)?.[1];
+  return text.match(/^(?:(?:VINHO|ESPUMANTE|CHAMPAGNE|FRISANTE) )?(BRANCO|TINTO|ROSE|OUTROS)(?: (?:SECO|SUAVE|DEMI SEC|BRUT|EXTRA BRUT|BRUT NATURE|NATURE|MOSCATEL|SEM ALCOOL|SEM ESPECIFICACAO))?$/)?.[1];
 }
 
 export function matchesRetailType(value: unknown, requested: unknown): boolean {
@@ -33,7 +33,7 @@ function explicitRetailColors(question: string): string[] {
   // "Vinhos da empresa Castelo Branco" must retain its commercial meaning.
   const list = "(BRANCOS?|TINTOS?|ROSES?)(?:\\s*(?:,|E|OU)\\s*(?:BRANCOS?|TINTOS?|ROSES?))*";
   const phrases = [...q.matchAll(new RegExp(
-    `\\b(?:VINHOS?|ESPUMANTES?|COR|CORES|TIPOS?|MARCAS DE|ROTULOS DE|SKUS DE)(?:\\s+(?:FINOS?|TRANQUILOS?)){0,2}\\s+${list}`, "g",
+    `\\b(?:VINHOS?|ESPUMANTES?|FRISANTES?|CHAMPAGNES?|COR|CORES|TIPOS?|MARCAS DE|ROTULOS DE|SKUS DE)(?:\\s+(?:FINOS?|TRANQUILOS?|NACIONA(?:L|IS)|IMPORTADOS?|BRASILEIROS?)){0,3}\\s+${list}`, "g",
   ))].map(match => match[0]);
   const short = q.match(new RegExp(
     `^(?:(?:QUAIS|QUAL)(?:\\s+(?:SAO|E))?\\s+)?(?:E\\s+)?(?:AGORA\\s+)?(?:(?:APENAS|SOMENTE|SO)\\s+)?(?:(?:OS|AS)\\s+)?${list}`,
@@ -130,17 +130,22 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
   if (fine) args.fino_mesa = "Vinho Fino";
   const colors = explicitRetailColors(question);
   if (colors.length === 1) {
-    args.tipo = `VINHO ${colors[0]}`;
     if (/\bVINHOS?\b/.test(q) && !category) args.categoria = "VINHO";
     else args.categoria ??= "VINHO";
+    args.tipo = norm(args.categoria) === "VINHO" ? `VINHO ${colors[0]}` : colors[0];
+    // Color is an independent TIPO filter. A model must not additionally demand
+    // "BRANCO" in a style column whose monthly labels are BRUT / EXTRA-BRUT.
+    if (/^(?:VINHO )?(?:BRANCO|TINTO|ROSE|OUTROS)$/.test(norm(args.tipo_espumante))
+      && retailWineColor(args.tipo_espumante) === colors[0]) delete args.tipo_espumante;
   } else if (args.tipo && /^(?:VINHO )?(?:BRANCO|TINTO|ROSE|OUTROS)$/.test(norm(args.tipo))) {
-    args.tipo = `VINHO ${retailWineColor(args.tipo)}`;
+    const color = retailWineColor(args.tipo);
+    args.tipo = args.categoria && norm(args.categoria) !== "VINHO" ? color : `VINHO ${color}`;
   }
   const excluded = q.match(/(?:^|[,;])\s*(?:O\s+|A\s+)?([^,;!?]+?)\s+NAO\s+(?:E|SAO)\s+(?:UM[A]?\s+)?VINHOS?\b/);
   if (excluded) {
     args.exclude_entities = [...new Set([...(Array.isArray(args.exclude_entities) ? args.exclude_entities : []), excluded[1].trim()])];
   }
-  const national = /\bNACIONA(?:L|IS)\b/.test(q);
+  const national = /\bNACIONA(?:L|IS)\b|\b(?:VINHOS?|ESPUMANTES?|FRISANTES?|CHAMPAGNES?)(?:\s+(?:BRANCOS?|TINTOS?|ROSES?|FINOS?|TRANQUILOS?)){0,3}\s+BRASILEIROS?\b/.test(q);
   const imported = /\bIMPORTADOS?\b/.test(q);
   if (national && !imported) args.nac_imp = "Nacional";
   if (imported && !national) args.nac_imp = "Importado";
@@ -239,7 +244,8 @@ export function inheritRetailScope(name: string, proposed: Args, question: strin
 }
 
 export function retailHasExplicitVolume(question: string): boolean {
-  const text = norm(question).replace(/\bGARRAFAS?\s+(?:DE\s+)?\d+\s*ML\b/g, "");
+  const text = norm(question).replace(/\bGARRAFAS?\s+(?:DE\s+)?\d+\s*ML\b/g, "")
+    .replace(/\bGARRAFAS?\s+(?:PADRAO|PADRONIZAD[AO]|MAGNUM)\b/g, "");
   return /\b(?:VOLUME|GARRAFAS?|UNIDADES?|QUANTIDADE)\b/.test(text);
 }
 
@@ -286,6 +292,7 @@ export function formatRetailScopeDetails(args: Args): string {
     ...formatRetailNewScope(args),
     args.categoria ? `categoria: ${args.categoria}` : "",
     args.tipo ? `cor/tipo: ${args.tipo}` : "",
+    args.nac_imp ? `origem comercial: ${args.nac_imp}` : "",
     args.pais_origem ? `origem: ${args.pais_origem}` : "",
     args.fino_mesa ? String(args.fino_mesa) : "",
     args.vinho_tranquilo ? "vinho tranquilo" : "",
