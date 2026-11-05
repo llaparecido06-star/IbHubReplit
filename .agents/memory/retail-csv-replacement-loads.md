@@ -22,3 +22,19 @@ recorte em lotes com IDs explícitos e registre cada lote. Só depois de confirm
 todas as inserções remova os IDs antigos exatos. Em falha, apague apenas os IDs
 novos já confirmados. Compare os principais rankings da tabela carregada com os
 mesmos agrupamentos calculados diretamente do arquivo de origem.
+
+## Integridade na exportação de planilhas
+
+Exija códigos de barras exportados como texto com todos os dígitos. Notação
+científica com poucos algarismos significativos pode já ter destruído a
+identidade no CSV; não reconstrua códigos por marca, descrição ou preenchimento.
+Solicite o arquivo original que preserve os dígitos.
+
+**Why:** Uma exportação pode transformar diferentes códigos completos no mesmo
+texto abreviado, criando falsos conflitos ou consolidação de produtos diferentes.
+A aparência formatada no Excel também não comprova o valor numérico armazenado.
+
+**How to apply:** Antes de preparar uma carga, confira os valores brutos de
+garrafas, litros, C9L, preço e faturamento. Divergências não autorizam corrigir
+volumes por divisão de faturamento/preço nem escolher fatores de escala.
+Peça validação da fonte e das unidades antes de alterar dados ou rankings.
