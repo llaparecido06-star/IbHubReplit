@@ -150,7 +150,7 @@ function stripSuggestionBlock(text: string): string {
   const out: string[] = [];
   let inBlock = false;
   for (const line of lines) {
-    if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line)) { inBlock = true; continue; }
+    if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)|^\s*💡\s*$/i.test(line)) { inBlock = true; continue; }
     if (inBlock) {
       if (/^[\s•\-\*\d.]+\S/.test(line)) continue;
       if (!line.trim()) continue;
@@ -191,6 +191,12 @@ function isBrazilImportConfirmation(pending: boolean, answer: string, filtros: F
 }
 
 function confirmationLabels(language: string) {
+  if (language.toLowerCase().startsWith("fr")) {
+    return { receipt: "Résumé de la recherche", note: "Aucun crédit débité.", confirm: "Confirmer et consulter (1 crédit)", change: "Modifier la recherche", cancel: "Annuler" };
+  }
+  if (language.toLowerCase().startsWith("it")) {
+    return { receipt: "Riepilogo della ricerca", note: "Nessun credito addebitato.", confirm: "Conferma e consulta (1 credito)", change: "Modifica ricerca", cancel: "Annulla" };
+  }
   if (language.toLowerCase().startsWith("es")) {
     return { receipt: "Resumen de la consulta", note: "No se descontaron créditos.", confirm: "Confirmar y consultar (1 crédito)", change: "Cambiar búsqueda", cancel: "Cancelar" };
   }
@@ -1324,8 +1330,10 @@ function MarketAIScreenInner() {
                         </View>
                         {msg.pendingConfirmation && messages[messages.length - 1]?.id === msg.id ? (
                           <View style={styles.confirmationReceipt}>
-                            <Text style={styles.confirmationReceiptTitle}>{receiptLabels.receipt}</Text>
-                            <Text style={styles.confirmationReceiptNote}>{receiptLabels.note}</Text>
+                            {!msg.retailConfirmation && <>
+                              <Text style={styles.confirmationReceiptTitle}>{receiptLabels.receipt}</Text>
+                              <Text style={styles.confirmationReceiptNote}>{receiptLabels.note}</Text>
+                            </>}
                             <View style={styles.confirmationActions}>
                               <TouchableOpacity
                                 accessibilityRole="button"
@@ -1333,7 +1341,7 @@ function MarketAIScreenInner() {
                                 disabled={sending}
                                 onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", i18n.language), msg.retailConfirmation)}
                               >
-                                <Text style={styles.confirmationPrimaryText}>{receiptLabels.confirm}</Text>
+                                <Text style={styles.confirmationPrimaryText}>{msg.retailConfirmation ? receiptLabels.confirm.replace(/\s*\(1[^)]*\)/, "") : receiptLabels.confirm}</Text>
                               </TouchableOpacity>
                               <TouchableOpacity
                                 accessibilityRole="button"

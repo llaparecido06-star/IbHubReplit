@@ -5,6 +5,12 @@ description: Confirmação obrigatória em Brasil Importação e Varejo; confirm
 
 ## Integração de recibos especializados
 
+O check de preço Retail deve resumir produto, fonte/período, filtros relevantes e cobrança condicional, sem apresentar contagem de SKUs e ordenação de ranking como se fossem o objetivo da busca.
+
+**Why:** o usuário aprovou o resumo de preço mais claro e a remoção da duplicação de ações e avisos entre a mensagem e o quadro de botões.
+
+**How to apply:** mantenha uma única explicação de custo e um conjunto de ações; preserve compatibilidade dos comandos e a restauração de confirmações anteriores. Recibos de rankings e comparações ainda precisam explicitar seus critérios próprios.
+
 Um assentimento informal a um esclarecimento não equivale à aprovação de uma pesquisa paga.
 
 **Why:** a guarda de confirmações expiradas bloqueava também o “Sim” a uma oferta de esclarecimento, impedindo recuperar conversas sem recibo formal.

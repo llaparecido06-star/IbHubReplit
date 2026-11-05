@@ -195,6 +195,43 @@ describe("Retail mandatory question check", () => {
       row(2, "ERRADO", 60, { CATEGORIA: "ESPUMANTE", TIPO: "ROSE", UVA: "MOSCATO" })];
     state.proposed = { group_by: "marca" };
   };
+  it("changes only the period for Último preço, preserves the product scope and asks for new approval", async () => {
+    state.rows = [row(1, "ALMAVIVA", 1000)];
+    state.monthlyRows = [monthlyRow(1, "ALMAVIVA", 3500, { "MÊS": "OUTUBRO" })];
+    state.proposedTool = "search_retail_products";
+    state.proposed = { descricao: "Almaviva", categoria: "VINHO", tipo: "VINHO TINTO", limit: 20 };
+    const original = await rawAsk("Qual o preço do Almaviva?");
+    expect(original.body.pending_confirmation).toBe(true);
+    expect(original.body.answer).toContain("24 meses");
+    const scope = structuredClone(state.filtros._pendingRetailConfirmation.plan.execution.tool_args);
+    const changed = await rawAsk("Alterar pesquisa", {}, tokens(original));
+    expect(changed.status).toBe(200);
+    // A new model interpretation would lose the intended product and filters.
+    state.proposed = { descricao: "OUTRO", tipo: "BRANCO", limit: 1 };
+    const latest = await rawAsk("Ultimo preço");
+    expect(latest.body.pending_confirmation).toBe(true);
+    expect(latest.body.answer).toContain("10/2026");
+    expect(latest.body.answer).toContain("Almaviva");
+    expect(latest.body.answer).not.toContain("produtos/SKUs");
+    expect(latest.body.answer).not.toContain("Ordenação");
+    expect(latest.body.answer).not.toContain("💡");
+    expect(latest.body.answer).not.toContain("Confirmar e consultar");
+    expect(latest.body.suggestions).toHaveLength(3);
+    expect(state.filtros._pendingRetailConfirmation.plan.execution.tool_args).toEqual(scope);
+    expect(state.phase).toBe(0);
+    expect(state.credits).toBe(20);
+    expect(state.commits).toHaveLength(0);
+    const outdated = await rawAsk(original.body.suggestions[0], {}, tokens(original));
+    expect(outdated.status).toBe(409);
+    const confirmed = await rawAsk(latest.body.suggestions[0], {}, tokens(latest));
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.answer).toContain("3500,00");
+    expect(confirmed.body.answer).toContain("10/2026");
+    expect(state.credits).toBe(19);
+    const replay = await rawAsk(latest.body.suggestions[0], {}, tokens(latest));
+    expect(replay.body.replayed).toBe(true);
+    expect(state.credits).toBe(19);
+  });
   it("executes the reported latest-month SKU question against the published confirmation guard", async () => {
     state.proposedTool = "search_retail_products";
     state.proposed = { limit: 15, order_by: "volume" };

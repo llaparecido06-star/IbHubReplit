@@ -42,6 +42,18 @@ export function retailComparisonPeriods(question: string): RetailComparisonPerio
     || periods[0].year === periods[1].year && periods[0].month === periods[1].month) return [];
   return periods.sort((a, b) => a.year - b.year || a.month - b.month);
 }
+/** A period-only edit must reuse the frozen product/filter scope, not ask the
+ * model to guess it again. Full questions with named products are not edits.
+ */
+export function isRetailLatestPriceRevision(question: string): boolean {
+  const q = normalize(question).replace(/[.!?]+$/, "").trim();
+  return /^(?:(?:O|E O|QUERO O|APENAS O|SOMENTE O)\s+)?(?:ULTIMO PRECO|PRECO MAIS RECENTE|PRECO ATUAL)$/.test(q)
+    || /^(?:THE\s+)?(?:LATEST|LAST|CURRENT)\s+PRICE$/.test(q)
+    || /^(?:EL\s+)?(?:ULTIMO PRECIO|PRECIO MAS RECIENTE|PRECIO ACTUAL)$/.test(q)
+    || /^(?:LE\s+)?(?:DERNIER PRIX|PRIX LE PLUS RECENT|PRIX ACTUEL)$/.test(q)
+    || /^(?:L[' ]?)?(?:ULTIMO PREZZO|PREZZO PIU RECENTE|PREZZO ATTUALE)$/.test(q);
+}
+
 export function selectRetailTemporalSource(question: string, previous?: unknown): RetailTemporalSelection {
   const q = normalize(question);
   const consolidated = /\b(?:CONSOLIDAD[OA]|CONSOLIDATED|CONSOLIDE|CONSOLIDAT[OA]|BASE MAE|BASE MADRE|MOTHER BASE|24 (?:MESES|MONTHS|MOIS|MESI))\b/.test(q);
@@ -65,7 +77,8 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
   const explicitMonthly = /\b(?:MENSAL|MONTHLY|MENSUAL|MENSUEL|MENSILE)\b/.test(q);
   const inherit = isRetailRemainingQuestion(question) || /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
   const explicitLatest = isRetailLatestQuestion(question)
-    || /\b(?:ATUAL|ATUAIS|ULTIMO MES|ULTIMA BASE|ULTIMOS PRECOS|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
+    || isRetailLatestPriceRevision(question)
+    || /\b(?:ATUAL|ATUAIS|ULTIMO MES|ULTIMA BASE|ULTIM[OA]S? PRECOS?|ULTIMO PRECIO|DERNIER PRIX|ULTIMO PREZZO|LAST PRICE|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
   const inherited = !consolidated && inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;
   const explicitComparisonPeriods = retailComparisonPeriods(question);
   const comparisonPeriods = explicitComparisonPeriods.length

@@ -85,3 +85,9 @@ consolidada fora da série.
 **How to apply:** não transformar alterações na cesta observada em inflação de
 preços ou crescimento de vendas. Exibir os produtos sem par comparável e a razão,
 sem preencher lacunas por EAN ou por métricas do consolidado.
+
+Uma edição curta como “Último preço” muda para a atualização mensal mais recente, preservando o produto, embalagem e demais filtros da pesquisa que estava em revisão.
+
+**Why:** o usuário aprovou corrigir a edição que permanecia no consolidado e deixava o modelo reinterpretar o produto e seus filtros. O consolidado continua sendo o padrão sem pedido de atualização.
+
+**How to apply:** gere novo entendimento gratuito com nova identidade de confirmação antes de consultar ou cobrar. Exiba a competência disponível. Se o contrato daquela consulta autorizar fallback por ausência mensal, avise que o preço entregue é histórico; o clique de consulta mensal exclusiva continua sem substituição automática.

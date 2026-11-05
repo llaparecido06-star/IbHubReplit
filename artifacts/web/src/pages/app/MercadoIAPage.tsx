@@ -458,7 +458,7 @@ function parseSuggestions(text: string): string[] {
   const sug: string[] = [];
   let inBlock = false;
   for (const line of lines) {
-    if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line)) { inBlock = true; continue; }
+    if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)|^\s*💡\s*$/i.test(line)) { inBlock = true; continue; }
     if (inBlock) {
       if (!line.trim()) continue; // linhas em branco entre itens não encerram o bloco
       const m = line.match(/^[\s•\-\*\d.]+(.+)/);
@@ -516,6 +516,12 @@ function confirmationCommand(suggestions: string[], action: "confirm" | "change"
 }
 
 function confirmationLabels(language: string) {
+  if (language.toLowerCase().startsWith("fr")) {
+    return { receipt: "Résumé de la recherche", note: "Aucun crédit débité.", confirm: "Confirmer et consulter (1 crédit)", change: "Modifier la recherche", cancel: "Annuler" };
+  }
+  if (language.toLowerCase().startsWith("it")) {
+    return { receipt: "Riepilogo della ricerca", note: "Nessun credito addebitato.", confirm: "Conferma e consulta (1 credito)", change: "Modifica ricerca", cancel: "Annulla" };
+  }
   if (language.toLowerCase().startsWith("es")) {
     return { receipt: "Resumen de la consulta", note: "No se descontaron créditos.", confirm: "Confirmar y consultar (1 crédito)", change: "Cambiar búsqueda", cancel: "Cancelar" };
   }
@@ -1926,11 +1932,13 @@ function MercadoIAPageInner() {
                       {renderMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}
                       {msg.pendingConfirmation && messages[messages.length - 1]?.id === msg.id ? (
                         <div style={{ marginTop: 12, padding: 12, border: `1px solid ${GOLD}55`, borderRadius: 10, backgroundColor: `${GOLD}0a` }}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: NAVY, marginBottom: 3 }}>{receiptLabels.receipt}</div>
-                          <div style={{ fontSize: 11, color: MUTED, marginBottom: 9 }}>{receiptLabels.note}</div>
+                          {!msg.retailConfirmation && <>
+                            <div style={{ fontSize: 12, fontWeight: 800, color: NAVY, marginBottom: 3 }}>{receiptLabels.receipt}</div>
+                            <div style={{ fontSize: 11, color: MUTED, marginBottom: 9 }}>{receiptLabels.note}</div>
+                          </>}
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                             <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", localStorage.getItem("ibhub_lang") ?? "pt"), msg.retailConfirmation)} disabled={sending} style={{ padding: "9px 12px", backgroundColor: GOLD, border: "none", borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 800, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
-                              {receiptLabels.confirm}
+                              {msg.retailConfirmation ? receiptLabels.confirm.replace(/\s*\(1[^)]*\)/, "") : receiptLabels.confirm}
                             </button>
                             <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "change", localStorage.getItem("ibhub_lang") ?? "pt"), msg.retailConfirmation)} disabled={sending} style={{ padding: "8px 11px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 700, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
                               {receiptLabels.change}

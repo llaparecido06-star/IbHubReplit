@@ -27,7 +27,7 @@ import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, ma
 import { retailBeverageCategory, retailCategoryQueryPattern } from "../lib/marketAiRetailCategories.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
-import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
+import { createRetailMonthlyContext, retailReadQuery, isRetailLatestPriceRevision } from "../lib/marketAiRetailMonthly.js";
 import { compareRetailMonthlyPrices, retailMonthlyComparisonUnsupported } from "../lib/marketAiRetailMonthlyComparison.js";
 import { readRetailCatalog, resolveRetailCatalog, applyRetailCatalogResolution, retailCatalogChoiceQuestion,
   retailQuestionNeedsCatalog, RETAIL_CATALOG_FIELDS, type RetailCatalogResolution } from "../lib/marketAiRetailCatalog.js";
@@ -10590,7 +10590,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
-      const latestFollowUp = isRetailLatestQuestion(question);
+      const latestFollowUp = isRetailLatestQuestion(question)
+        || Boolean(previousRetailPlan && isRetailLatestPriceRevision(question));
       const remainingFollowUp = isRetailRemainingQuestion(question);
       const historyFollowUp = isRetailHistoryQuestion(question) || latestFollowUp || remainingFollowUp;
       const historyCalls = remainingFollowUp ? retailRemainingCalls(previousRetailPlan)

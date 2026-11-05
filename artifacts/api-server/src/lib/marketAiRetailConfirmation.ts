@@ -72,22 +72,22 @@ export function formatRetailConfirmation(pending: RetailConfirmation, lang = "pt
     pt: ["Entendimento validado — Brasil · Varejo", "Fonte/período", "consolidado de 24 meses, referência histórica",
       "base mensal", "último mês disponível, a validar", "Resultado", "Ordenação", "volume", "valor",
       "preço crescente", "preço decrescente", "Confirmar e consultar (1 crédito)", "Alterar pesquisa", "Cancelar",
-      "Nenhum dado foi consultado e nenhum crédito foi descontado. Só haverá cobrança se a pesquisa entregar dados.",
+      "1 crédito somente se houver entrega de dados.",
       "Filtros aplicados", "produtos/SKUs", "Ranking por"],
     en: ["Validated understanding — Brazil · Retail", "Source/period", "24-month consolidated historical reference",
       "monthly source", "latest available month, to validate", "Result", "Order", "volume", "value",
       "price ascending", "price descending", "Confirm and consult (1 credit)", "Change search", "Cancel",
-      "No data has been queried and no credits have been deducted. Only delivery of data is charged.",
+      "1 credit only if data is delivered.",
       "Applied filters", "products/SKUs", "Ranking by"],
     es: ["Entendimiento validado — Brasil · Retail", "Fuente/período", "consolidado histórico de 24 meses",
       "base mensual", "último mes disponible, a validar", "Resultado", "Orden", "volumen", "valor",
       "precio ascendente", "precio descendente", "Confirmar y consultar (1 crédito)", "Modificar investigación", "Cancelar",
-      "No se consultaron datos ni se descontaron créditos. Solo se cobra si la consulta entrega datos.",
+      "1 crédito solo si se entregan datos.",
       "Filtros aplicados", "productos/SKUs", "Ranking por"],
     fr: ["Interprétation validée — Brésil · Retail", "Source/période", "consolidé historique de 24 mois",
       "source mensuelle", "dernier mois disponible, à valider", "Résultat", "Ordre", "volume", "valeur",
       "prix croissant", "prix décroissant", "Confirmer et consulter (1 crédit)", "Modifier la recherche", "Annuler",
-      "Aucune donnée consultée ni crédit débité. Seule une réponse contenant des données est facturée.",
+      "1 crédit uniquement si des données sont fournies.",
       "Filtres appliqués", "produits/SKUs", "Classement par"],
     it: ["Comprensione validata — Brasile · Retail", "Fonte/periodo", "consolidato storico di 24 mesi",
       "fonte mensile", "ultimo mese disponibile, da verificare", "Risultato", "Ordine", "volume", "valore",
@@ -137,6 +137,31 @@ export function formatRetailConfirmation(pending: RetailConfirmation, lang = "pt
     it: "In assenza di risultati mensili, verrà consultato il consolidato storico, senza sommare i periodi.",
   };
   const fallback = policy?.fallback === "consolidated_on_empty_only" ? `\n${fallbackLabels[lang.slice(0, 2)] ?? fallbackLabels.pt}` : "";
-  return { answer: `**${t[0]}**\n${t[1]}: ${source}${fallback}\n\n${blocks.join("\n\n")}\n\n${t[14]}\n\n💡\n- ${t[11]}\n- ${t[12]}\n- ${t[13]}`,
+  const calls = execution.tool_args as Array<Record<string, any>>;
+  const priceQuestion = /pre[cç]o|price|precio|prix|prezzo/i.test(pending.plan.question)
+    && !comparisonPeriods?.length
+    && calls.every(call => call.tool === "search_retail_products" || /price/.test(call.tool))
+    && !calls.some(call => ["preco_asc", "preco_desc"].includes(call.order_by))
+    && !/\b(?:ranking|top|principais|rank|classement|classifica)\b/i.test(pending.plan.question);
+  const friendly: Record<string, { title: string; result: string; credit: string }> = {
+    pt: { title: "preço", result: "Vou buscar os preços dos produtos correspondentes, identificando separadamente cada rótulo e embalagem.", credit: "1 crédito somente se houver entrega de dados." },
+    en: { title: "price", result: "I will find prices for matching products, identifying each label and package separately.", credit: "1 credit only if data is delivered." },
+    es: { title: "precio", result: "Buscaré los precios de los productos correspondientes, identificando cada etiqueta y presentación por separado.", credit: "1 crédito solo si se entregan datos." },
+    fr: { title: "prix", result: "Je rechercherai les prix des produits correspondants, en distinguant chaque référence et conditionnement.", credit: "1 crédit uniquement si des données sont fournies." },
+    it: { title: "prezzo", result: "Cercherò i prezzi dei prodotti corrispondenti, distinguendo ogni etichetta e confezione.", credit: "1 credito solo se vengono forniti dati." },
+  };
+  const copy = friendly[lang.slice(0, 2)] ?? friendly.pt;
+  const subject = calls.length === 1
+    ? calls[0].descricao || calls[0].marca || calls[0].codigo_barra || calls[0].fabricante : null;
+  const heading = priceQuestion
+    ? `${t[0].split(" — ")[0]} — ${copy.title}${subject ? `: ${subject}` : ""}` : t[0];
+  const details = priceQuestion
+    ? `${copy.result}\n${blocks.map((block: string) => block.split("\n")
+      .filter(line => !line.replace(/^\d+\.\s*/, "").startsWith(`${t[5]}:`)
+        && !line.startsWith(`${t[6]}:`)).join("\n")).join("\n")}`.trim()
+    : blocks.join("\n\n");
+  // Commands stay structured for live clients. Pending-session metadata and
+  // stable command fallbacks restore the same buttons in saved conversations.
+  return { answer: `**${heading}**\n${t[1]}: ${source}${fallback}\n\n${details}\n\n${copy.credit}`,
     suggestions: [t[11], t[12], t[13]] };
 }

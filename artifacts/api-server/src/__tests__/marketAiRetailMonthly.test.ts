@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { complementMonthlyMetadata, createRetailMonthlyContext, monthlyNumber, normalizeMonthlyRetailRows,
-  retailMonth, selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
+  retailMonth, selectRetailTemporalSource, isRetailLatestPriceRevision } from "../lib/marketAiRetailMonthly.js";
 import { RetailRowQuery } from "../lib/retailRowQuery.js";
 import { appendRetailHistoryOffer, isRetailHistoryQuestion, appendRetailLatestOffer, isRetailLatestQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
@@ -66,6 +66,15 @@ describe("Monthly Retail read model",()=>{
       .toMatchObject({source:"monthly"});
     for(const question of ["in September 2026","en septiembre de 2026","en septembre 2026","a settembre 2026"])
       expect(selectRetailTemporalSource(question)).toMatchObject({year:2026,month:9});
+  });
+  it.each(["Último preço", "Preço mais recente", "Latest price", "Last price", "Último precio",
+    "Dernier prix", "Ultimo prezzo"])("selects the latest month for a period-only price edit: %s", question => {
+    const old = {execution:{retail_data_policy:{preferred:"monthly",period:{year:2025,month:9}}}};
+    expect(isRetailLatestPriceRevision(question)).toBe(true);
+    expect(selectRetailTemporalSource(question, old)).toMatchObject({
+      source:"monthly",year:undefined,month:undefined,
+    });
+    expect(isRetailLatestPriceRevision(`${question} do Almaviva`)).toBe(false);
   });
   it("parses comma or dot decimals without guessing malformed numbers",()=>{
     expect(monthlyNumber("0,375")).toBe(.375);expect(monthlyNumber(80.55)).toBe(80.55);
