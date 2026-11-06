@@ -8,3 +8,15 @@ A calculadora tributária de importação deve ficar no site e nos aplicativos i
 **Why:** o responsável confirmou o custeio detalhado e corrigiu explicitamente o alcance para site, iOS e Android em 06/11/2026, após conhecer as divergências entre a planilha e o briefing.
 
 **How to apply:** manter equivalência dos cálculos e premissas nas três plataformas, com interfaces próprias para web e aplicativos nativos. Usar a planilha como referência de custeio, reconciliando as divergências em vez de reproduzi-las silenciosamente.
+
+O custeio deve ser detalhado no motor, mas resumido na interface. A prioridade é comparar a operação atual com o cenário da reforma, mostrando impacto financeiro na importação e diferença no preço final.
+
+**Why:** o responsável pediu explicitamente “detalhada, mas resumida”, enfatizando preço atual, mudanças, impacto financeiro e preço final, em vez de uma reprodução extensa da planilha.
+
+**How to apply:** priorizar Hoje × Reforma, diferenças em reais e percentuais e distinção entre desembolso e custo após créditos. Manter despesas avançadas e memória técnica em áreas expansíveis; não confundir preço atual informado com preço simulado nem crédito recuperável com caixa imediato.
+
+O cenário Hoje tem como referência a aba original “Custeio Santa Catarina”, com IPI, PIS, Cofins, ICMS e demais tributos/despesas aplicáveis, não as variantes da planilha que representam alterações de cenário.
+
+**Why:** o responsável indicou explicitamente essa aba e os tributos do regime atual como base da comparação.
+
+**How to apply:** preservar a estrutura de custeio e créditos dessa referência ao reconciliar as fórmulas, sem universalizar alíquotas ou benefícios do exemplo para outras operações.
