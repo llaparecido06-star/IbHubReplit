@@ -22,3 +22,9 @@ RevenueCat nem submetido à autorização da Apple.
 inclusive por seleções antigas em cache. Preservar a oferta web, o modo de
 consumo Android e o reconhecimento de assinantes existentes. Reativar a oferta
 Apple somente após nova autorização do responsável e configuração na loja.
+
+A calculadora de importação pós-reforma é um benefício de todos os planos pagos, desde o Starter.
+
+**Why:** o responsável determinou que a ferramenta passasse a integrar os benefícios a partir do primeiro plano pago; acesso gratuito a períodos de Mercado não deve liberar a calculadora.
+
+**How to apply:** verificar o benefício específico no plano/permissões efetivas, preservando créditos e benefícios existentes; quem não o possui vê somente uma prévia borrada e bloqueada, sem formulário utilizável. Manter as restrições de venda do Starter no iOS e de contratação no Android.

@@ -46,6 +46,8 @@ import { formatRelativeDate as timeAgo } from "@/utils/dateUtils";
 import { usePlans } from "@/hooks/usePlans";
 import { CreditShopModal } from "@/components/CreditShopModal";
 import ImportTaxCalculator from "@/components/market/ImportTaxCalculator";
+import CalculatorAccessPreview from "@/components/market/CalculatorAccessPreview";
+import { CALCULATOR_FEATURE } from "@workspace/import-tax";
 import ImageLightbox from "@/components/ImageLightbox";
 
 const GOLD   = "#c9a84c";
@@ -3736,7 +3738,9 @@ export default function MercadoPage() {
       );
       return <ApresentacoesPanel isAdmin={profile?.is_admin ?? false} />;
     }
-    const taxCalculator = (canMarket("calculadora") && !permLoading) ? <ImportTaxCalculator openRequest={calculatorRequest} /> : null;
+    const taxCalculator = permLoading ? null : isAdmin || hasFeature(CALCULATOR_FEATURE)
+      ? <ImportTaxCalculator openRequest={calculatorRequest} />
+      : <CalculatorAccessPreview />;
     if (loading) return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: isMobile ? "14px 14px 80px" : 0 }}>
         {taxCalculator}

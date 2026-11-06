@@ -7,6 +7,7 @@ import { submitEnterpriseInterest, type PreferredEnterpriseContact } from "@/ser
 import { hasPlanAccess } from "@/utils/entitlement";
 import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount, formatCents, getAnnualPlanOptions } from "@/hooks/usePlans";
 import { subscriptionReturnPath, checkoutModeFromSearch, annualTotalCents } from "@/lib/planBilling";
+import { CALCULATOR_FEATURE } from "@workspace/import-tax";
 
 const NAVY  = "#0d1b2a";
 const DEEP  = "#0d1f35";
@@ -119,10 +120,10 @@ function PriceDisplay({ priceStr, gold }: { priceStr: string; gold?: boolean }) 
   );
 }
 
-function FeatureList({ features, prominent }: { features: PlanFeature[]; prominent: boolean }) {
+function FeatureList({ features, prominent, calculatorIncluded }: { features: PlanFeature[]; prominent: boolean; calculatorIncluded: boolean }) {
   return (
     <div className="plan-feature-list" style={{ flex: 1, display: "flex", flexDirection: "column", gap: 0, marginBottom: prominent ? 24 : 20 }}>
-      {features.map((feature, index) => (
+      {[...features, { label: CALCULATOR_FEATURE, desc: "Simule o impacto no custo da importação, no caixa e no preço de venda", included: calculatorIncluded }].map((feature, index) => (
         <div
           key={feature.label}
           className={`plan-feature-row${prominent ? " highlight-row" : ""}`}
@@ -1008,7 +1009,7 @@ export default function AssinarPage() {
                           {/* Separator */}
                            <div className="plan-separator" style={{ height: 1, background: `linear-gradient(90deg, transparent, ${GOLD}30, transparent)`, marginBottom: 28 }} />
 
-                          <FeatureList features={copy?.features ?? []} prominent />
+                          <FeatureList features={copy?.features ?? []} prominent calculatorIncluded={plan.features.includes(CALCULATOR_FEATURE)} />
 
                           {isCurrent ? (
                             <div style={{
@@ -1154,7 +1155,7 @@ export default function AssinarPage() {
 
                        <div className="plan-separator" style={{ height: 1, background: "rgba(255,255,255,0.06)", marginBottom: 22 }} />
 
-                      <FeatureList features={copy?.features ?? []} prominent={false} />
+                      <FeatureList features={copy?.features ?? []} prominent={false} calculatorIncluded={plan.features.includes(CALCULATOR_FEATURE)} />
 
                       {isCurrent ? (
                         <div style={{

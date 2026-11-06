@@ -44,6 +44,8 @@ import {
 import { useColors } from "@/hooks/useColors";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import ImportTaxCalculator from "@/components/market/ImportTaxCalculator";
+import CalculatorAccessPreview from "@/components/market/CalculatorAccessPreview";
+import { CALCULATOR_FEATURE } from "@workspace/import-tax";
 import { useAuth, supabase } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallScreen } from "@/components/ui/PaywallScreen";
@@ -3656,7 +3658,7 @@ export default function MercadoScreen() {
   }, [calculatorRequest, calculatorParams.periodo]);
   const [data,         setData]         = useState<API.MarketOverview>(FALLBACK.ano);
   const [loading,      setLoading]      = useState(false);
-  const { hasFeature } = usePermissions();
+  const { hasFeature, isLoading: calculatorPermissionsLoading } = usePermissions();
 
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
   const bottomPad = Platform.OS === "web" ? 84 : 84 + insets.bottom;
@@ -3784,9 +3786,11 @@ export default function MercadoScreen() {
           </View>
 
           {/* Calculadora tributária — independente do carregamento dos indicadores */}
-          {can("calculadora") && (
+          {!calculatorPermissionsLoading && (
             <View onLayout={event => { calculatorTop.current = event.nativeEvent.layout.y; }}>
-              <ImportTaxCalculator onNavigate={navigateCalculator} openRequest={calculatorRequest} />
+              {profile?.is_admin || hasFeature(CALCULATOR_FEATURE)
+                ? <ImportTaxCalculator onNavigate={navigateCalculator} openRequest={calculatorRequest} />
+                : <CalculatorAccessPreview />}
             </View>
           )}
 

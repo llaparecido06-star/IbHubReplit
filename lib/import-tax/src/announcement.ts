@@ -4,6 +4,7 @@ export const CALCULATOR_NOTICE_KEYS = {
   banner: "ibhub_import_calculator_banner_dismissed",
 } as const;
 export const CALCULATOR_NOTICE_QUERY = "import-calculator";
+export const CALCULATOR_FEATURE = "Calculadora de importação pós-reforma";
 export type NoticeFlags = { popup: boolean; banner: boolean };
 export type NoticeSnapshot = { showPopup: boolean; showBanner: boolean; error: string | null };
 export interface CalculatorNoticeApi {
@@ -12,10 +13,11 @@ export interface CalculatorNoticeApi {
 }
 const acknowledged = new Map<string, NoticeFlags>();
 export function calculatorNoticePeriod(hasFeature: (key: string) => boolean, isAdmin = false) {
+  if (!isAdmin && !hasFeature(CALCULATOR_FEATURE)) return null;
   if (isAdmin || hasFeature("mercado:idealbi") || hasFeature("mercado:ano")) return "ano";
   if (hasFeature("mercado:trimestre")) return "trimestre";
   if (hasFeature("mercado:mes")) return "mes";
-  return null;
+  return "ano";
 }
 export function createCalculatorNoticeApi(options: {
   url: string; publicKey: string; token: string; userId: string; fetcher?: typeof fetch;

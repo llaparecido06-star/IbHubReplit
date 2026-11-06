@@ -3,8 +3,8 @@ import { TAX_TONE as T } from "@workspace/import-tax";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCalculatorAnnouncement } from "@/hooks/useCalculatorAnnouncement";
 
-const TITLE = "Nova calculadora de importação";
-const BODY = "Como a reforma tributária pode impactar sua importação? Compare o custo atual, os impostos e o preço final em uma simulação da sua operação.";
+const TITLE = "Calculadora de importação pós-reforma";
+const BODY = "Veja como a reforma pode impactar o custo da sua importação e o preço de venda. Simule sua operação e antecipe os impactos no caixa. Projeção gerencial com premissas editáveis, sem economia garantida.";
 const STEPS = ["Custos da carga", "Tributos", "Preço final"];
 
 export default function CalculatorAnnouncement() {
@@ -28,7 +28,7 @@ export default function CalculatorAnnouncement() {
           <div style={{ flex: 1, minWidth: 180 }}>
             <div className="cal-eyebrow">Novo no Mercado</div>
             <div style={{ fontSize: 14.5, fontWeight: 800, color: "#f5f0e8", marginTop: 2 }}>{TITLE}</div>
-            <div style={{ fontSize: 12.5, color: "#c8cfd9", marginTop: 2 }}>Compare custo atual, impostos e preço final da sua operação.</div>
+            <div style={{ fontSize: 12.5, color: "#c8cfd9", marginTop: 2 }}>Veja como a reforma pode afetar seu caixa, custo e preço de venda.</div>
           </div>
           <button type="button" className="cal-cta" onClick={onOpenCalculator} data-testid="button-calculator-announcement-open-banner">
             Simular minha importação <ArrowRight size={14} />
@@ -67,7 +67,7 @@ export default function CalculatorAnnouncement() {
 }
 
 const CSS = `
-.cal-banner{position:relative;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 46px 14px 16px;border-radius:14px;background:linear-gradient(135deg, ${T.navy} 0%, #1a2e45 100%);border-top:3px solid ${T.gold}}
+.cal-banner{position:relative;margin:16px 0 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 46px 14px 16px;border-radius:14px;background:linear-gradient(135deg, ${T.navy} 0%, #1a2e45 100%);border-top:3px solid ${T.gold}}
 .cal-icon{width:52px;height:52px;border-radius:14px;background:${T.gold};color:${T.navy};display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0}
 .cal-icon.sm{width:38px;height:38px;border-radius:10px}
 .cal-eyebrow{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:${T.gold};position:relative}

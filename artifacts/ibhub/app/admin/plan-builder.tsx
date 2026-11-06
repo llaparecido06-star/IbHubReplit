@@ -18,12 +18,14 @@ import AdminDrawer from "@/components/AdminDrawer";
 import { useColors } from "@/hooks/useColors";
 import { supabase } from "@/context/AuthContext";
 import * as API from "@/services/api";
+import { CALCULATOR_FEATURE } from "@workspace/import-tax";
 
 // Only features that are actively gated in the app code.
 // Add here when a new feature gate is implemented.
 const ALL_GENERAL_FEATURES = [
   "Criar Grupos",
   "Relatórios Detalhados",
+  CALCULATOR_FEATURE,
   "Criar Página Empresa",
   "Publicar Vagas",
   "Upload Certificados",

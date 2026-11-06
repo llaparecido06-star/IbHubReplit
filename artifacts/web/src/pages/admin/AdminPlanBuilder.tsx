@@ -7,6 +7,7 @@ import {
 } from "@/services/adminApi";
 import i18n from "@/i18n";
 import { fmtBRL as _fmtBRL } from "@/lib/formatLocale";
+import { CALCULATOR_FEATURE } from "@workspace/import-tax";
 
 const lang = i18n.language;
 
@@ -222,6 +223,7 @@ function CreditPackagesSection() {
 const ALL_FEATURES = [
   "Criar Grupos",
   "Relatórios Detalhados",
+  CALCULATOR_FEATURE,
   "Criar Página Empresa",
   "Publicar Vagas",
   "Upload Certificados",

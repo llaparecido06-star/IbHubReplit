@@ -10,6 +10,9 @@ const { JSDOM } = localRequire("jsdom");
 const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
 Object.assign(globalThis, {
   window: dom.window, document: dom.window.document,
+  location: dom.window.location, history: dom.window.history,
+  addEventListener: dom.window.addEventListener.bind(dom.window),
+  removeEventListener: dom.window.removeEventListener.bind(dom.window),
   HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement,
   Node: dom.window.Node, Element: dom.window.Element, DocumentFragment: dom.window.DocumentFragment,
   MutationObserver: dom.window.MutationObserver, CustomEvent: dom.window.CustomEvent,
@@ -71,7 +74,7 @@ test("pop-up acessível pode ser fechado sem remover o banner", async () => {
   assert.ok(dialog);
   assert.equal(dialog.getAttribute("role"), "dialog");
   assert.ok(dialog.getAttribute("aria-labelledby"));
-  assert.ok(dialog.textContent?.includes("simulação da sua operação"));
+  assert.ok(dialog.textContent?.includes("impactar o custo da sua importação"));
   await act(async () => get("button-calculator-announcement-later")!.click());
   await render();
   assert.equal(closed, 1);
@@ -88,4 +91,15 @@ test("CTA do pop-up abre o mesmo destino e erros permitem nova tentativa", async
   assert.ok(get("calculator-announcement-error")?.textContent?.includes("Falha de teste"));
   await act(async () => get("button-calculator-notice-retry")!.click());
   assert.equal(retried, 1);
+});
+
+test("prévia bloqueada não monta formulário real e oferece planos somente na web", async () => {
+  const LockedPreview = require("../src/components/market/CalculatorAccessPreview").default;
+  await act(async () => root.render(<LockedPreview />));
+  const preview = get("calculator-locked-preview")!;
+  assert.ok(preview.textContent?.includes("Disponível a partir do Starter"));
+  assert.equal(preview.querySelectorAll("input,select,textarea").length, 0);
+  assert.equal(get("button-toggle-calculator"), null);
+  assert.ok(preview.querySelector('[aria-hidden="true"][inert]'), "prévia decorativa não recebe foco");
+  assert.equal(get("link-calculator-plans")?.getAttribute("href"), "/assinar");
 });

@@ -7,7 +7,13 @@ A nova calculadora é divulgada no início por pop-up uma vez por conta e por ba
 
 **Why:** o responsável aprovou as duas formas de divulgação, sem repetição a cada login.
 
-**How to apply:** respeitar os acessos atuais de Mercado, abrir Visão Geral em um período autorizado e expandir a calculadora sem perder valores. Não incluir contratação, compra ou redirecionamento comercial no Android.
+**How to apply:** exigir o benefício específico da calculadora, não apenas acesso gratuito a períodos de Mercado; abrir Visão Geral e expandir sem perder valores. Não incluir contratação, compra ou redirecionamento comercial no Android.
+
+A divulgação deve ter espaçamento semelhante ao de uma publicação e destacar o impacto da reforma no custo, no caixa e no preço de venda.
+
+**Why:** o responsável pediu uma chamada mais enfática e vendedora, sem deixar o banner colado aos posts.
+
+**How to apply:** usar “Calculadora de importação pós-reforma” e simulações de impacto; não prometer economia garantida nem tratar hipóteses fiscais como alíquotas oficiais.
 
 Os reconhecimentos são preferências não sensíveis da conta, compartilhadas entre plataformas; nunca devem conceder permissões.
 

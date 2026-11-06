@@ -5,8 +5,8 @@ import { Feather } from "@/components/ui/Icon";
 import { TAX_TONE as T } from "@workspace/import-tax";
 import { useCalculatorAnnouncement } from "@/hooks/useCalculatorAnnouncement";
 
-const TITLE = "Nova calculadora de importação";
-const BODY = "Como a reforma tributária pode impactar sua importação? Compare o custo atual, os impostos e o preço final em uma simulação da sua operação.";
+const TITLE = "Calculadora de importação pós-reforma";
+const BODY = "Veja como a reforma pode impactar o custo da sua importação e o preço de venda. Simule sua operação e antecipe os impactos no caixa. Projeção gerencial com premissas editáveis, sem economia garantida.";
 const STEPS = ["Custos da carga", "Tributos", "Preço final"];
 
 export default function CalculatorAnnouncement() {
@@ -15,7 +15,7 @@ export default function CalculatorAnnouncement() {
   if (!showPopup && !showBanner && !error) return null;
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 10, marginVertical: 14 }}>
       {error && (
         <View style={s.err} accessibilityLiveRegion="polite" testID="calculator-announcement-error">
           <Feather name="alert-triangle" size={14} color={T.amber} />
@@ -35,7 +35,7 @@ export default function CalculatorAnnouncement() {
             <View style={{ flex: 1 }}>
               <Text style={s.eyebrow}>NOVO NO MERCADO</Text>
               <Text style={s.bannerTitle} accessibilityRole="header">{TITLE}</Text>
-              <Text style={s.bannerText}>Compare custo atual, impostos e preço final da sua operação.</Text>
+              <Text style={s.bannerText}>Veja como a reforma pode afetar seu caixa, custo e preço de venda.</Text>
             </View>
           </View>
           <Pressable onPress={onOpenCalculator} style={({ pressed }) => [s.cta, pressed && { opacity: 0.85 }]} accessibilityRole="button"

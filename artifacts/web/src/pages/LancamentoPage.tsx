@@ -25,11 +25,11 @@ const FOR: Record<string, string> = {
   executivo: "Para líderes que querem o Mercado ampliado e cotas maiores.",
 };
 const PERKS: Record<string, string[]> = {
-  starter: ["Acesso ao conteúdo analítico do Mercado", "Sem créditos de IA de Mercado"],
-  basico: ["Rede profissional B2B do vinho", "Pesquisas com IA de Mercado", "Reveals mensais"],
-  professional: ["Rede profissional B2B do vinho", "Cota maior de IA para análises recorrentes", "Página da empresa e publicação de vagas"],
-  empresa: ["Página da empresa e publicação de vagas", "Pesquisas com IA para decisões comerciais", "Leituras e pesquisas trimestrais e anuais do Mercado"],
-  executivo: ["Maiores cotas de IA e reveals", "Mercado ampliado: apresentações, Ideal.BI, KPIs e gráficos", "Tendências por região, variedade e período"],
+  starter: ["Acesso ao conteúdo analítico do Mercado", "Calculadora de importação pós-reforma", "Sem créditos de IA de Mercado"],
+  basico: ["Rede profissional B2B do vinho", "Calculadora de importação pós-reforma", "Pesquisas com IA de Mercado", "Reveals mensais"],
+  professional: ["Rede profissional B2B do vinho", "Calculadora de importação pós-reforma", "Cota maior de IA para análises recorrentes", "Página da empresa e publicação de vagas"],
+  empresa: ["Página da empresa e publicação de vagas", "Calculadora de importação pós-reforma", "Pesquisas com IA para decisões comerciais", "Leituras e pesquisas trimestrais e anuais do Mercado"],
+  executivo: ["Maiores cotas de IA e reveals", "Calculadora de importação pós-reforma", "Mercado ampliado: apresentações, Ideal.BI, KPIs e gráficos", "Tendências por região, variedade e período"],
 };
 
 const ROLES: { id: string; label: string; scene: string; asks: string[] }[] = [
