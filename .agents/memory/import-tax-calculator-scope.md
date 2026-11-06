@@ -32,3 +32,15 @@ O cenário Hoje tem como referência metodológica a aba original “Custeio San
 **Why:** o responsável indicou essa aba como base da comparação, mas esclareceu que a ferramenta não será apenas para Santa Catarina.
 
 **How to apply:** preservar a estrutura de custeio ao reconciliar fórmulas, sem transformar o nome da aba em UF presumida nem aplicar automaticamente alíquotas, créditos ou benefícios catarinenses a outras operações.
+
+Na calculadora, pendências de preenchimento usam âmbar; vermelho fica reservado ao alerta de custo projetado acima do preço atual. O campo ICMS precisa de orientação visível coerente à modalidade e etapa do cálculo, não apenas de um percentual sem contexto.
+
+**Why:** o responsável pediu distinção entre informações pendentes e alerta financeiro crítico, além de orientação para não confundir ICMS do desembaraço e da venda.
+
+**How to apply:** manter os mesmos significados de cor no site e nos aplicativos, sempre com texto/ícone acessíveis. Não chamar uma alíquota nominal de carga efetiva nem sugerir a alíquota interestadual de venda como ICMS da importação.
+
+Entradas numéricas devem aceitar os separadores suportados sem conversão ambígua ou parcial, preservando texto de edição e diferenciando vazio de zero.
+
+**Why:** o responsável destacou a divergência entre teclados iOS/Android e o risco de NaN ou valores incorretos com vírgulas e pontos.
+
+**How to apply:** compartilhar a política de parsing entre as plataformas, explicitar locale/milhar e levar somente valores válidos ao motor; não resolver agrupamentos com uma substituição cega de vírgulas nem alterar campos não relacionados.
