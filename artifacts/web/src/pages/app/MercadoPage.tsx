@@ -45,6 +45,7 @@ import {
 import { formatRelativeDate as timeAgo } from "@/utils/dateUtils";
 import { usePlans } from "@/hooks/usePlans";
 import { CreditShopModal } from "@/components/CreditShopModal";
+import ImportTaxCalculator from "@/components/market/ImportTaxCalculator";
 import ImageLightbox from "@/components/ImageLightbox";
 
 const GOLD   = "#c9a84c";
@@ -3727,8 +3728,12 @@ export default function MercadoPage() {
       );
       return <ApresentacoesPanel isAdmin={profile?.is_admin ?? false} />;
     }
+    const taxCalculator = (canMarket("calculadora") && !permLoading) ? <ImportTaxCalculator /> : null;
     if (loading) return (
-      <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>⏳ Carregando dados...</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: isMobile ? "14px 14px 80px" : 0 }}>
+        {taxCalculator}
+        <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>⏳ Carregando dados...</div>
+      </div>
     );
     const cardStyle = (extra?: React.CSSProperties): React.CSSProperties => ({
       backgroundColor: WHITE,
@@ -3743,6 +3748,8 @@ export default function MercadoPage() {
         display: "flex", flexDirection: "column", gap: 12,
         padding: isMobile ? "14px 14px 80px" : 0,
       }}>
+        {taxCalculator}
+
         {/* KPI Cards */}
         {canMarket("kpis") ? (
           <div style={isMobile ? {

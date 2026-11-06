@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import React, { act } from "react";
+import ImportTaxCalculator from "../src/components/market/ImportTaxCalculator";
+
+// jsdom remains a runtime dev dependency, rather than bundling its native/node internals.
+const localRequire = createRequire(resolve(process.cwd(), "package.json"));
+const { JSDOM } = localRequire("jsdom");
+const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+Object.assign(globalThis, {
+  window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
+  HTMLInputElement: dom.window.HTMLInputElement, Event: dom.window.Event,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
+let root: import("react-dom/client").Root;
+test.before(() => {
+  const { createRoot } = localRequire("react-dom/client");
+  root = createRoot(document.getElementById("root")!);
+});
+test.after(() => dom.window.close());
+const byId = (id: string): HTMLElement => {
+  const el = document.querySelector(`[data-testid="${id}"]`);
+  assert.ok(el, `${id} precisa estar visível`); return el as HTMLElement;
+};
+async function fill(key: string, value: string) {
+  const input = byId(`input-${key}`) as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  });
+  assert.equal((byId(`input-${key}`) as HTMLInputElement).value, value, "texto cru preservado");
+}
+async function choose(key: string, value: string) {
+  await act(async () => {
+    const select = byId(`select-${key}`) as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  });
+}
+
+test("formulário, seis entradas, educação, pendências e ICMS acessível persistente", async () => {
+  await act(async () => root.render(<ImportTaxCalculator />));
+  assert.equal(document.querySelectorAll('[data-testid^="input-"]').length, 6);
+  assert.ok(byId("section-tax-education").textContent?.includes("2027"));
+  assert.equal(document.querySelector('[role="alert"]'), null);
+  assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"));
+  assert.equal(document.querySelector("#itc-advanced"), null);
+  await act(async () => byId("button-education-1").click());
+  assert.ok(byId("section-tax-education").textContent?.includes("hipóteses editáveis"));
+  assert.ok(document.querySelector("#itc-icms-help")?.textContent?.includes("desembaraço"));
+  const ids = [...document.querySelectorAll("[id]")].map(el => el.id);
+  assert.equal(ids.length, new Set(ids).size, "não repetir IDs dos textos de ajuda");
+});
+
+test("edição real do componente: cálculos, moeda, ajustes e alerta sem contas reais", async () => {
+  for (const [k, v] of Object.entries({ fob: "1", quantity: "1000", freight: "0", fx: "1", ii: "0", icms: "0" })) await fill(k, v);
+  assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"), "falta revisão e regimes");
+  await act(async () => byId("button-toggle-advanced").click());
+  await choose("icmsMode", "effective"); await choose("regime", "regular"); await choose("reformIcmsBasis", "excludeVat");
+  for (const [k, v] of Object.entries({ ipi: "0", pis: "0", cofins: "0", ibs: "0", futureIpi: "0", futureSaleIpi: "0", saleIcms: "0", saleIpi: "0", salePis: "0", saleCofins: "0", markup: "0" })) await fill(k, v);
+  await act(async () => byId("checkbox-reviewed").querySelector("input")!.click());
+  assert.ok(byId("row-compare-cash").textContent?.includes("1.242,11"), "cascata da CBS refletida no resultado renderizado");
+  assert.ok(byId("row-compare-cash").textContent?.includes("1.000,00"));
+  await fill("currentPrice", "1,00");
+  assert.ok(byId("alert-over-price").textContent?.includes("Custo projetado acima"));
+  assert.ok(byId("commercial-comparison").textContent?.includes("Preço calculado hoje"));
+  await fill("currentPrice", "1,24");
+  assert.equal(document.querySelector('[data-testid="alert-over-price"]'), null, "igualdade não é prejuízo");
+  await fill("fx", "5,");
+  assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"), "decimal incompleto não vira número parcial");
+  assert.equal(document.querySelector('[data-testid="alert-over-price"]'), null);
+  await fill("fx", "5,50");
+  const commaResult = byId("row-compare-cash").textContent;
+  await fill("fx", "5.50");
+  assert.equal(byId("row-compare-cash").textContent, commaResult);
+  await act(async () => byId("button-freight-BRL").click());
+  assert.equal(byId("button-freight-BRL").getAttribute("aria-checked"), "true");
+  assert.ok(document.querySelector("#itc-freight-help")?.textContent?.includes("BRL"));
+  await fill("icms", "1oops");
+  assert.ok(document.querySelector("#itc-icms-error"));
+  assert.ok(document.querySelector("#itc-icms-help"), "microtexto não some durante correção");
+  await act(async () => root.unmount());
+});

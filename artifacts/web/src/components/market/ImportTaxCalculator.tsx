@@ -1,0 +1,356 @@
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  AlertTriangle, ChevronDown, ExternalLink, Info, Landmark, ArrowRight, SlidersHorizontal, TriangleAlert,
+} from "lucide-react";
+import {
+  FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS,
+  createCalculatorForm, icmsHelp, calculateComparison, formatMoney,
+  type CalculatorForm, type FieldKey, type Scenario,
+} from "@workspace/import-tax";
+import {
+  TAX_TONE as T, SETTINGS, settingLabel, isSettingPending, applySetting, creditSummary, assumptionSummary, safeCompare, fmtPct, fmtRate,
+} from "@workspace/import-tax";
+
+type FieldDef = (typeof FIELDS)[number];
+const CORE = FIELDS.filter(f => f.section === "core");
+const ADV_SECTIONS = ["costs", "today", "reform", "credits", "sale", "ttd"] as const;
+
+function Education() {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <section className="itc-card" style={{ padding: 0, overflow: "hidden" }} data-testid="section-tax-education">
+      <div style={{ padding: "18px 20px 14px", background: `linear-gradient(135deg, ${T.navy} 0%, #1a2e45 100%)`, color: "#f5f0e8" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: T.gold, fontWeight: 700 }}>
+          <Landmark size={14} /> Reforma tributária na importação
+        </div>
+        <h2 style={{ margin: "6px 0 4px", fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>Hoje 2026 × Reforma 2027: o que muda no seu caixa e no seu preço</h2>
+        <p style={{ margin: 0, fontSize: 13, color: "#c8cfd9", maxWidth: 640, lineHeight: 1.5 }}>
+          Projeção gerencial sob premissas explícitas. Não é apuração oficial, não consulta alíquotas ao vivo e não substitui análise fiscal da sua operação.
+        </p>
+      </div>
+      <div>
+        {EDUCATION.map((e, i) => {
+          const isOpen = open === i;
+          return (
+            <div key={e.title} style={{ borderTop: i ? `1px solid ${T.line}` : undefined }}>
+              <button type="button" onClick={() => setOpen(isOpen ? null : i)} aria-expanded={isOpen}
+                data-testid={`button-education-${i}`} className="itc-row-btn">
+                <span style={{ fontWeight: 700, fontSize: 13.5, color: T.navy }}>{e.title}</span>
+                <ChevronDown size={16} color={T.muted} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+              </button>
+              {isOpen && <p className="itc-fade" style={{ margin: 0, padding: "0 20px 14px", fontSize: 13, color: "#3d4a5c", lineHeight: 1.55 }}>{e.text}</p>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ borderTop: `1px solid ${T.line}`, padding: "10px 20px", display: "flex", flexWrap: "wrap", gap: "6px 16px", alignItems: "center", background: T.paper }}>
+        <span style={{ fontSize: 11, color: T.muted, fontWeight: 600 }}>Fontes</span>
+        {TAX_SOURCES.map(s => (
+          <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="itc-link" data-testid="link-tax-source">
+            {s.label} <ExternalLink size={11} />
+          </a>
+        ))}
+        <span style={{ fontSize: 11, color: T.muted, marginLeft: "auto" }}>Modelo {TAX_MODEL_VERSION}</span>
+      </div>
+    </section>
+  );
+}
+
+function NumField({ def, value, onChange, help, issue, currency }: {
+  def: FieldDef; value: string; onChange: (v: string) => void; help?: string; issue?: string; currency?: ReactNode;
+}) {
+  const id = `itc-${def.key}`;
+  const hint = help ?? ("hint" in def ? def.hint : undefined);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+      <label htmlFor={id} style={{ fontSize: 12, fontWeight: 700, color: T.navy }}>{def.label}</label>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input id={id} value={value} onChange={e => onChange(e.target.value)} inputMode="decimal" autoComplete="off"
+          aria-invalid={!!issue} aria-describedby={[hint && `${id}-help`, issue && `${id}-error`].filter(Boolean).join(" ") || undefined} data-testid={`input-${def.key}`}
+          className="itc-input" style={issue ? { borderColor: T.amberLine, background: "#fffcf3" } : undefined} />
+        {currency}
+      </div>
+      {hint && (
+        <span id={`${id}-help`} style={{ fontSize: 11.5, color: T.muted, lineHeight: 1.4 }}>{hint}</span>
+      )}
+      {issue && (
+        <span id={`${id}-error`} role="status" style={{ display: "flex", gap: 5, fontSize: 11.5, color: T.amber, lineHeight: 1.4 }}>
+          <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 1 }} /> {issue}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ScenarioDetail({ s }: { s: Scenario }) {
+  const line = (l: { label: string; base: number; rate: number; amount: number }, i: number) => (
+    <tr key={i}><td>{l.label}</td><td>{formatMoney(l.base)}</td><td>{fmtRate(l.rate)}</td><td>{formatMoney(l.amount)}</td></tr>
+  );
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 12, fontWeight: 800, color: T.navy, marginBottom: 6 }}>{s.label} · {s.year}</div>
+      <table className="itc-table">
+        <thead><tr><th>Tributo na importação</th><th>Base</th><th>Alíq.</th><th>Valor</th></tr></thead>
+        <tbody>{s.taxes.length ? s.taxes.map(line) : <tr><td colSpan={4} className="itc-pending-cell">Pendente</td></tr>}</tbody>
+      </table>
+      <table className="itc-table">
+        <thead><tr><th>Tributo na venda</th><th>Base</th><th>Alíq.</th><th>Valor</th></tr></thead>
+        <tbody>{s.salesTaxes.length ? s.salesTaxes.map(line) : <tr><td colSpan={4} className="itc-pending-cell">Pendente</td></tr>}</tbody>
+      </table>
+      <table className="itc-table">
+        <thead><tr><th colSpan={2}>Memória</th></tr></thead>
+        <tbody>
+          {s.trace.map((t, i) => <tr key={i}><td>{t.label}</td><td style={{ textAlign: "right" }}>{formatMoney(t.amount)}</td></tr>)}
+          <tr><td>Desembolso</td><td style={{ textAlign: "right" }}>{formatMoney(s.cash)}</td></tr>
+          <tr><td>Créditos elegíveis</td><td style={{ textAlign: "right" }}>{formatMoney(s.credits)}</td></tr>
+          <tr><td>Custo líquido</td><td style={{ textAlign: "right" }}>{formatMoney(s.netCost)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function ImportTaxCalculator() {
+  const [form, setForm] = useState<CalculatorForm>(() => createCalculatorForm());
+  const [advanced, setAdvanced] = useState(false);
+  const [details, setDetails] = useState(false);
+  const { result, error } = useMemo(() => safeCompare(() => calculateComparison(form)), [form]);
+
+  const setField = (k: FieldKey, v: string) => setForm(f => ({ ...f, fields: { ...f.fields, [k]: v } }));
+  const issueFor = (k: FieldKey) => result?.issues.find(i => i.field === k)?.message;
+  const generalIssues = result?.issues ?? [];
+  const pendingSettings = SETTINGS.filter(s => isSettingPending(form, s.key));
+  const openAdvanced = () => {
+    setAdvanced(true);
+    setTimeout(() => document.getElementById("itc-advanced")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+  };
+
+  const currencyToggle = (
+    <div role="radiogroup" aria-label="Moeda do frete" className="itc-seg">
+      {(["USD", "BRL"] as const).map(c => (
+        <button key={c} type="button" role="radio" aria-checked={form.freightCurrency === c}
+          data-testid={`button-freight-${c}`} onClick={() => setForm(f => ({ ...f, freightCurrency: c }))}
+          className={form.freightCurrency === c ? "on" : ""}>{c}</button>
+      ))}
+    </div>
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="import-tax-calculator">
+      <style>{CSS}</style>
+      <Education />
+
+      <section className="itc-card" data-testid="section-calculator">
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: T.navy }}>Calculadora de importação</h3>
+          <span style={{ fontSize: 11.5, color: T.muted }}>Recalcula a cada digitação · valores vazios ficam pendentes, nunca zero</span>
+        </div>
+
+        <div className="itc-grid">
+          {CORE.map(def => (
+            <NumField key={def.key} def={def} value={form.fields[def.key]} onChange={v => setField(def.key, v)}
+              issue={issueFor(def.key)}
+              help={def.key === "icms" ? icmsHelp(form.icmsMode) : def.key === "freight" ? `Total da carga em ${form.freightCurrency}. Zero precisa ser informado.` : undefined}
+              currency={def.key === "freight" ? currencyToggle : undefined} />
+          ))}
+        </div>
+
+        <div className="itc-summary">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {SETTINGS.map(s => {
+              const pend = isSettingPending(form, s.key);
+              return (
+                <span key={s.key} className={pend ? "itc-chip pend" : "itc-chip"} data-testid={`chip-${s.key}`}>
+                  {pend && <AlertTriangle size={11} />} {s.label}: {pend ? "pendente" : settingLabel(form, s.key)}
+                </span>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 12, color: "#3d4a5c" }} data-testid="text-credit-summary">{creditSummary(form)}</div>
+          {assumptionSummary(form).map(line => <div key={line} style={{ fontSize: 11.5, color: T.muted }}>{line}</div>)}
+          {pendingSettings.length > 0 && (
+            <div className="itc-amber" role="status">
+              <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>{pendingSettings.length === 1 ? "1 premissa pendente" : `${pendingSettings.length} premissas pendentes`} — defina-as para concluir a projeção.</span>
+              <button type="button" className="itc-amber-btn" onClick={openAdvanced} data-testid="button-fix-pending">Ajustar detalhes <ArrowRight size={13} /></button>
+            </div>
+          )}
+          <label className="itc-check" data-testid="checkbox-reviewed">
+            <input type="checkbox" checked={form.reviewed} onChange={e => setForm(f => ({ ...f, reviewed: e.target.checked }))} />
+            <span>Revisei as premissas fiscais (alíquotas de exemplo, créditos e ICMS) e entendo que esta é uma projeção gerencial.</span>
+          </label>
+        </div>
+
+        <button type="button" onClick={() => setAdvanced(a => !a)} aria-expanded={advanced} aria-controls="itc-advanced"
+          className="itc-toggle" data-testid="button-toggle-advanced">
+          <SlidersHorizontal size={14} /> Ajustar detalhes
+          <ChevronDown size={15} style={{ marginLeft: "auto", transform: advanced ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+        </button>
+        {advanced && (
+          <div id="itc-advanced" className="itc-fade" style={{ display: "flex", flexDirection: "column", gap: 18, paddingTop: 14 }}>
+            <div className="itc-grid">
+              {SETTINGS.map(s => (
+                <div key={s.key} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                  <label htmlFor={`itc-set-${s.key}`} style={{ fontSize: 12, fontWeight: 700, color: T.navy }}>{s.label}</label>
+                  <select id={`itc-set-${s.key}`} value={form[s.key]} className="itc-input" data-testid={`select-${s.key}`}
+                    style={isSettingPending(form, s.key) ? { borderColor: T.amberLine, background: "#fffcf3" } : undefined}
+                    onChange={e => setForm(f => applySetting(f, s.key, e.target.value))}>
+                    {s.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
+            {ADV_SECTIONS.filter(sec => sec !== "ttd" || form.regime === "ttd").map(sec => (
+              <fieldset key={sec} style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend className="itc-legend">{SECTIONS[sec]}</legend>
+                <div className="itc-grid">
+                  {FIELDS.filter(f => f.section === sec).map(def => (
+                    <NumField key={def.key} def={def} value={form.fields[def.key]} onChange={v => setField(def.key, v)}
+                      issue={issueFor(def.key)}
+                      help={def.key === "markup" ? (form.pricingMode === "markup" ? "Acréscimo sobre o custo: custo × (1 + %)." : "Margem sobre faturamento sem tributos por fora. Divisor: 1 − margem − tributos por dentro − comissão.") : undefined} />
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend className="itc-legend">Origem e enquadramento do II</legend>
+              <p style={{ fontSize: 12, color: T.muted }}>Contexto da sua decisão, sem consulta automática de NCM, acordo comercial ou elegibilidade.</p>
+              <div className="itc-grid">
+                {CONTEXT_FIELDS.map(field => <div key={field.key}>
+                  <label htmlFor={`itc-context-${field.key}`} style={{ display: "block", fontSize: 12, marginBottom: 5, color: T.navy }}>{field.label}</label>
+                  <input id={`itc-context-${field.key}`} className="itc-input" style={{ width: "100%" }} maxLength={160}
+                    value={form.context[field.key]} onChange={e => setForm(f => ({ ...f, context: { ...f.context, [field.key]: e.target.value } }))} />
+                </div>)}
+              </div>
+            </fieldset>
+          </div>
+        )}
+      </section>
+
+      <section className="itc-card" data-testid="section-results" aria-live="polite">
+        <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 800, color: T.navy }}>
+          {result ? `${result.today.label} ${result.today.year} × ${result.reform.label} ${result.reform.year}` : "Hoje 2026 × Reforma 2027"}
+        </h3>
+        {error && <div className="itc-amber"><AlertTriangle size={15} /> Cálculo indisponível no momento: {error}</div>}
+        {result && (
+          <>
+            {result.overPrice && (
+              <div className="itc-red" role="alert" data-testid="alert-over-price">
+                <TriangleAlert size={17} style={{ flexShrink: 0 }} />
+                <div>
+                  <strong>Custo projetado acima do seu preço atual</strong>
+                  <div style={{ fontSize: 12.5, marginTop: 2 }}>
+                    Custo líquido {formatMoney(result.overPrice.projectedCost)}/garrafa vs. preço informado {formatMoney(result.overPrice.currentPrice)}/garrafa — diferença de {formatMoney(result.overPrice.difference)}/garrafa. Teste isolado, não é apuração de lucro.
+                  </div>
+                </div>
+              </div>
+            )}
+            <div style={{ overflowX: "auto" }}>
+              <table className="itc-compare">
+                <thead><tr><th></th><th>Hoje</th><th>Reforma</th><th>Diferença</th></tr></thead>
+                <tbody>
+                  {result.rows.map(r => (
+                    <tr key={r.key} data-testid={`row-compare-${r.key}`}>
+                      <td>{r.label}</td>
+                      <td className={r.today === null ? "pend" : ""}>{r.today === null ? "Pendente" : formatMoney(r.today)}</td>
+                      <td className={r.reform === null ? "pend" : ""}>{r.reform === null ? "Pendente" : formatMoney(r.reform)}</td>
+                      <td className={r.difference === null ? "pend" : ""}>
+                        {r.difference === null ? "Pendente" : <>{r.difference > 0 ? "+" : ""}{formatMoney(r.difference)} <span style={{ color: T.muted, fontWeight: 600 }}>{fmtPct(r.percent)}</span></>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {result.currentPrice !== null && (
+              <div style={{ fontSize: 12, color: "#3d4a5c", marginTop: 12, padding: 12, background: T.paper, borderRadius: 10 }} data-testid="commercial-comparison">
+                <strong>Referência comercial separada · preço informado {formatMoney(result.currentPrice)}/garrafa</strong>
+                {result.commercialRows.map(row => <p key={row.label} style={{ margin: "6px 0 0" }}>
+                  {row.label}: {formatMoney(row.calculated)}/garrafa; diferença {formatMoney(row.difference)} ({fmtPct(row.percent)}).
+                </p>)}
+                <p style={{ margin: "6px 0 0", color: T.muted }}>Não atribua toda a diferença à reforma: seu preço informado pode usar outro critério comercial.</p>
+              </div>
+            )}
+            {generalIssues.length > 0 && (
+              <ul className="itc-issues" data-testid="list-issues">
+                {generalIssues.map((i, n) => (
+                  <li key={n}><AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 2 }} /> {i.message}</li>
+                ))}
+              </ul>
+            )}
+            {result.drivers.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <div className="itc-legend">Principais fatores da diferença</div>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: "#3d4a5c", lineHeight: 1.6 }}>
+                  {result.drivers.map((d, n) => <li key={n}>{d}</li>)}
+                </ul>
+              </div>
+            )}
+            <button type="button" onClick={() => setDetails(d => !d)} aria-expanded={details} className="itc-toggle" data-testid="button-toggle-details">
+              <Info size={14} /> Ver detalhes do cálculo
+              <ChevronDown size={15} style={{ marginLeft: "auto", transform: details ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+            </button>
+            {details && (
+              <div className="itc-fade" style={{ paddingTop: 12 }}>
+                <div className="itc-detail-grid">
+                  <ScenarioDetail s={result.today} />
+                  <ScenarioDetail s={result.reform} />
+                </div>
+                {result.assumptions.length > 0 && (
+                  <>
+                    <div className="itc-legend" style={{ marginTop: 12 }}>Premissas adotadas</div>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#3d4a5c", lineHeight: 1.6 }}>
+                      {result.assumptions.map((a, n) => <li key={n}>{a}</li>)}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+const CSS = `
+.itc-card{background:#fff;border:1px solid ${T.line};border-radius:16px;padding:20px}
+@media(max-width:767px){.itc-card{padding:16px}}
+.itc-row-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 20px;background:none;border:0;cursor:pointer;text-align:left}
+.itc-row-btn:hover{background:${T.paper}}
+.itc-row-btn:focus-visible,.itc-toggle:focus-visible,.itc-seg button:focus-visible,.itc-amber-btn:focus-visible{outline:2px solid ${T.gold};outline-offset:2px}
+.itc-link{font-size:11.5px;color:${T.navy};display:inline-flex;align-items:center;gap:4px;text-decoration:underline;text-decoration-color:${T.gold};text-underline-offset:3px}
+.itc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 16px}
+@media(max-width:1000px){.itc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.itc-grid{grid-template-columns:1fr}}
+.itc-input{flex:1;min-width:0;height:40px;border:1px solid #d8dce2;border-radius:10px;padding:0 12px;font-size:14px;color:${T.navy};background:#fff;font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
+.itc-input:focus{outline:none;border-color:${T.gold};box-shadow:0 0 0 3px ${T.gold}33}
+.itc-seg{display:flex;border:1px solid #d8dce2;border-radius:10px;overflow:hidden;flex-shrink:0}
+.itc-seg button{border:0;background:#fff;padding:0 12px;font-size:12px;font-weight:700;color:${T.muted};cursor:pointer}
+.itc-seg button.on{background:${T.navy};color:#fff}
+.itc-summary{margin-top:16px;padding:12px 14px;background:${T.paper};border:1px solid ${T.line};border-radius:12px;display:flex;flex-direction:column;gap:10px}
+.itc-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:3px 9px;border-radius:999px;background:${T.goldSoft};color:${T.navy};font-weight:600}
+.itc-chip.pend{background:${T.amberBg};color:${T.amber};border:1px solid ${T.amberLine}}
+.itc-amber{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-radius:10px;background:${T.amberBg};border:1px solid ${T.amberLine};color:${T.amber};font-size:12.5px;font-weight:600}
+.itc-amber-btn{display:inline-flex;align-items:center;gap:4px;border:0;background:${T.amber};color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+.itc-red{display:flex;gap:10px;padding:11px 14px;border-radius:12px;background:${T.redBg};border:1px solid ${T.redLine};color:${T.red};font-size:13.5px;margin-bottom:12px}
+.itc-check{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:${T.navy};cursor:pointer;line-height:1.45}
+.itc-check input{margin-top:2px;accent-color:${T.navy};width:16px;height:16px}
+.itc-toggle{width:100%;display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;border:1px dashed #d3d8df;border-radius:10px;background:none;font-size:13px;font-weight:700;color:${T.navy};cursor:pointer}
+.itc-toggle:hover{border-color:${T.gold};background:${T.paper}}
+.itc-legend{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:${T.muted};margin-bottom:8px;padding:0}
+.itc-compare{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px}
+.itc-compare th{text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:${T.muted};padding:0 10px 8px;font-weight:700}
+.itc-compare td{text-align:right;padding:11px 10px;border-top:1px solid ${T.line};color:${T.navy};font-weight:700;white-space:nowrap}
+.itc-compare td:first-child{text-align:left;font-weight:600;color:#3d4a5c;white-space:normal}
+.itc-compare td.pend,.itc-pending-cell{color:${T.amber}!important;font-weight:600;font-style:italic}
+.itc-issues{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.itc-issues li{display:flex;gap:6px;font-size:12px;color:${T.amber};line-height:1.4}
+.itc-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:800px){.itc-detail-grid{grid-template-columns:1fr}}
+.itc-table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.itc-table th{text-align:left;color:${T.muted};font-weight:700;padding:4px 6px;border-bottom:1px solid ${T.line}}
+.itc-table td{padding:4px 6px;color:${T.navy};border-bottom:1px solid #f1f2f4}
+.itc-fade{animation:itcFade .22s ease-out}
+@keyframes itcFade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+`;

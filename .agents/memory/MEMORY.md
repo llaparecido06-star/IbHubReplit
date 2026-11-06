@@ -134,3 +134,4 @@
 - [Continuação de SKUs Retail](retail-sku-continuation.md) — iniciar com 15 e sugerir os demais do mesmo recorte, não uma comparação com a base histórica.
 - [Compatibilidade do codegen](codegen-runtime-compatibility.md) — atualizações do Orval devem preservar explicitamente os runtimes; inferência no monorepo pode gerar versões incompatíveis.
 - [Segurança XML e SDK móvel](xml-security-sdk-compatibility.md) — corrigir parsers compartilhados sem migrar o Expo; validar também consumidores legados de plist.
+- [Limites de módulos nos testes DOM](ui-test-module-boundaries.md) — preservar o runtime React do app; empacotá-lo no runner pode prender o agendador.

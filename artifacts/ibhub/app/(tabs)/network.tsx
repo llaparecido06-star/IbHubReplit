@@ -42,6 +42,8 @@ import {
   Text as SvgText,
 } from "react-native-svg";
 import { useColors } from "@/hooks/useColors";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import ImportTaxCalculator from "@/components/market/ImportTaxCalculator";
 import { useAuth, supabase } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallScreen } from "@/components/ui/PaywallScreen";
@@ -3750,7 +3752,7 @@ export default function MercadoScreen() {
       ) : mainTab === "inteligencia" ? (
         <InteligenciaView colors={colors} bottomPad={bottomPad} session={session} isAdmin={profile?.is_admin ?? false} />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
+        <KeyboardAwareScrollViewCompat contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false} bottomOffset={24} keyboardShouldPersistTaps="handled">
 
           {/* Period filter */}
           <View style={[styles.periodRow, { backgroundColor: "#fff" }]}>
@@ -3766,6 +3768,9 @@ export default function MercadoScreen() {
               </TouchableOpacity>
             ))}
           </View>
+
+          {/* Calculadora tributária — independente do carregamento dos indicadores */}
+          {can("calculadora") && <ImportTaxCalculator />}
 
           {loading ? (
             <ActivityIndicator color={colors.gold} style={{ marginTop: 40 }} size="large" />
@@ -3952,7 +3957,7 @@ export default function MercadoScreen() {
               ) : null}
             </>
           )}
-        </ScrollView>
+        </KeyboardAwareScrollViewCompat>
       )}
     </View>
   );
