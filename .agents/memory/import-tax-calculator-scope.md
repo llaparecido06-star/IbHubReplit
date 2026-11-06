@@ -61,4 +61,16 @@ A revisão deve seguir o preenchimento, sem exigir voltar ao topo para dar o ace
 
 **Why:** o responsável aprovou as melhorias de custos, créditos e alertas, mas relatou que o percurso de rolagem entre detalhes, aceite e resultado estava confuso.
 
-**How to apply:** oferecer confirmação explícita ao final dos ajustes e acesso direto aos resultados, com reabertura que preserve os valores; não resolver o atrito removendo a revisão fiscal ou aprovando campos incompletos.
+**How to apply:** oferecer “Ajustar detalhes” antes do bloco de avisos e premissas, como solicitado pelo responsável; manter a confirmação ao final e acesso direto ao resumo, preservando valores e revisão fiscal.
+
+Não reintroduzir o panorama educativo no topo da calculadora.
+
+**Why:** após aprovar os cálculos e melhorar o fluxo, o responsável pediu retirar o bloco explicativo inteiro para simplificar a tela.
+
+**How to apply:** iniciar pelo formulário; manter hipóteses e ressalvas necessárias nos ajustes e detalhes do cálculo, sem voltar a criar um banner ou acordeões educativos acima dele.
+
+O quadro de avisos deve mostrar somente as categorias ainda pendentes, sem repetir categorias preenchidas ou explicações de créditos e alíquotas.
+
+**Why:** o responsável pediu remover também a explicação longa do quadro de premissas e deixar só o que precisa preencher.
+
+**How to apply:** esconder o quadro quando não houver categorias pendentes; manter os campos e a validação fiscal, sem considerar ausências como zero.

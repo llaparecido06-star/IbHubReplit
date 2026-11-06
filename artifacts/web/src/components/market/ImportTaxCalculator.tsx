@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  AlertTriangle, ChevronDown, ExternalLink, Info, Landmark, ArrowRight, SlidersHorizontal, TriangleAlert,
+  AlertTriangle, ChevronDown, Info, ArrowRight, SlidersHorizontal, TriangleAlert,
 } from "lucide-react";
 import {
-  FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
+  FIELDS, SECTIONS, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
   createCalculatorForm, icmsHelp, calculateComparison, formatMoney, COST_RULES, applyCostMode, executiveSummary,
   type CalculatorForm, type LinkedCostKey, type FieldKey, type Scenario,
 } from "@workspace/import-tax";
 import {
-  TAX_TONE as T, SETTINGS, settingLabel, isSettingPending, applySetting, creditSummary, assumptionSummary, safeCompare, fmtPct, fmtRate,
+  TAX_TONE as T, SETTINGS, isSettingPending, applySetting, safeCompare, fmtPct, fmtRate,
 } from "@workspace/import-tax";
 
 type FieldDef = (typeof FIELDS)[number];
@@ -16,47 +16,6 @@ const CORE = FIELDS.filter(f => f.section === "core");
 const LINKED_KEYS = new Set<string>(COST_RULES.map(r => r.key));
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatMoney(Math.abs(n))}`;
 const ADV_SECTIONS = ["costs", "today", "reform", "credits", "sale", "ttd"] as const;
-
-function Education() {
-  const [open, setOpen] = useState<number | null>(null);
-  return (
-    <section className="itc-card" style={{ padding: 0, overflow: "hidden" }} data-testid="section-tax-education">
-      <div style={{ padding: "18px 20px 14px", background: `linear-gradient(135deg, ${T.navy} 0%, #1a2e45 100%)`, color: "#f5f0e8" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: T.gold, fontWeight: 700 }}>
-          <Landmark size={14} /> Reforma tributária na importação
-        </div>
-        <h2 style={{ margin: "6px 0 4px", fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>Hoje 2026 × Cenário hipotético de 2027: impactos no caixa e no preço</h2>
-        <p style={{ margin: 0, fontSize: 13, color: "#c8cfd9", maxWidth: 640, lineHeight: 1.5 }}>
-          Projeção gerencial sob premissas explícitas. Não é apuração oficial, não consulta alíquotas ao vivo e não substitui análise fiscal da sua operação.
-        </p>
-      </div>
-      <div>
-        {EDUCATION.map((e, i) => {
-          const isOpen = open === i;
-          return (
-            <div key={e.title} style={{ borderTop: i ? `1px solid ${T.line}` : undefined }}>
-              <button type="button" onClick={() => setOpen(isOpen ? null : i)} aria-expanded={isOpen}
-                data-testid={`button-education-${i}`} className="itc-row-btn">
-                <span style={{ fontWeight: 700, fontSize: 13.5, color: T.navy }}>{e.title}</span>
-                <ChevronDown size={16} color={T.muted} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
-              </button>
-              {isOpen && <p className="itc-fade" style={{ margin: 0, padding: "0 20px 14px", fontSize: 13, color: "#3d4a5c", lineHeight: 1.55 }}>{e.text}</p>}
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ borderTop: `1px solid ${T.line}`, padding: "10px 20px", display: "flex", flexWrap: "wrap", gap: "6px 16px", alignItems: "center", background: T.paper }}>
-        <span style={{ fontSize: 11, color: T.muted, fontWeight: 600 }}>Fontes</span>
-        {TAX_SOURCES.map(s => (
-          <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="itc-link" data-testid="link-tax-source">
-            {s.label} <ExternalLink size={11} />
-          </a>
-        ))}
-        <span style={{ fontSize: 11, color: T.muted, marginLeft: "auto" }}>Modelo {TAX_MODEL_VERSION}</span>
-      </div>
-    </section>
-  );
-}
 
 function NumField({ def, value, onChange, help, issue, currency }: {
   def: FieldDef; value: string; onChange: (v: string) => void; help?: string; issue?: string; currency?: ReactNode;
@@ -172,8 +131,6 @@ export default function ImportTaxCalculator() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="import-tax-calculator">
       <style>{CSS}</style>
-      <Education />
-
       <section className="itc-card" data-testid="section-calculator">
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
           <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: T.navy }}>Calculadora de importação</h3>
@@ -187,28 +144,6 @@ export default function ImportTaxCalculator() {
               help={def.key === "icms" ? icmsHelp(form.icmsMode) : def.key === "freight" ? `Total da carga em ${form.freightCurrency}. Zero precisa ser informado.` : undefined}
               currency={def.key === "freight" ? currencyToggle : undefined} />
           ))}
-        </div>
-
-        <div className="itc-summary">
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {SETTINGS.map(s => {
-              const pend = isSettingPending(form, s.key);
-              return (
-                <span key={s.key} className={pend ? "itc-chip pend" : "itc-chip"} data-testid={`chip-${s.key}`}>
-                  {pend && <AlertTriangle size={11} />} {s.label}: {pend ? "pendente" : settingLabel(form, s.key)}
-                </span>
-              );
-            })}
-          </div>
-          <div style={{ fontSize: 12, color: "#3d4a5c" }} data-testid="text-credit-summary">{creditSummary(form)}</div>
-          {assumptionSummary(form).map(line => <div key={line} style={{ fontSize: 11.5, color: T.muted }}>{line}</div>)}
-          {pendingSettings.length > 0 && (
-            <div className="itc-amber" role="status">
-              <AlertTriangle size={15} style={{ flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>{pendingSettings.length === 1 ? "1 premissa pendente" : `${pendingSettings.length} premissas pendentes`} — defina-as para concluir a projeção.</span>
-              <button type="button" className="itc-amber-btn" onClick={openAdvanced} data-testid="button-fix-pending">Ajustar detalhes <ArrowRight size={13} /></button>
-            </div>
-          )}
         </div>
 
         <button type="button" onClick={() => setAdvanced(a => !a)} aria-expanded={advanced} aria-controls="itc-advanced"
@@ -298,6 +233,16 @@ export default function ImportTaxCalculator() {
             </fieldset>
           </div>
         )}
+
+        {pendingSettings.length > 0 && <div className="itc-summary" data-testid="summary-assumptions" role="status">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {pendingSettings.map(s => (
+                <span key={s.key} className="itc-chip pend" data-testid={`chip-${s.key}`}>
+                  <AlertTriangle size={11} /> {s.label}: pendente
+                </span>
+            ))}
+          </div>
+        </div>}
 
         <div className="itc-confirm">
           <p style={{ margin: 0, fontSize: 12.5, color: T.navy, lineHeight: 1.45 }}>

@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Feather } from "@/components/ui/Icon";
 import {
-  FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
+  FIELDS, SECTIONS, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
   createCalculatorForm, icmsHelp, calculateComparison, formatMoney, COST_RULES, applyCostMode, executiveSummary,
   type CalculatorForm, type FieldKey, type Scenario,
 } from "@workspace/import-tax";
 import {
-  TAX_TONE as T, SETTINGS, settingLabel, isSettingPending, applySetting, creditSummary, assumptionSummary, safeCompare, fmtPct, fmtRate,
+  TAX_TONE as T, SETTINGS, isSettingPending, applySetting, safeCompare, fmtPct, fmtRate,
 } from "@workspace/import-tax";
 
 type FieldDef = (typeof FIELDS)[number];
@@ -16,41 +16,6 @@ const LINKED_KEYS = new Set<string>(COST_RULES.map(r => r.key));
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatMoney(Math.abs(n))}`;
 const ADV_SECTIONS = ["costs", "today", "reform", "credits", "sale", "ttd"] as const;
 const decimalKeyboard = Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad";
-
-function Education() {
-  const [open, setOpen] = useState<number | null>(null);
-  return (
-    <View style={[s.card, { padding: 0, overflow: "hidden" }]}>
-      <View style={s.hero}>
-        <Text style={s.eyebrow}>REFORMA TRIBUTÁRIA NA IMPORTAÇÃO</Text>
-        <Text style={s.heroTitle}>Hoje 2026 × Cenário hipotético de 2027: impactos no caixa e no preço</Text>
-        <Text style={s.heroText}>Projeção gerencial sob premissas explícitas. Não é apuração oficial nem consulta alíquotas ao vivo.</Text>
-      </View>
-      {EDUCATION.map((e, i) => {
-        const isOpen = open === i;
-        return (
-          <View key={e.title} style={i ? s.divider : undefined}>
-            <Pressable onPress={() => setOpen(isOpen ? null : i)} style={s.rowBtn} accessibilityRole="button"
-              accessibilityState={{ expanded: isOpen }} testID={`button-education-${i}`}>
-              <Text style={s.rowTitle}>{e.title}</Text>
-              <Feather name={isOpen ? "chevron-up" : "chevron-down"} size={16} color={T.muted} />
-            </Pressable>
-            {isOpen && <Text style={s.eduText}>{e.text}</Text>}
-          </View>
-        );
-      })}
-      <View style={[s.divider, { padding: 14, gap: 6, backgroundColor: T.paper }]}>
-        {TAX_SOURCES.map(src => (
-          <Pressable key={src.url} onPress={() => Linking.openURL(src.url)} accessibilityRole="link" style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
-            <Feather name="external-link" size={11} color={T.navy} />
-            <Text style={s.link}>{src.label}</Text>
-          </Pressable>
-        ))}
-        <Text style={s.muted}>Modelo {TAX_MODEL_VERSION}</Text>
-      </View>
-    </View>
-  );
-}
 
 function NumField({ def, value, onChange, help, issue, accessory }: {
   def: FieldDef; value: string; onChange: (v: string) => void; help?: string; issue?: string; accessory?: React.ReactNode;
@@ -179,8 +144,6 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
 
   return (
     <View ref={rootRef} collapsable={false} style={{ gap: 12, marginHorizontal: 16, marginTop: 12 }}>
-      <Education />
-
       <View ref={formRef} collapsable={false} style={s.card}>
         <Text style={s.h3}>Calculadora de importação</Text>
         <Text style={[s.small, { color: T.muted, marginBottom: 12 }]}>Valores vazios ficam pendentes, nunca zero.</Text>
@@ -190,30 +153,6 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
               help={def.key === "icms" ? icmsHelp(form.icmsMode) : def.key === "freight" ? `Total da carga em ${form.freightCurrency}. Zero precisa ser informado.` : undefined}
               accessory={def.key === "freight" ? currency : undefined} />
           ))}
-        </View>
-
-        <View style={s.summary}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {SETTINGS.map(st => {
-              const p = isSettingPending(form, st.key);
-              return (
-                <View key={st.key} style={[s.chip, p && s.chipPend]}>
-                  <Text style={[s.chipText, p && { color: T.amber }]}>{st.label}: {p ? "pendente" : settingLabel(form, st.key)}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <Text style={[s.small, { color: "#3d4a5c" }]}>{creditSummary(form)}</Text>
-          {assumptionSummary(form).map(line => <Text key={line} style={[s.small, { color: T.muted }]}>{line}</Text>)}
-          {pending.length > 0 && (
-            <View style={s.amber} accessibilityLiveRegion="polite">
-              <Feather name="alert-triangle" size={14} color={T.amber} />
-              <Text style={[s.small, { color: T.amber, fontWeight: "600", flex: 1 }]}>{pending.length} premissa(s) pendente(s) para concluir a projeção.</Text>
-              <Pressable onPress={openDetails} style={s.amberBtn} accessibilityRole="button" testID="button-fix-pending">
-                <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>Ajustar detalhes</Text>
-              </Pressable>
-            </View>
-          )}
         </View>
 
         <Toggle label="Ajustar detalhes" open={advanced} onPress={() => setAdvanced(a => !a)} icon="sliders" />
@@ -293,6 +232,16 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
             </View>
           </View>
         )}
+
+        {pending.length > 0 && <View style={s.summary} testID="summary-assumptions" accessibilityLiveRegion="polite">
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {pending.map(st => (
+                <View key={st.key} style={[s.chip, s.chipPend]}>
+                  <Text style={[s.chipText, { color: T.amber }]}>{st.label}: pendente</Text>
+                </View>
+            ))}
+          </View>
+        </View>}
 
         <View style={s.confirm}>
           <Text style={[s.small, { color: T.navy }]}>Ao confirmar, declaro que revisei as premissas fiscais (alíquotas de exemplo, créditos e ICMS) e entendo que esta é uma projeção gerencial.</Text>

@@ -53,15 +53,18 @@ async function confirmResults() {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
 }
 
-test("formulário, seis entradas, educação, pendências e ICMS acessível persistente", async () => {
+test("formulário direto, seis entradas, pendências e ICMS acessível persistente", async () => {
   await act(async () => root.render(<ImportTaxCalculator />));
   assert.equal(document.querySelectorAll('[data-testid^="input-"]').length, 6);
-  assert.ok(byId("section-tax-education").textContent?.includes("2027"));
+  assert.equal(document.querySelector('[data-testid="section-tax-education"]'), null, "sem bloco educativo no topo");
   assert.equal(document.querySelector('[role="alert"]'), null);
   assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"));
   assert.equal(document.querySelector("#itc-advanced"), null);
-  await act(async () => byId("button-education-1").click());
-  assert.ok(byId("section-tax-education").textContent?.includes("hipóteses editáveis"));
+  assert.ok(byId("button-toggle-advanced").compareDocumentPosition(byId("summary-assumptions")) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+    "ajustar detalhes vem antes do bloco de avisos");
+  assert.equal(byId("summary-assumptions").querySelectorAll('[data-testid^="chip-"]').length, 3, "somente categorias pendentes");
+  assert.equal(document.querySelector('[data-testid="chip-category"]'), null, "categoria preenchida não aparece no aviso");
+  assert.equal(document.querySelector('[data-testid="text-credit-summary"]'), null, "sem explicação duplicada");
   assert.ok(document.querySelector("#itc-icms-help")?.textContent?.includes("desembaraço"));
   const ids = [...document.querySelectorAll("[id]")].map(el => el.id);
   assert.equal(ids.length, new Set(ids).size, "não repetir IDs dos textos de ajuda");
@@ -80,6 +83,7 @@ test("edição real do componente: cálculos, moeda, ajustes e alerta sem contas
   // Preserve independent zero-cost tax fixtures while proving every prefill remains editable.
   for (const key of ["insurance", "origin", "siscomex", "clearance", "storage", "broker", "documents"]) await fill(key, "0");
   await choose("icmsMode", "effective"); await choose("regime", "regular"); await choose("reformIcmsBasis", "excludeVat");
+  assert.equal(document.querySelector('[data-testid="summary-assumptions"]'), null, "aviso some quando não há premissas pendentes");
   for (const [k, v] of Object.entries({ ipi: "0", pis: "0", cofins: "0", ibs: "0", futureIpi: "0", futureSaleIpi: "0", saleIcms: "0", saleIpi: "0", salePis: "0", saleCofins: "0", markup: "0" })) await fill(k, v);
   await confirmResults();
   assert.equal(document.querySelector("#itc-advanced"), null, "confirmação recolhe ajustes");
@@ -168,6 +172,8 @@ test("confirmar no final mantém ajustes abertos quando faltam dados e informa p
   assert.ok(byId("confirmation-pending").textContent);
   assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"), "não aprova entradas incompletas");
   const details = document.querySelector("#itc-advanced")!;
+  assert.ok(details.compareDocumentPosition(byId("summary-assumptions")) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+    "detalhes abertos ficam acima dos avisos");
   assert.ok(details.compareDocumentPosition(byId("button-confirm-results")) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
     "confirmação fica depois dos detalhes");
   for (const [k, v] of Object.entries({ fob: "2", quantity: "20640", freight: "5650", fx: "5,15", ii: "21", icms: "0",
