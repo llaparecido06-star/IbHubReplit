@@ -21,6 +21,12 @@ A entrada inicial deve conter cinco campos: valor por unidade, quantidade da car
 
 **How to apply:** reservar os ajustes para seguro, despesas, parâmetros do TTD e outras premissas; não substituir a cotação da negociação automaticamente por outra cotação nem confundir campo vazio com custo ou imposto zero.
 
+Tratamento de ICMS/TTD desconhecido deve deixar pendentes os resultados que dele dependem, sem assumir tributação cheia nem benefício. Os cinco campos iniciais continuam sendo a entrada simples, não garantia de projeção fiscal completa.
+
+**Why:** o responsável solicitou avaliar a prevenção de ICMS cheio por engano quando o usuário não conhece o TTD; essa proteção deve coexistir com a experiência inicial de cinco campos.
+
+**How to apply:** distinguir desconhecimento de declaração expressa de ausência de TTD e exigir os parâmetros fiscais necessários para concluir o cenário. Manter a pendência visível mesmo quando os ajustes estiverem recolhidos.
+
 O cenário Hoje tem como referência a aba original “Custeio Santa Catarina”, com IPI, PIS, Cofins, ICMS e demais tributos/despesas aplicáveis, não as variantes da planilha que representam alterações de cenário.
 
 **Why:** o responsável indicou explicitamente essa aba e os tributos do regime atual como base da comparação.
