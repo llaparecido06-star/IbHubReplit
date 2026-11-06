@@ -15,6 +15,12 @@ O custeio deve ser detalhado no motor, mas resumido na interface. A prioridade �
 
 **How to apply:** priorizar Hoje × Reforma, diferenças em reais e percentuais e distinção entre desembolso e custo após créditos. Manter despesas avançadas e memória técnica em áreas expansíveis; não confundir preço atual informado com preço simulado nem crédito recuperável com caixa imediato.
 
+A entrada inicial deve conter cinco campos: valor por unidade, quantidade da carga, frete, II e cotação do dólar no momento da negociação. Frete é preenchido pelo usuário e fica no formulário principal, não nos ajustes.
+
+**Why:** o responsável corrigiu explicitamente a proposta de recolher frete com as despesas e definiu esses cinco dados como início do cálculo.
+
+**How to apply:** reservar os ajustes para seguro, despesas, parâmetros do TTD e outras premissas; não substituir a cotação da negociação automaticamente por outra cotação nem confundir campo vazio com custo ou imposto zero.
+
 O cenário Hoje tem como referência a aba original “Custeio Santa Catarina”, com IPI, PIS, Cofins, ICMS e demais tributos/despesas aplicáveis, não as variantes da planilha que representam alterações de cenário.
 
 **Why:** o responsável indicou explicitamente essa aba e os tributos do regime atual como base da comparação.
