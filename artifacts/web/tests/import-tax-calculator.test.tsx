@@ -52,9 +52,18 @@ async function confirmResults() {
   await act(async () => { byId("button-confirm-results").click(); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
 }
+async function openCalculator() {
+  await act(async () => { byId("button-toggle-calculator").click(); });
+  assert.equal(byId("button-toggle-calculator").getAttribute("aria-expanded"), "true");
+  assert.equal(byId("section-calculator-content").hidden, false);
+}
 
-test("formulário direto, seis entradas, pendências e ICMS acessível persistente", async () => {
+test("card recolhido inicialmente, formulário acessível ao abrir e pendências persistentes", async () => {
   await act(async () => root.render(<ImportTaxCalculator />));
+  assert.equal(byId("button-toggle-calculator").getAttribute("aria-expanded"), "false");
+  assert.ok(byId("button-toggle-calculator").textContent?.includes("Simular minha importação"));
+  assert.equal(byId("section-calculator-content").hidden, true, "campos e resultados ocultos inicialmente");
+  await openCalculator();
   assert.equal(document.querySelectorAll('[data-testid^="input-"]').length, 6);
   assert.equal(document.querySelector('[data-testid="section-tax-education"]'), null, "sem bloco educativo no topo");
   assert.equal(document.querySelector('[role="alert"]'), null);
@@ -113,6 +122,7 @@ test("edição real do componente: cálculos, moeda, ajustes e alerta sem contas
 
 test("vinculação, substituição manual, avisos e resumo executivo reagem às edições", async () => {
   await act(async () => root.render(<ImportTaxCalculator key="linked-costs" />));
+  await openCalculator();
   assert.ok(byId("executive-cash").textContent?.includes("Pendente"));
   assert.ok(document.body.textContent?.includes("Cenário hipotético de 2027"));
   for (const [k, v] of Object.entries({ fob: "2", quantity: "20640", freight: "5650", fx: "5,15", ii: "21", icms: "0" })) await fill(k, v);
@@ -127,6 +137,13 @@ test("vinculação, substituição manual, avisos e resumo executivo reagem às 
   await choose("cost-broker", "manual");
   assert.equal(document.querySelector('[data-testid="input-declarations"]'), null);
   await fill("broker", "999,99");
+  const manualBrokerInput = byId("input-broker");
+  await act(async () => { byId("button-collapse-calculator").click(); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+  await openCalculator();
+  assert.equal(byId("input-broker"), manualBrokerInput, "reabrir mantém os campos montados");
+  assert.equal((byId("input-broker") as HTMLInputElement).value, "999,99", "preserva total contratado");
+  assert.equal((byId("select-cost-broker") as HTMLSelectElement).value, "manual", "preserva modo manual");
   await choose("cost-broker", "linked");
   assert.ok(byId("text-cost-broker").textContent?.includes("1.500,00"));
   await choose("cost-broker", "manual");
@@ -152,6 +169,16 @@ test("vinculação, substituição manual, avisos e resumo executivo reagem às 
   assert.ok(byId("executive-unitCost").textContent?.includes("Diminui"));
   assert.ok(byId("executive-unitPrice").textContent?.includes("mesmo markup"));
   for (const amount of ["23.608,23", "37.204,37", "13.596,14"]) assert.ok(byId("credit-effect").textContent?.includes(amount));
+  const resultNode = byId("credit-effect");
+  const resultText = resultNode.textContent;
+  await act(async () => { byId("button-collapse-calculator").click(); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+  assert.equal(byId("section-calculator-content").hidden, true);
+  assert.equal(byId("button-toggle-calculator").getAttribute("aria-expanded"), "false");
+  assert.equal(document.activeElement, byId("button-toggle-calculator"), "recolher devolve foco ao card");
+  await openCalculator();
+  assert.equal(byId("credit-effect"), resultNode, "não desmonta o cálculo");
+  assert.equal(byId("credit-effect").textContent, resultText, "preserva resultados e aceite");
   const ids = [...document.querySelectorAll("[id]")].map(el => el.id);
   assert.equal(ids.length, new Set(ids).size);
   await act(async () => byId("button-edit-details").click());
@@ -165,6 +192,7 @@ test("vinculação, substituição manual, avisos e resumo executivo reagem às 
 
 test("confirmar no final mantém ajustes abertos quando faltam dados e informa pendências", async () => {
   await act(async () => root.render(<ImportTaxCalculator key="invalid-confirmation" />));
+  await openCalculator();
   assert.equal(document.querySelector('[data-testid="checkbox-reviewed"]'), null, "não exige voltar ao checkbox no topo");
   await act(async () => byId("button-toggle-advanced").click());
   await confirmResults();

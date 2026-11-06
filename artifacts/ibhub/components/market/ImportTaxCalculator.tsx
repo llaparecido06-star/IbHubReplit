@@ -89,7 +89,7 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
   const formRef = useRef<View>(null);
   const advancedRef = useRef<View>(null);
   const resultsRef = useRef<View>(null);
-  const navTarget = useRef<null | { section: CalculatorSection; anchor: "results" | "advanced" | "form" }>(null);
+  const navTarget = useRef<null | { section: CalculatorSection; anchor: "results" | "advanced" | "form" | "root" }>(null);
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
   const [navTick, setNavTick] = useState(0);
@@ -99,14 +99,19 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
     if (!target) return;
     navTarget.current = null;
     const raf = requestAnimationFrame(() => {
-      const node = target.anchor === "results" ? resultsRef.current : target.anchor === "advanced" ? advancedRef.current : formRef.current;
       const root = rootRef.current;
+      if (target.anchor === "root") { onNavigateRef.current?.(target.section, 0); return; }
+      const node = target.anchor === "results" ? resultsRef.current : target.anchor === "advanced" ? advancedRef.current : formRef.current;
       if (!node || !root || !onNavigateRef.current) return;
       node.measureLayout(root, (_x, y) => onNavigateRef.current?.(target.section, Math.max(0, y)), () => {});
     });
     return () => cancelAnimationFrame(raf);
   }, [navTick]);
-  const navigate = (section: CalculatorSection, anchor: "results" | "advanced" | "form") => {
+  const [calcOpen, setCalcOpen] = useState(false);
+  const toggleCalc = () => { Keyboard.dismiss(); setCalcOpen(o => !o); };
+  // Bottom action: the user is far below the header, so bring the header back into view (offset 0).
+  const collapseFromBottom = () => { Keyboard.dismiss(); setCalcOpen(false); navigate("details", "root"); };
+  const navigate = (section: CalculatorSection, anchor: "results" | "advanced" | "form" | "root") => {
     navTarget.current = { section, anchor }; setNavTick(n => n + 1);
   };
   const openDetails = () => { setAdvanced(true); navigate("details", "advanced"); };
@@ -144,6 +149,17 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
 
   return (
     <View ref={rootRef} collapsable={false} style={{ gap: 12, marginHorizontal: 16, marginTop: 12 }}>
+      <View style={s.head}>
+        <Text style={s.headTitle} accessibilityRole="header">Calculadora de importação</Text>
+        <Text style={s.headText}>Compare o custo atual com o cenário da reforma e veja o impacto no preço final.</Text>
+        <Pressable onPress={toggleCalc} style={({ pressed }) => [s.headBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button"
+          accessibilityState={{ expanded: calcOpen }} testID="button-toggle-calculator">
+          <Text style={s.headBtnText}>{calcOpen ? "Recolher calculadora" : "Simular minha importação"}</Text>
+          <Feather name={calcOpen ? "chevron-up" : "chevron-down"} size={16} color={T.navy} />
+        </Pressable>
+      </View>
+      <View style={[{ gap: 12 }, !calcOpen && { display: "none" }]} testID="section-calculator-content"
+        accessibilityElementsHidden={!calcOpen} importantForAccessibility={calcOpen ? "auto" : "no-hide-descendants"}>
       <View ref={formRef} collapsable={false} style={s.card}>
         <Text style={s.h3}>Calculadora de importação</Text>
         <Text style={[s.small, { color: T.muted, marginBottom: 12 }]}>Valores vazios ficam pendentes, nunca zero.</Text>
@@ -361,6 +377,12 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
           </>
         )}
       </View>
+      <Pressable onPress={collapseFromBottom} style={[s.toggle, { marginTop: 0, justifyContent: "center" }]} accessibilityRole="button"
+        accessibilityState={{ expanded: true }} testID="button-collapse-calculator">
+        <Text style={s.rowTitle}>Recolher calculadora</Text>
+        <Feather name="chevron-up" size={16} color={T.muted} />
+      </Pressable>
+      </View>
     </View>
   );
 }
@@ -399,6 +421,11 @@ const s = StyleSheet.create({
   val: { fontSize: 14, fontWeight: "800", color: T.navy, fontVariant: ["tabular-nums"] },
   pend: { color: T.amber, fontWeight: "600", fontStyle: "italic" },
   num: { color: T.navy, fontVariant: ["tabular-nums"] },
+  head: { backgroundColor: T.navy, borderRadius: 16, borderLeftWidth: 4, borderLeftColor: T.gold, padding: 16, gap: 6 },
+  headTitle: { color: "#f5f0e8", fontSize: 17, fontWeight: "800" },
+  headText: { color: "#c8cfd9", fontSize: 13, lineHeight: 18 },
+  headBtn: { marginTop: 6, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 10, backgroundColor: T.gold, paddingHorizontal: 16 },
+  headBtnText: { color: T.navy, fontSize: 14.5, fontWeight: "800" },
   confirm: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: T.line, gap: 10 },
   primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 10, backgroundColor: T.navy, paddingHorizontal: 18 },
   primaryText: { color: "#f5f0e8", fontSize: 14.5, fontWeight: "800" },

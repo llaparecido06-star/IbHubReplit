@@ -67,10 +67,16 @@ Não reintroduzir o panorama educativo no topo da calculadora.
 
 **Why:** após aprovar os cálculos e melhorar o fluxo, o responsável pediu retirar o bloco explicativo inteiro para simplificar a tela.
 
-**How to apply:** iniciar pelo formulário; manter hipóteses e ressalvas necessárias nos ajustes e detalhes do cálculo, sem voltar a criar um banner ou acordeões educativos acima dele.
+**How to apply:** ao expandir a calculadora, iniciar pelo formulário; manter hipóteses e ressalvas necessárias nos ajustes e detalhes do cálculo, sem voltar a criar um banner ou acordeões educativos acima dele.
 
 O quadro de avisos deve mostrar somente as categorias ainda pendentes, sem repetir categorias preenchidas ou explicações de créditos e alíquotas.
 
 **Why:** o responsável pediu remover também a explicação longa do quadro de premissas e deixar só o que precisa preencher.
 
 **How to apply:** esconder o quadro quando não houver categorias pendentes; manter os campos e a validação fiscal, sem considerar ausências como zero.
+
+A calculadora deve iniciar recolhida em um card chamativo, com abertura na própria página e preservação dos valores ao recolher e reabrir, no site e nos apps.
+
+**Why:** o responsável aprovou esse formato para reduzir a poluição visual de Mercado sem esconder a existência da ferramenta.
+
+**How to apply:** destacar “Simular minha importação” com a identidade do ibhub; não usar modal, apagar o formulário ao fechar ou reintroduzir o panorama educativo.

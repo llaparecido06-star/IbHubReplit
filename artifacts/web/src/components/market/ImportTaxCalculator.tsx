@@ -99,6 +99,8 @@ export default function ImportTaxCalculator() {
     });
     return () => cancelAnimationFrame(raf);
   }, [navTick]);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const collapseFromBottom = () => { setCalcOpen(false); navigate({ id: "itc-toggle-calc" }); };
   const navigate = (target: "results" | { id: string }) => { navTarget.current = target; setNavTick(n => n + 1); };
   const openAdvanced = () => { setAdvanced(true); navigate({ id: "itc-advanced" }); };
   const confirm = () => {
@@ -131,6 +133,18 @@ export default function ImportTaxCalculator() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="import-tax-calculator">
       <style>{CSS}</style>
+      <div className="itc-head">
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <h2 id="itc-head-title" style={{ margin: 0, fontSize: 17, fontWeight: 800, color: "#f5f0e8" }}>Calculadora de importação</h2>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "#c8cfd9", lineHeight: 1.45 }}>Compare o custo atual com o cenário da reforma e veja o impacto no preço final.</p>
+        </div>
+        <button type="button" id="itc-toggle-calc" className="itc-head-btn" aria-expanded={calcOpen} aria-controls="itc-calc-content"
+          onClick={() => setCalcOpen(o => !o)} data-testid="button-toggle-calculator">
+          {calcOpen ? "Recolher calculadora" : "Simular minha importação"}
+          <ChevronDown size={15} style={{ transform: calcOpen ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+        </button>
+      </div>
+      <div id="itc-calc-content" className="itc-content" hidden={!calcOpen} aria-labelledby="itc-head-title" data-testid="section-calculator-content">
       <section className="itc-card" data-testid="section-calculator">
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
           <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: T.navy }}>Calculadora de importação</h3>
@@ -374,11 +388,22 @@ export default function ImportTaxCalculator() {
           </>
         )}
       </section>
+      <button type="button" className="itc-toggle" style={{ marginTop: 0, justifyContent: "center" }} onClick={collapseFromBottom}
+        aria-controls="itc-calc-content" data-testid="button-collapse-calculator">
+        Recolher calculadora <ChevronDown size={15} style={{ transform: "rotate(180deg)" }} />
+      </button>
+      </div>
     </div>
   );
 }
 
 const CSS = `
+.itc-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px 20px;border-radius:16px;background:linear-gradient(135deg, ${T.navy} 0%, #1a2e45 100%);border:1px solid ${T.navy};border-left:4px solid ${T.gold}}
+.itc-head-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;border:0;border-radius:10px;padding:0 16px;background:${T.gold};color:${T.navy};font-size:14px;font-weight:800;cursor:pointer}
+.itc-head-btn:hover{background:#d6b862}
+.itc-head-btn:focus-visible{outline:2px solid #f5f0e8;outline-offset:2px}
+@media(max-width:600px){.itc-head-btn{width:100%;justify-content:center}}
+.itc-content:not([hidden]){display:flex;flex-direction:column;gap:12px}
 .itc-cost{border:1px solid ${T.line};border-radius:12px;padding:12px 14px;background:${T.paper};display:flex;flex-direction:column;gap:10px}
 .itc-exec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:8px}
 @media(max-width:800px){.itc-exec{grid-template-columns:1fr}}
