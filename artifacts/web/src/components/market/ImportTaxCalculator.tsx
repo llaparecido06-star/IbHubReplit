@@ -3,7 +3,7 @@ import {
   AlertTriangle, ChevronDown, ExternalLink, Info, Landmark, ArrowRight, SlidersHorizontal, TriangleAlert,
 } from "lucide-react";
 import {
-  FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS,
+  FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
   createCalculatorForm, icmsHelp, calculateComparison, formatMoney,
   type CalculatorForm, type FieldKey, type Scenario,
 } from "@workspace/import-tax";
@@ -203,6 +203,7 @@ export default function ImportTaxCalculator() {
             {ADV_SECTIONS.filter(sec => sec !== "ttd" || form.regime === "ttd").map(sec => (
               <fieldset key={sec} style={{ border: 0, padding: 0, margin: 0 }}>
                 <legend className="itc-legend">{SECTIONS[sec]}</legend>
+                {sec === "costs" && <p style={{ fontSize: 12, color: T.muted, margin: "0 0 12px" }}>{COST_REFERENCE_NOTE}</p>}
                 <div className="itc-grid">
                   {FIELDS.filter(f => f.section === sec).map(def => (
                     <NumField key={def.key} def={def} value={form.fields[def.key]} onChange={v => setField(def.key, v)}

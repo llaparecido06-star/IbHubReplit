@@ -44,3 +44,9 @@ Entradas numéricas devem aceitar os separadores suportados sem conversão ambí
 **Why:** o responsável destacou a divergência entre teclados iOS/Android e o risco de NaN ou valores incorretos com vírgulas e pontos.
 
 **How to apply:** compartilhar a política de parsing entre as plataformas, explicitar locale/milhar e levar somente valores válidos ao motor; não resolver agrupamentos com uma substituição cega de vírgulas nem alterar campos não relacionados.
+
+Seguro e despesas devem iniciar com os exemplos da planilha, mantendo edição livre e identificação das premissas, em vez de todos zerados.
+
+**Why:** o responsável pediu pré-preenchimento dessa seção para aproximar o custo simulado da operação de referência.
+
+**How to apply:** preservar frete e ICMS manuais, não converter custos exemplificativos em tarifas universais nem duplicar despesas agrupadas. Explicitar quando valores fixos em reais usam o câmbio da planilha e não acompanham automaticamente a operação.

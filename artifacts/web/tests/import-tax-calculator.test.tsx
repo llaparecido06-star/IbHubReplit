@@ -59,6 +59,13 @@ test("edição real do componente: cálculos, moeda, ajustes e alerta sem contas
   for (const [k, v] of Object.entries({ fob: "1", quantity: "1000", freight: "0", fx: "1", ii: "0", icms: "0" })) await fill(k, v);
   assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"), "falta revisão e regimes");
   await act(async () => byId("button-toggle-advanced").click());
+  for (const [key, expected] of Object.entries({ insurance: "140,79", origin: "250", siscomex: "156,71",
+    clearance: "702,98", storage: "515", broker: "7725,00", documents: "2610,96" })) {
+    assert.equal((byId(`input-${key}`) as HTMLInputElement).value, expected);
+  }
+  assert.ok(document.body.textContent?.includes("não acompanham automaticamente"));
+  // Preserve independent zero-cost tax fixtures while proving every prefill remains editable.
+  for (const key of ["insurance", "origin", "siscomex", "clearance", "storage", "broker", "documents"]) await fill(key, "0");
   await choose("icmsMode", "effective"); await choose("regime", "regular"); await choose("reformIcmsBasis", "excludeVat");
   for (const [k, v] of Object.entries({ ipi: "0", pis: "0", cofins: "0", ibs: "0", futureIpi: "0", futureSaleIpi: "0", saleIcms: "0", saleIpi: "0", salePis: "0", saleCofins: "0", markup: "0" })) await fill(k, v);
   await act(async () => byId("checkbox-reviewed").querySelector("input")!.click());

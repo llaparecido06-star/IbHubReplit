@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Feather } from "@/components/ui/Icon";
 import {
-  FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS,
+  FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
   createCalculatorForm, icmsHelp, calculateComparison, formatMoney,
   type CalculatorForm, type FieldKey, type Scenario,
 } from "@workspace/import-tax";
@@ -197,6 +197,7 @@ export default function ImportTaxCalculator() {
             {ADV_SECTIONS.filter(sec => sec !== "ttd" || form.regime === "ttd").map(sec => (
               <View key={sec} style={{ gap: 12 }}>
                 <Text style={s.legend}>{SECTIONS[sec]}</Text>
+                {sec === "costs" && <Text style={[s.small, { color: T.muted }]}>{COST_REFERENCE_NOTE}</Text>}
                 {FIELDS.filter(f => f.section === sec).map(def => (
                   <NumField key={def.key} def={def} value={form.fields[def.key]} onChange={v => setField(def.key, v)} issue={issueFor(def.key)}
                     help={def.key === "markup" ? (form.pricingMode === "markup" ? "Acréscimo sobre o custo: custo × (1 + %)." : "Margem sobre faturamento sem tributos por fora. Divisor: 1 − margem − tributos por dentro − comissão.") : undefined} />

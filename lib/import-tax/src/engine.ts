@@ -192,7 +192,7 @@ export function calculateComparison(form: CalculatorForm): Comparison {
       `Modelo ${TAX_MODEL_VERSION} · revisão das fontes em 06/11/2026. Hoje: 2026; projeção: 2027.`,
       "IPI 6,5%, PIS 2,1%, Cofins 9,65% e suas incidências na venda são exemplos da planilha, não alíquotas universais. Revise para seu NCM e regime.",
       "IS 11,6%/23,2% é hipótese; CBS 11,3% é referência estimada. IBS e IPI residual devem ser informados. A simulação não é apuração fiscal.",
-      "Seguro, despesas e parcelas recuperáveis começam em zero explícito: revise-os. Nenhum crédito é presumido e recuperação não significa caixa imediato.",
+      "Seguro e despesas usam valores editáveis do exemplo da planilha; revise a adequação à sua carga. Parcelas recuperáveis começam em zero: nenhum crédito é presumido e recuperação não significa caixa imediato.",
       "Mesma carga, câmbio e critério comercial nos dois cenários. Sem juros, prazo de crédito, cotação automática ou previsão de preço de mercado.",
       "A composição da base de ICMS na convivência com CBS/IBS é uma hipótese declarada nos ajustes, não uma regra nacional validada automaticamente.",
       "Na projeção 2027, a manutenção do ICMS e do benefício estadual informado é hipótese de comparação, não garantia de vigência. Não projetamos outros anos da transição.",

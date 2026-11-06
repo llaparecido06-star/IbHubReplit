@@ -1,5 +1,5 @@
 import { parseLocalizedNumber } from "./numbers.ts";
-import type { CalculatorForm } from "./form.ts";
+import { COST_REFERENCE_NOTE, type CalculatorForm } from "./form.ts";
 import type { Comparison } from "./types.ts";
 
 export const TAX_TONE = {
@@ -61,7 +61,7 @@ export function assumptionSummary(form: CalculatorForm): string[] {
   return [
     `Importação hoje: IPI ${pct("ipi")}, PIS ${pct("pis")}, Cofins ${pct("cofins")} — exemplos editáveis, não universais.`,
     `Reforma: IS ${pct("is")} (hipótese), CBS ${pct("cbs")} (referência), IBS ${pct("ibs")} e IPI residual ${pct("futureIpi")}.`,
-    "Seguro e despesas começam em zero explícito nos ajustes. Revise os valores da sua carga e a elegibilidade dos créditos antes de confirmar.",
+    COST_REFERENCE_NOTE,
   ];
 }
 export function safeCompare(fn: () => Comparison): { result: Comparison | null; error: string | null } {
