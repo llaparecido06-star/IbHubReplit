@@ -1,6 +1,6 @@
 ---
 name: Escopo da calculadora tributária
-description: Plataformas e profundidade do simulador de importação e TTD do ibhub.
+description: Alcance nacional, plataformas e experiência resumida do simulador de importação.
 ---
 
 A calculadora tributária de importação deve ficar no site e nos aplicativos iOS e Android, em Mercado > Visão Geral. O modelo escolhido é o custeio detalhado baseado na planilha, não o cálculo simplificado do briefing.
@@ -15,20 +15,20 @@ O custeio deve ser detalhado no motor, mas resumido na interface. A prioridade �
 
 **How to apply:** priorizar Hoje × Reforma, diferenças em reais e percentuais e distinção entre desembolso e custo após créditos. Manter despesas avançadas e memória técnica em áreas expansíveis; não confundir preço atual informado com preço simulado nem crédito recuperável com caixa imediato.
 
-A entrada inicial deve conter cinco campos: valor por unidade, quantidade da carga, frete, II e cotação do dólar no momento da negociação. Frete é preenchido pelo usuário e fica no formulário principal, não nos ajustes.
+A entrada principal contém valor por unidade, quantidade da carga, frete, II, cotação do dólar no momento da negociação e ICMS informado pelo usuário. Frete e ICMS ficam visíveis no formulário principal, não apenas nos ajustes.
 
-**Why:** o responsável corrigiu explicitamente a proposta de recolher frete com as despesas e definiu esses cinco dados como início do cálculo.
+**Why:** o responsável exigiu frete no formulário inicial e definiu posteriormente ICMS manual porque a calculadora será nacional, não exclusiva de Santa Catarina.
 
-**How to apply:** reservar os ajustes para seguro, despesas, parâmetros do TTD e outras premissas; não substituir a cotação da negociação automaticamente por outra cotação nem confundir campo vazio com custo ou imposto zero.
+**How to apply:** reservar os ajustes para seguro, despesas e outras premissas; benefícios como TTD são opcionais e nunca presumidos. Não substituir câmbio da negociação ou ICMS informado por valores automáticos nem confundir campo vazio com custo ou imposto zero.
 
-Tratamento de ICMS/TTD desconhecido deve deixar pendentes os resultados que dele dependem, sem assumir tributação cheia nem benefício. Os cinco campos iniciais continuam sendo a entrada simples, não garantia de projeção fiscal completa.
+ICMS ou tratamento fiscal necessário desconhecido deve deixar pendentes os resultados dependentes, sem assumir tributação cheia, isenção ou benefício. O preenchimento inicial não garante que todos os dados de uma projeção fiscal completa estejam presentes.
 
-**Why:** o responsável solicitou avaliar a prevenção de ICMS cheio por engano quando o usuário não conhece o TTD; essa proteção deve coexistir com a experiência inicial de cinco campos.
+**Why:** o responsável solicitou prevenir ICMS cheio por engano e esclareceu que usuários de todo o Brasil preencherão seu próprio ICMS.
 
-**How to apply:** distinguir desconhecimento de declaração expressa de ausência de TTD e exigir os parâmetros fiscais necessários para concluir o cenário. Manter a pendência visível mesmo quando os ajustes estiverem recolhidos.
+**How to apply:** manter pendências visíveis e distinguir alíquota nominal de carga efetiva e etapa da operação. Só exigir parâmetros de TTD de quem selecionar esse benefício, sem bloquear usuários nacionais por não possuírem TTD catarinense.
 
-O cenário Hoje tem como referência a aba original “Custeio Santa Catarina”, com IPI, PIS, Cofins, ICMS e demais tributos/despesas aplicáveis, não as variantes da planilha que representam alterações de cenário.
+O cenário Hoje tem como referência metodológica a aba original “Custeio Santa Catarina”, com IPI, PIS, Cofins, ICMS e demais tributos/despesas aplicáveis, não as variantes da planilha que representam alterações de cenário. A calculadora tem alcance nacional.
 
-**Why:** o responsável indicou explicitamente essa aba e os tributos do regime atual como base da comparação.
+**Why:** o responsável indicou essa aba como base da comparação, mas esclareceu que a ferramenta não será apenas para Santa Catarina.
 
-**How to apply:** preservar a estrutura de custeio e créditos dessa referência ao reconciliar as fórmulas, sem universalizar alíquotas ou benefícios do exemplo para outras operações.
+**How to apply:** preservar a estrutura de custeio ao reconciliar fórmulas, sem transformar o nome da aba em UF presumida nem aplicar automaticamente alíquotas, créditos ou benefícios catarinenses a outras operações.
