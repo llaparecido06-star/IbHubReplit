@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import i18nSingleton from "@/i18n";
 import { fmtDate, fmtNumber } from "@/lib/formatLocale";
 import { AppShell } from "@/components/layout/AppShell";
@@ -3661,6 +3661,9 @@ function useWindowWidth() {
 /* ─── Main Page ───────────────────────────────────────────────────────────── */
 
 export default function MercadoPage() {
+  const calculatorSearch = new URLSearchParams(useSearch());
+  const calculatorRequest = calculatorSearch.get("ferramenta") === "import-calculator" ? (calculatorSearch.get("abrir") || "direct") : undefined;
+  const calculatorPeriod = calculatorSearch.get("periodo");
   const { t, i18n } = useTranslation();
   const lang = i18nSingleton.language;
   const { profile, user } = useAuth();
@@ -3668,6 +3671,11 @@ export default function MercadoPage() {
   const { hasNewPost: hasNewMarketPost } = useMarketFeedBadge();
   const [period, setPeriod] = useState<Period>("ano");
   const [mainTab, setMainTab] = useState<MercadoTab>("feed");
+  useEffect(() => {
+    if (!calculatorRequest) return;
+    setMainTab("visao");
+    if (calculatorPeriod === "mes" || calculatorPeriod === "trimestre" || calculatorPeriod === "ano") setPeriod(calculatorPeriod);
+  }, [calculatorRequest, calculatorPeriod]);
   const isMobile = useWindowWidth() < 768;
   const [data, setData] = useState<MarketOverview>(MARKET_FALLBACK.ano);
   const [loading, setLoading] = useState(false);
@@ -3728,7 +3736,7 @@ export default function MercadoPage() {
       );
       return <ApresentacoesPanel isAdmin={profile?.is_admin ?? false} />;
     }
-    const taxCalculator = (canMarket("calculadora") && !permLoading) ? <ImportTaxCalculator /> : null;
+    const taxCalculator = (canMarket("calculadora") && !permLoading) ? <ImportTaxCalculator openRequest={calculatorRequest} /> : null;
     if (loading) return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: isMobile ? "14px 14px 80px" : 0 }}>
         {taxCalculator}

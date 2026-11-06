@@ -28,7 +28,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { FeedVideo } from "@/components/feed/FeedVideo";
 import * as ImagePicker from "expo-image-picker";
 import * as WebBrowser from "expo-web-browser";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AntDesign, Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
 import {
@@ -3638,6 +3638,8 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
 }
 
 export default function MercadoScreen() {
+  const calculatorParams = useLocalSearchParams<{ ferramenta?: string; periodo?: string; abrir?: string }>();
+  const calculatorRequest = calculatorParams.ferramenta === "import-calculator" ? (calculatorParams.abrir || "direct") : undefined;
   const { t } = useTranslation();
   const colors  = useColors();
   const insets  = useSafeAreaInsets();
@@ -3646,6 +3648,12 @@ export default function MercadoScreen() {
 
   const [period,       setPeriod]       = useState<Period>("ano");
   const [mainTab,      setMainTab]      = useState<MercadoTab>("idealbi");
+  useEffect(() => {
+    if (!calculatorRequest) return;
+    setMainTab("visao");
+    const period = calculatorParams.periodo;
+    if (period === "mes" || period === "trimestre" || period === "ano") setPeriod(period);
+  }, [calculatorRequest, calculatorParams.periodo]);
   const [data,         setData]         = useState<API.MarketOverview>(FALLBACK.ano);
   const [loading,      setLoading]      = useState(false);
   const { hasFeature } = usePermissions();
@@ -3778,7 +3786,7 @@ export default function MercadoScreen() {
           {/* Calculadora tributária — independente do carregamento dos indicadores */}
           {can("calculadora") && (
             <View onLayout={event => { calculatorTop.current = event.nativeEvent.layout.y; }}>
-              <ImportTaxCalculator onNavigate={navigateCalculator} />
+              <ImportTaxCalculator onNavigate={navigateCalculator} openRequest={calculatorRequest} />
             </View>
           )}
 

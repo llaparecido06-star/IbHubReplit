@@ -1,5 +1,6 @@
 - [Android somente para consumo](android-consumption-only.md) — sem contratação no app; preserve benefícios existentes e vendas web/iOS.
 - [Calculadora tributária](import-tax-calculator-scope.md) — site, iOS e Android, em Mercado > Visão Geral; custeio detalhado baseado na planilha.
+- [Divulgação da calculadora](calculator-announcement-policy.md) — pop-up uma vez por conta e banner dispensável, separados; abertura direta sem ampliar permissões.
 - [Continuação de rankings da IA](market-ai-ranking-continuation.md) — “ver mais” preserva o recorte e exclui itens já entregues; Retail tem fluxo próprio.
 - [Escopo do Starter](starter-plan-scope.md) — acesso ao Mercado, sem créditos de IA de Mercado; preservar essa distinção na comunicação comercial.
 - [Oferta de lançamento](launch-offer-policy.md) — 50% só na primeira mensalidade, novas assinaturas mensais; término autorizado em 06/11/2026.

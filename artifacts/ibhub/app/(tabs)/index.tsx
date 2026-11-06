@@ -40,6 +40,7 @@ import { SkeletonFeed } from "@/components/ui/SkeletonCard";
 import { useAuth } from "@/context/AuthContext";
 import { useFeatureFlags } from "@/context/FeatureFlagsContext";
 import { usePermissions } from "@/context/PermissionsContext";
+import CalculatorAnnouncement from "@/components/market/CalculatorAnnouncement";
 import { useColors } from "@/hooks/useColors";
 import { friendlyErrorMessage } from "@/hooks/useAsyncAction";
 import * as API from "@/services/api";
@@ -1032,6 +1033,8 @@ export default function FeedScreen() {
         <Text style={[styles.greetingTitle, { color: colors.navy }]}>{t("feed.greeting", { name: firstName })}</Text>
         <Text style={[styles.greetingSub, { color: colors.mutedForeground }]}>{t("feed.greeting_sub")}</Text>
       </View>
+
+      <CalculatorAnnouncement />
 
       {/* Sugestões */}
       {suggestions.length > 0 && (

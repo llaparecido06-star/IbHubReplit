@@ -211,5 +211,16 @@ test("confirmar no final mantém ajustes abertos quando faltam dados e informa p
   assert.equal(document.querySelector("#itc-advanced"), null);
   assert.equal(document.querySelector('[data-testid="confirmation-pending"]'), null);
   assert.ok(!byId("row-compare-cash").textContent?.includes("Pendente"));
+});
+
+test("link de divulgação expande diretamente e novos cliques reabrem sem apagar valores", async () => {
+  await act(async () => root.render(<ImportTaxCalculator key="deep-link" openRequest="first" />));
+  assert.equal(byId("section-calculator-content").hidden, false);
+  await fill("fob", "7,35");
+  await act(async () => byId("button-toggle-calculator").click());
+  assert.equal(byId("section-calculator-content").hidden, true);
+  await act(async () => root.render(<ImportTaxCalculator key="deep-link" openRequest="second" />));
+  assert.equal(byId("section-calculator-content").hidden, false);
+  assert.equal((byId("input-fob") as HTMLInputElement).value, "7,35");
   await act(async () => root.unmount());
 });

@@ -36,6 +36,7 @@ import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PostActionsBar, reactionEmoji } from "@/components/feed/PostActionsBar";
 import ImageLightbox from "@/components/ImageLightbox";
 import { CorporateInvitationBanner } from "@/components/corporate/CorporateInvitationBanner";
+import CalculatorAnnouncement from "@/components/market/CalculatorAnnouncement";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -1397,6 +1398,7 @@ export default function AppFeedPage() {
       )}
 
       {/* Two-column layout */}
+      <CalculatorAnnouncement />
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
 
         {/* ── Feed column ─────────────────── */}

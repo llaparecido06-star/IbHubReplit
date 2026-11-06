@@ -76,7 +76,7 @@ function ScenarioDetail({ sc }: { sc: Scenario }) {
 
 export type CalculatorSection = "results" | "details";
 /** onNavigate receives an offset in px relative to the top of this calculator's root View, measured after layout commits. */
-export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (section: CalculatorSection, offset: number) => void } = {}) {
+export default function ImportTaxCalculator({ onNavigate, openRequest }: { onNavigate?: (section: CalculatorSection, offset: number) => void; openRequest?: string } = {}) {
   const [form, setForm] = useState<CalculatorForm>(() => createCalculatorForm());
   const [advanced, setAdvanced] = useState(false);
   const [details, setDetails] = useState(false);
@@ -108,6 +108,9 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
     return () => cancelAnimationFrame(raf);
   }, [navTick]);
   const [calcOpen, setCalcOpen] = useState(false);
+  useEffect(() => {
+    if (openRequest) { setCalcOpen(true); navigate("details", "root"); }
+  }, [openRequest]);
   const toggleCalc = () => { Keyboard.dismiss(); setCalcOpen(o => !o); };
   // Bottom action: the user is far below the header, so bring the header back into view (offset 0).
   const collapseFromBottom = () => { Keyboard.dismiss(); setCalcOpen(false); navigate("details", "root"); };

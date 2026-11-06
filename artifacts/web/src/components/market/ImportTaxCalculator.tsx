@@ -71,7 +71,7 @@ function ScenarioDetail({ s }: { s: Scenario }) {
   );
 }
 
-export default function ImportTaxCalculator() {
+export default function ImportTaxCalculator({ openRequest }: { openRequest?: string } = {}) {
   const [form, setForm] = useState<CalculatorForm>(() => createCalculatorForm());
   const [advanced, setAdvanced] = useState(false);
   const [details, setDetails] = useState(false);
@@ -100,6 +100,9 @@ export default function ImportTaxCalculator() {
     return () => cancelAnimationFrame(raf);
   }, [navTick]);
   const [calcOpen, setCalcOpen] = useState(false);
+  useEffect(() => {
+    if (openRequest) { setCalcOpen(true); navigate({ id: "itc-toggle-calc" }); }
+  }, [openRequest]);
   const collapseFromBottom = () => { setCalcOpen(false); navigate({ id: "itc-toggle-calc" }); };
   const navigate = (target: "results" | { id: string }) => { navTarget.current = target; setNavTick(n => n + 1); };
   const openAdvanced = () => { setAdvanced(true); navigate({ id: "itc-advanced" }); };
