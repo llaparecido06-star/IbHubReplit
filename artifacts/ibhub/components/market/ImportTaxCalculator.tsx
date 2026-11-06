@@ -150,8 +150,25 @@ export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (sect
   return (
     <View ref={rootRef} collapsable={false} style={{ gap: 12, marginHorizontal: 16, marginTop: 12 }}>
       <View style={s.head}>
-        <Text style={s.headTitle} accessibilityRole="header">Calculadora de importação</Text>
+        <View style={s.headRing} pointerEvents="none" />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={s.headIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Feather name="bar-chart-2" size={22} color={T.navy} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.headEyebrow}>HOJE 2026 VS CENÁRIO 2027</Text>
+            <Text style={s.headTitle} accessibilityRole="header">Calculadora de importação</Text>
+          </View>
+        </View>
         <Text style={s.headText}>Compare o custo atual com o cenário da reforma e veja o impacto no preço final.</Text>
+        <View style={s.headSteps} accessibilityLabel="Etapas: custos da carga, tributos, preço final">
+          {["Custos da carga", "Tributos", "Preço final"].map((l, i) => (
+            <View key={l} style={s.headStep}>
+              <View style={s.headStepNum}><Text style={s.headStepNumText}>{i + 1}</Text></View>
+              <Text style={s.headStepText}>{l}</Text>
+            </View>
+          ))}
+        </View>
         <Pressable onPress={toggleCalc} style={({ pressed }) => [s.headBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button"
           accessibilityState={{ expanded: calcOpen }} testID="button-toggle-calculator">
           <Text style={s.headBtnText}>{calcOpen ? "Recolher calculadora" : "Simular minha importação"}</Text>
@@ -421,11 +438,19 @@ const s = StyleSheet.create({
   val: { fontSize: 14, fontWeight: "800", color: T.navy, fontVariant: ["tabular-nums"] },
   pend: { color: T.amber, fontWeight: "600", fontStyle: "italic" },
   num: { color: T.navy, fontVariant: ["tabular-nums"] },
-  head: { backgroundColor: T.navy, borderRadius: 16, borderLeftWidth: 4, borderLeftColor: T.gold, padding: 16, gap: 6 },
-  headTitle: { color: "#f5f0e8", fontSize: 17, fontWeight: "800" },
-  headText: { color: "#c8cfd9", fontSize: 13, lineHeight: 18 },
-  headBtn: { marginTop: 6, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 10, backgroundColor: T.gold, paddingHorizontal: 16 },
-  headBtnText: { color: T.navy, fontSize: 14.5, fontWeight: "800" },
+  head: { backgroundColor: T.navy, borderRadius: 18, borderTopWidth: 3, borderTopColor: T.gold, padding: 18, gap: 10, overflow: "hidden" },
+  headRing: { position: "absolute", right: -50, top: -60, width: 170, height: 170, borderRadius: 85, borderWidth: 22, borderColor: "rgba(201,168,76,0.08)" },
+  headIcon: { width: 48, height: 48, borderRadius: 13, backgroundColor: T.gold, alignItems: "center", justifyContent: "center" },
+  headEyebrow: { color: T.gold, fontSize: 10.5, fontWeight: "800", letterSpacing: 1.3 },
+  headTitle: { color: "#f5f0e8", fontSize: 20, fontWeight: "800", lineHeight: 25, marginTop: 2 },
+  headText: { color: "#c8cfd9", fontSize: 13.5, lineHeight: 19 },
+  headSteps: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  headStep: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4, paddingLeft: 4, paddingRight: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(201,168,76,0.35)", backgroundColor: "rgba(201,168,76,0.08)" },
+  headStepNum: { width: 18, height: 18, borderRadius: 9, backgroundColor: T.gold, alignItems: "center", justifyContent: "center" },
+  headStepNumText: { color: T.navy, fontSize: 10.5, fontWeight: "800" },
+  headStepText: { color: "#f5f0e8", fontSize: 12, fontWeight: "700" },
+  headBtn: { marginTop: 4, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 50, borderRadius: 12, backgroundColor: T.gold, paddingHorizontal: 18 },
+  headBtnText: { color: T.navy, fontSize: 15.5, fontWeight: "800" },
   confirm: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: T.line, gap: 10 },
   primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 10, backgroundColor: T.navy, paddingHorizontal: 18 },
   primaryText: { color: "#f5f0e8", fontSize: 14.5, fontWeight: "800" },

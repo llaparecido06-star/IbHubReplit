@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  AlertTriangle, ChevronDown, Info, ArrowRight, SlidersHorizontal, TriangleAlert,
+  AlertTriangle, ChevronDown, Info, BarChart3, ArrowRight, SlidersHorizontal, TriangleAlert,
 } from "lucide-react";
 import {
   FIELDS, SECTIONS, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
@@ -134,9 +134,17 @@ export default function ImportTaxCalculator() {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="import-tax-calculator">
       <style>{CSS}</style>
       <div className="itc-head">
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <h2 id="itc-head-title" style={{ margin: 0, fontSize: 17, fontWeight: 800, color: "#f5f0e8" }}>Calculadora de importação</h2>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: "#c8cfd9", lineHeight: 1.45 }}>Compare o custo atual com o cenário da reforma e veja o impacto no preço final.</p>
+        <span className="itc-head-rings" aria-hidden="true" />
+        <div className="itc-head-icon" aria-hidden="true"><BarChart3 size={26} strokeWidth={2.2} /></div>
+        <div style={{ flex: 1, minWidth: 220, position: "relative" }}>
+          <div className="itc-head-eyebrow">Hoje 2026 vs cenário 2027</div>
+          <h2 id="itc-head-title" style={{ margin: "3px 0 0", fontSize: 22, fontWeight: 800, color: "#f5f0e8", letterSpacing: "-0.01em", lineHeight: 1.2 }}>Calculadora de importação</h2>
+          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#c8cfd9", lineHeight: 1.45, maxWidth: 520 }}>Compare o custo atual com o cenário da reforma e veja o impacto no preço final.</p>
+          <ol className="itc-head-steps" aria-label="Etapas da simulação">
+            {["Custos da carga", "Tributos", "Preço final"].map((l, i) => (
+              <li key={l}><span>{i + 1}</span>{l}</li>
+            ))}
+          </ol>
         </div>
         <button type="button" id="itc-toggle-calc" className="itc-head-btn" aria-expanded={calcOpen} aria-controls="itc-calc-content"
           onClick={() => setCalcOpen(o => !o)} data-testid="button-toggle-calculator">
@@ -398,8 +406,15 @@ export default function ImportTaxCalculator() {
 }
 
 const CSS = `
-.itc-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px 20px;border-radius:16px;background:linear-gradient(135deg, ${T.navy} 0%, #1a2e45 100%);border:1px solid ${T.navy};border-left:4px solid ${T.gold}}
-.itc-head-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;border:0;border-radius:10px;padding:0 16px;background:${T.gold};color:${T.navy};font-size:14px;font-weight:800;cursor:pointer}
+.itc-head{position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:24px 24px;border-radius:18px;background:linear-gradient(135deg, ${T.navy} 0%, #1a2e45 100%);border:1px solid ${T.navy};border-top:3px solid ${T.gold};box-shadow:0 10px 28px -14px ${T.navy}99}
+.itc-head-rings{position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;border:1px solid ${T.gold}40;box-shadow:0 0 0 28px ${T.gold}0d,0 0 0 56px ${T.gold}08;pointer-events:none}
+.itc-head-icon{position:relative;flex-shrink:0;width:56px;height:56px;border-radius:14px;background:${T.gold};color:${T.navy};display:flex;align-items:center;justify-content:center}
+.itc-head-eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:${T.gold}}
+.itc-head-steps{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.itc-head-steps li{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#f5f0e8;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid ${T.gold}55;background:${T.gold}14}
+.itc-head-steps li span{width:18px;height:18px;border-radius:50%;background:${T.gold};color:${T.navy};font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:600px){.itc-head{padding:20px 18px}.itc-head-icon{width:46px;height:46px}}
+.itc-head-btn{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:50px;border:0;border-radius:12px;padding:0 22px;background:${T.gold};color:${T.navy};font-size:15px;font-weight:800;cursor:pointer;transition:background .15s}
 .itc-head-btn:hover{background:#d6b862}
 .itc-head-btn:focus-visible{outline:2px solid #f5f0e8;outline-offset:2px}
 @media(max-width:600px){.itc-head-btn{width:100%;justify-content:center}}
