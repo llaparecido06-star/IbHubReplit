@@ -3654,6 +3654,12 @@ export default function MercadoScreen() {
   const bottomPad = Platform.OS === "web" ? 84 : 84 + insets.bottom;
 
   const cache = useRef<Partial<Record<Period, API.MarketOverview>>>({});
+  const overviewScrollRef = useRef<ScrollView>(null);
+  const calculatorTop = useRef(0);
+  const navigateCalculator = useCallback((_section: "results" | "details", offset: number) => {
+    // Root's 12px top margin doubles as breathing room above the requested anchor.
+    overviewScrollRef.current?.scrollTo({ y: Math.max(0, calculatorTop.current + offset), animated: true });
+  }, []);
 
   const loadPeriod = useCallback(async (p: Period) => {
     if (cache.current[p]) { setData(cache.current[p]!); return; }
@@ -3752,7 +3758,7 @@ export default function MercadoScreen() {
       ) : mainTab === "inteligencia" ? (
         <InteligenciaView colors={colors} bottomPad={bottomPad} session={session} isAdmin={profile?.is_admin ?? false} />
       ) : (
-        <KeyboardAwareScrollViewCompat contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false} bottomOffset={24} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollViewCompat scrollRef={overviewScrollRef} contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false} bottomOffset={24} keyboardShouldPersistTaps="handled">
 
           {/* Period filter */}
           <View style={[styles.periodRow, { backgroundColor: "#fff" }]}>
@@ -3770,7 +3776,11 @@ export default function MercadoScreen() {
           </View>
 
           {/* Calculadora tributária — independente do carregamento dos indicadores */}
-          {can("calculadora") && <ImportTaxCalculator />}
+          {can("calculadora") && (
+            <View onLayout={event => { calculatorTop.current = event.nativeEvent.layout.y; }}>
+              <ImportTaxCalculator onNavigate={navigateCalculator} />
+            </View>
+          )}
 
           {loading ? (
             <ActivityIndicator color={colors.gold} style={{ marginTop: 40 }} size="large" />

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Feather } from "@/components/ui/Icon";
 import {
   FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
@@ -109,7 +109,9 @@ function ScenarioDetail({ sc }: { sc: Scenario }) {
   );
 }
 
-export default function ImportTaxCalculator() {
+export type CalculatorSection = "results" | "details";
+/** onNavigate receives an offset in px relative to the top of this calculator's root View, measured after layout commits. */
+export default function ImportTaxCalculator({ onNavigate }: { onNavigate?: (section: CalculatorSection, offset: number) => void } = {}) {
   const [form, setForm] = useState<CalculatorForm>(() => createCalculatorForm());
   const [advanced, setAdvanced] = useState(false);
   const [details, setDetails] = useState(false);
@@ -117,6 +119,49 @@ export default function ImportTaxCalculator() {
   const setField = (k: FieldKey, v: string) => setForm(f => ({ ...f, fields: { ...f.fields, [k]: v } }));
   const issueFor = (k: FieldKey) => result?.issues.find(i => i.field === k)?.message;
   const pending = SETTINGS.filter(st => isSettingPending(form, st.key));
+  const [confirmPending, setConfirmPending] = useState<number | null>(null);
+  const rootRef = useRef<View>(null);
+  const formRef = useRef<View>(null);
+  const advancedRef = useRef<View>(null);
+  const resultsRef = useRef<View>(null);
+  const navTarget = useRef<null | { section: CalculatorSection; anchor: "results" | "advanced" | "form" }>(null);
+  const onNavigateRef = useRef(onNavigate);
+  onNavigateRef.current = onNavigate;
+  const [navTick, setNavTick] = useState(0);
+  // Fires only after an explicit user action; waits a frame so collapse/expand layout has committed.
+  useEffect(() => {
+    const target = navTarget.current;
+    if (!target) return;
+    navTarget.current = null;
+    const raf = requestAnimationFrame(() => {
+      const node = target.anchor === "results" ? resultsRef.current : target.anchor === "advanced" ? advancedRef.current : formRef.current;
+      const root = rootRef.current;
+      if (!node || !root || !onNavigateRef.current) return;
+      node.measureLayout(root, (_x, y) => onNavigateRef.current?.(target.section, Math.max(0, y)), () => {});
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [navTick]);
+  const navigate = (section: CalculatorSection, anchor: "results" | "advanced" | "form") => {
+    navTarget.current = { section, anchor }; setNavTick(n => n + 1);
+  };
+  const openDetails = () => { setAdvanced(true); navigate("details", "advanced"); };
+  const confirm = () => {
+    Keyboard.dismiss();
+    const check = safeCompare(() => calculateComparison({ ...form, reviewed: true }));
+    const blocking = check.result?.issues.filter(i => i.scope !== "review") ?? [];
+    const count = check.error ? 1 : blocking.length || pending.length;
+    if (count > 0) {
+      setConfirmPending(count);
+      const coreIssue = blocking.some(i => i.field && CORE.some(c => c.key === i.field));
+      if (!coreIssue) setAdvanced(true);
+      navigate("details", coreIssue ? "form" : "advanced");
+      return;
+    }
+    setConfirmPending(null);
+    setForm(f => ({ ...f, reviewed: true }));
+    setAdvanced(false);
+    navigate("results", "results");
+  };
 
   const currency = (
     <View style={s.seg} accessibilityRole="radiogroup">
@@ -133,10 +178,10 @@ export default function ImportTaxCalculator() {
   );
 
   return (
-    <View style={{ gap: 12, marginHorizontal: 16, marginTop: 12 }}>
+    <View ref={rootRef} collapsable={false} style={{ gap: 12, marginHorizontal: 16, marginTop: 12 }}>
       <Education />
 
-      <View style={s.card}>
+      <View ref={formRef} collapsable={false} style={s.card}>
         <Text style={s.h3}>Calculadora de importação</Text>
         <Text style={[s.small, { color: T.muted, marginBottom: 12 }]}>Valores vazios ficam pendentes, nunca zero.</Text>
         <View style={{ gap: 14 }}>
@@ -164,21 +209,16 @@ export default function ImportTaxCalculator() {
             <View style={s.amber} accessibilityLiveRegion="polite">
               <Feather name="alert-triangle" size={14} color={T.amber} />
               <Text style={[s.small, { color: T.amber, fontWeight: "600", flex: 1 }]}>{pending.length} premissa(s) pendente(s) para concluir a projeção.</Text>
-              <Pressable onPress={() => setAdvanced(true)} style={s.amberBtn} accessibilityRole="button" testID="button-fix-pending">
+              <Pressable onPress={openDetails} style={s.amberBtn} accessibilityRole="button" testID="button-fix-pending">
                 <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>Ajustar detalhes</Text>
               </Pressable>
             </View>
           )}
-          <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
-            <Switch value={form.reviewed} onValueChange={v => setForm(f => ({ ...f, reviewed: v }))} trackColor={{ true: T.navy, false: "#d8dce2" }}
-              accessibilityLabel="Revisei as premissas fiscais" testID="switch-reviewed" />
-            <Text style={[s.small, { color: T.navy, flex: 1 }]}>Revisei as premissas fiscais (alíquotas de exemplo, créditos e ICMS).</Text>
-          </View>
         </View>
 
         <Toggle label="Ajustar detalhes" open={advanced} onPress={() => setAdvanced(a => !a)} icon="sliders" />
         {advanced && (
-          <View style={{ gap: 18, paddingTop: 14 }}>
+          <View ref={advancedRef} collapsable={false} style={{ gap: 18, paddingTop: 14 }}>
             {SETTINGS.map(st => (
               <View key={st.key} style={{ gap: 6 }}>
                 <Text style={s.label}>{st.label}</Text>
@@ -253,9 +293,26 @@ export default function ImportTaxCalculator() {
             </View>
           </View>
         )}
+
+        <View style={s.confirm}>
+          <Text style={[s.small, { color: T.navy }]}>Ao confirmar, declaro que revisei as premissas fiscais (alíquotas de exemplo, créditos e ICMS) e entendo que esta é uma projeção gerencial.</Text>
+          {confirmPending !== null && (
+            <View style={s.amber} testID="confirmation-pending" accessibilityLiveRegion="polite" accessibilityRole="alert">
+              <Feather name="alert-triangle" size={14} color={T.amber} />
+              <Text style={[s.small, { color: T.amber, fontWeight: "600", flex: 1 }]}>
+                {confirmPending === 1 ? "1 pendência" : `${confirmPending} pendências`} antes de ver o resultado. Preencha os campos e premissas destacados em âmbar acima.
+              </Text>
+            </View>
+          )}
+          <Pressable onPress={confirm} style={({ pressed }) => [s.primary, pressed && { opacity: 0.85 }]} accessibilityRole="button"
+            accessibilityLabel="Confirmar e ver resultado" testID="button-confirm-results">
+            <Text style={s.primaryText}>Confirmar e ver resultado</Text>
+            <Feather name="arrow-right" size={15} color="#f5f0e8" />
+          </Pressable>
+        </View>
       </View>
 
-      <View style={s.card}>
+      <View ref={resultsRef} collapsable={false} style={s.card} testID="section-results">
         <Text style={s.h3}>Cenário hipotético de 2027 vs Hoje 2026</Text>
         {error && <View style={[s.amber, { marginTop: 10 }]}><Text style={[s.small, { color: T.amber }]}>Cálculo indisponível: {error}</Text></View>}
         {result && (
@@ -287,6 +344,10 @@ export default function ImportTaxCalculator() {
                 </View>
               ))}
             </View>
+            <Pressable onPress={openDetails} style={s.editBtn} accessibilityRole="button" testID="button-edit-details">
+              <Feather name="sliders" size={13} color={T.navy} />
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: T.navy }}>Editar detalhes</Text>
+            </Pressable>
             <Text style={[s.small, { color: T.muted, marginTop: 8 }]}>Diferenças do cenário hipotético de 2027 em relação a hoje, sob as premissas informadas. Não é economia garantida.</Text>
             {result.rows.map(r => (
               <View key={r.key} style={s.cmpRow} testID={`row-compare-${r.key}`}>
@@ -389,6 +450,10 @@ const s = StyleSheet.create({
   val: { fontSize: 14, fontWeight: "800", color: T.navy, fontVariant: ["tabular-nums"] },
   pend: { color: T.amber, fontWeight: "600", fontStyle: "italic" },
   num: { color: T.navy, fontVariant: ["tabular-nums"] },
+  confirm: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: T.line, gap: 10 },
+  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 10, backgroundColor: T.navy, paddingHorizontal: 18 },
+  primaryText: { color: "#f5f0e8", fontSize: 14.5, fontWeight: "800" },
+  editBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 10, minHeight: 40, paddingHorizontal: 12, borderWidth: 1, borderColor: T.line, borderRadius: 8 },
   cost: { borderWidth: 1, borderColor: T.line, borderRadius: 12, padding: 12, gap: 10, backgroundColor: T.paper },
   exec: { padding: 12, borderRadius: 12, backgroundColor: T.goldSoft, borderLeftWidth: 3, borderLeftColor: T.gold },
   execPend: { backgroundColor: T.amberBg, borderLeftColor: T.amberLine },

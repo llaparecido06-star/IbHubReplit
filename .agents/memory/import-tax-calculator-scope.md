@@ -56,3 +56,9 @@ A comparação deve explicar o efeito dos créditos, sinalizar inconsistências 
 **Why:** o responsável aprovou esses refinamentos após uma simulação em que créditos futuros recuperáveis e créditos atuais zerados faziam o preço aparentar redução. A aprovação não incluiu o cálculo de financiamento/juros ou uma validação tributária independente.
 
 **How to apply:** não atribuir toda diferença aos impostos da reforma, não igualar recuperações automaticamente e não apresentar um cenário hipotético como economia garantida. Vincular seguro a FOB + frete, despesas em dólar ao câmbio e honorários às DIs declaradas, mantendo opção de valor contratado.
+
+A revisão deve seguir o preenchimento, sem exigir voltar ao topo para dar o aceite e depois descer novamente aos resultados. Preserve o detalhamento e as salvaguardas, mas facilite confirmar e acessar o resumo.
+
+**Why:** o responsável aprovou as melhorias de custos, créditos e alertas, mas relatou que o percurso de rolagem entre detalhes, aceite e resultado estava confuso.
+
+**How to apply:** oferecer confirmação explícita ao final dos ajustes e acesso direto aos resultados, com reabertura que preserve os valores; não resolver o atrito removendo a revisão fiscal ou aprovando campos incompletos.

@@ -9,10 +9,18 @@ import ImportTaxCalculator from "../src/components/market/ImportTaxCalculator";
 const localRequire = createRequire(resolve(process.cwd(), "package.json"));
 const { JSDOM } = localRequire("jsdom");
 const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+const scrolled: Element[] = [];
+dom.window.HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this); };
+const animationFrame = (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0) as unknown as number;
+Object.defineProperty(dom.window, "matchMedia", { value: () => ({ matches: false }), configurable: true });
+dom.window.requestAnimationFrame = animationFrame;
+dom.window.cancelAnimationFrame = (handle: number) => clearTimeout(handle);
 Object.assign(globalThis, {
   window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
   HTMLInputElement: dom.window.HTMLInputElement, Event: dom.window.Event,
   IS_REACT_ACT_ENVIRONMENT: true,
+  requestAnimationFrame: animationFrame,
+  cancelAnimationFrame: dom.window.cancelAnimationFrame,
 });
 Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
 let root: import("react-dom/client").Root;
@@ -39,6 +47,10 @@ async function choose(key: string, value: string) {
     select.value = value;
     select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
   });
+}
+async function confirmResults() {
+  await act(async () => { byId("button-confirm-results").click(); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
 }
 
 test("formulário, seis entradas, educação, pendências e ICMS acessível persistente", async () => {
@@ -69,9 +81,12 @@ test("edição real do componente: cálculos, moeda, ajustes e alerta sem contas
   for (const key of ["insurance", "origin", "siscomex", "clearance", "storage", "broker", "documents"]) await fill(key, "0");
   await choose("icmsMode", "effective"); await choose("regime", "regular"); await choose("reformIcmsBasis", "excludeVat");
   for (const [k, v] of Object.entries({ ipi: "0", pis: "0", cofins: "0", ibs: "0", futureIpi: "0", futureSaleIpi: "0", saleIcms: "0", saleIpi: "0", salePis: "0", saleCofins: "0", markup: "0" })) await fill(k, v);
-  await act(async () => byId("checkbox-reviewed").querySelector("input")!.click());
+  await confirmResults();
+  assert.equal(document.querySelector("#itc-advanced"), null, "confirmação recolhe ajustes");
+  assert.ok(scrolled.some(el => el === byId("section-results")), "leva ao resultado");
   assert.ok(byId("row-compare-cash").textContent?.includes("1.242,11"), "cascata da CBS refletida no resultado renderizado");
   assert.ok(byId("row-compare-cash").textContent?.includes("1.000,00"));
+  await act(async () => byId("button-edit-details").click());
   await fill("currentPrice", "1,00");
   assert.ok(byId("alert-over-price").textContent?.includes("Custo projetado acima"));
   assert.ok(byId("commercial-comparison").textContent?.includes("Preço calculado hoje"));
@@ -126,7 +141,8 @@ test("vinculação, substituição manual, avisos e resumo executivo reagem às 
   for (const [k, v] of Object.entries({ ibs: "0", futureIpi: "0", futureSaleIpi: "0", markup: "50",
     saleIcms: "4", saleEffectiveIcms: "4", defer: "4", creditCbs: "100" })) await fill(k, v);
   assert.ok(byId("warning-zero-icms-deferment").textContent?.includes("não reduz"));
-  await act(async () => byId("checkbox-reviewed").querySelector("input")!.click());
+  await confirmResults();
+  assert.equal(document.querySelector("#itc-advanced"), null);
   assert.ok(byId("warning-credit-treatment").textContent?.includes("não apenas"));
   assert.ok(byId("executive-cash").textContent?.includes("Aumenta"));
   assert.ok(byId("executive-unitCost").textContent?.includes("Diminui"));
@@ -134,10 +150,32 @@ test("vinculação, substituição manual, avisos e resumo executivo reagem às 
   for (const amount of ["23.608,23", "37.204,37", "13.596,14"]) assert.ok(byId("credit-effect").textContent?.includes(amount));
   const ids = [...document.querySelectorAll("[id]")].map(el => el.id);
   assert.equal(ids.length, new Set(ids).size);
+  await act(async () => byId("button-edit-details").click());
+  assert.equal((byId("input-declarations") as HTMLInputElement).value, "6", "reabrir preserva edição");
   await fill("creditCbs", "0");
   assert.equal(document.querySelector('[data-testid="warning-credit-treatment"]'), null);
   await fill("fx", "");
   assert.ok(byId("executive-cash").textContent?.includes("Pendente"));
   assert.equal(document.querySelector('[data-testid="credit-effect"]'), null);
+});
+
+test("confirmar no final mantém ajustes abertos quando faltam dados e informa pendências", async () => {
+  await act(async () => root.render(<ImportTaxCalculator key="invalid-confirmation" />));
+  assert.equal(document.querySelector('[data-testid="checkbox-reviewed"]'), null, "não exige voltar ao checkbox no topo");
+  await act(async () => byId("button-toggle-advanced").click());
+  await confirmResults();
+  assert.ok(document.querySelector("#itc-advanced"));
+  assert.ok(byId("confirmation-pending").textContent);
+  assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"), "não aprova entradas incompletas");
+  const details = document.querySelector("#itc-advanced")!;
+  assert.ok(details.compareDocumentPosition(byId("button-confirm-results")) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+    "confirmação fica depois dos detalhes");
+  for (const [k, v] of Object.entries({ fob: "2", quantity: "20640", freight: "5650", fx: "5,15", ii: "21", icms: "0",
+    ibs: "0", futureIpi: "0", futureSaleIpi: "0", markup: "50", saleIcms: "4" })) await fill(k, v);
+  await choose("icmsMode", "nominal"); await choose("regime", "regular"); await choose("reformIcmsBasis", "includeVat");
+  await confirmResults();
+  assert.equal(document.querySelector("#itc-advanced"), null);
+  assert.equal(document.querySelector('[data-testid="confirmation-pending"]'), null);
+  assert.ok(!byId("row-compare-cash").textContent?.includes("Pendente"));
   await act(async () => root.unmount());
 });

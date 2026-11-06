@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle, ChevronDown, ExternalLink, Info, Landmark, ArrowRight, SlidersHorizontal, TriangleAlert,
 } from "lucide-react";
@@ -122,9 +122,41 @@ export default function ImportTaxCalculator() {
   const issueFor = (k: FieldKey) => result?.issues.find(i => i.field === k)?.message;
   const generalIssues = result?.issues ?? [];
   const pendingSettings = SETTINGS.filter(s => isSettingPending(form, s.key));
-  const openAdvanced = () => {
-    setAdvanced(true);
-    setTimeout(() => document.getElementById("itc-advanced")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+  const [confirmPending, setConfirmPending] = useState<number | null>(null);
+  const resultsRef = useRef<HTMLElement>(null);
+  const navTarget = useRef<null | "results" | { id: string }>(null);
+  const [navTick, setNavTick] = useState(0);
+  const smooth = () => (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior;
+  // Runs only after an explicit user action (navTick), once the layout has committed.
+  useEffect(() => {
+    const target = navTarget.current;
+    if (!target) return;
+    navTarget.current = null;
+    const raf = requestAnimationFrame(() => {
+      const el = target === "results" ? resultsRef.current : document.getElementById(target.id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: smooth(), block: "start" });
+      el.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [navTick]);
+  const navigate = (target: "results" | { id: string }) => { navTarget.current = target; setNavTick(n => n + 1); };
+  const openAdvanced = () => { setAdvanced(true); navigate({ id: "itc-advanced" }); };
+  const confirm = () => {
+    const check = safeCompare(() => calculateComparison({ ...form, reviewed: true }));
+    const blocking = check.result?.issues.filter(i => i.scope !== "review") ?? [];
+    const count = check.error ? 1 : blocking.length || pendingSettings.length;
+    if (count > 0) {
+      setConfirmPending(count);
+      const coreField = blocking.find(i => i.field && CORE.some(c => c.key === i.field))?.field;
+      if (!coreField) setAdvanced(true);
+      navigate({ id: coreField ? `itc-${coreField}` : "itc-confirm-pending" });
+      return;
+    }
+    setConfirmPending(null);
+    setForm(f => ({ ...f, reviewed: true }));
+    setAdvanced(false);
+    navigate("results");
   };
 
   const currencyToggle = (
@@ -177,10 +209,6 @@ export default function ImportTaxCalculator() {
               <button type="button" className="itc-amber-btn" onClick={openAdvanced} data-testid="button-fix-pending">Ajustar detalhes <ArrowRight size={13} /></button>
             </div>
           )}
-          <label className="itc-check" data-testid="checkbox-reviewed">
-            <input type="checkbox" checked={form.reviewed} onChange={e => setForm(f => ({ ...f, reviewed: e.target.checked }))} />
-            <span>Revisei as premissas fiscais (alíquotas de exemplo, créditos e ICMS) e entendo que esta é uma projeção gerencial.</span>
-          </label>
         </div>
 
         <button type="button" onClick={() => setAdvanced(a => !a)} aria-expanded={advanced} aria-controls="itc-advanced"
@@ -270,9 +298,24 @@ export default function ImportTaxCalculator() {
             </fieldset>
           </div>
         )}
+
+        <div className="itc-confirm">
+          <p style={{ margin: 0, fontSize: 12.5, color: T.navy, lineHeight: 1.45 }}>
+            Ao confirmar, declaro que revisei as premissas fiscais (alíquotas de exemplo, créditos e ICMS) e entendo que esta é uma projeção gerencial.
+          </p>
+          {confirmPending !== null && (
+            <div id="itc-confirm-pending" tabIndex={-1} className="itc-amber" role="status" data-testid="confirmation-pending">
+              <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>{confirmPending === 1 ? "1 pendência" : `${confirmPending} pendências`} antes de ver o resultado. Preencha os campos e premissas destacados em âmbar acima.</span>
+            </div>
+          )}
+          <button type="button" className="itc-primary" onClick={confirm} data-testid="button-confirm-results">
+            Confirmar e ver resultado <ArrowRight size={15} />
+          </button>
+        </div>
       </section>
 
-      <section className="itc-card" data-testid="section-results" aria-live="polite">
+      <section ref={resultsRef} id="itc-results" tabIndex={-1} style={{ outline: "none" }} className="itc-card" data-testid="section-results" aria-live="polite">
         <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 800, color: T.navy }}>
           Cenário hipotético de 2027 vs Hoje 2026
         </h3>
@@ -309,6 +352,9 @@ export default function ImportTaxCalculator() {
                 </div>
               ))}
             </div>
+            <button type="button" className="itc-edit" onClick={openAdvanced} data-testid="button-edit-details">
+              <SlidersHorizontal size={13} /> Editar detalhes
+            </button>
             <p style={{ fontSize: 11.5, color: T.muted, margin: "0 0 10px" }}>Diferenças do cenário hipotético de 2027 em relação a hoje, sob as premissas informadas. Não é economia garantida.</p>
             <div style={{ overflowX: "auto" }}>
               <table className="itc-compare">
@@ -417,8 +463,13 @@ const CSS = `
 .itc-amber{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-radius:10px;background:${T.amberBg};border:1px solid ${T.amberLine};color:${T.amber};font-size:12.5px;font-weight:600}
 .itc-amber-btn{display:inline-flex;align-items:center;gap:4px;border:0;background:${T.amber};color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
 .itc-red{display:flex;gap:10px;padding:11px 14px;border-radius:12px;background:${T.redBg};border:1px solid ${T.redLine};color:${T.red};font-size:13.5px;margin-bottom:12px}
-.itc-check{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:${T.navy};cursor:pointer;line-height:1.45}
-.itc-check input{margin-top:2px;accent-color:${T.navy};width:16px;height:16px}
+.itc-confirm{margin-top:16px;padding:14px;border-top:1px solid ${T.line};display:flex;flex-direction:column;gap:10px}
+.itc-primary{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;border:0;border-radius:10px;padding:0 18px;background:${T.navy};color:#f5f0e8;font-size:14px;font-weight:800;cursor:pointer}
+.itc-primary:hover{background:#1a2e45}
+@media(max-width:600px){.itc-primary{align-self:stretch;justify-content:center}}
+.itc-edit{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;border:1px solid ${T.line};background:#fff;border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:700;color:${T.navy};cursor:pointer}
+.itc-edit:hover{border-color:${T.gold}}
+.itc-primary:focus-visible,.itc-edit:focus-visible{outline:2px solid ${T.gold};outline-offset:2px}
 .itc-toggle{width:100%;display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;border:1px dashed #d3d8df;border-radius:10px;background:none;font-size:13px;font-weight:700;color:${T.navy};cursor:pointer}
 .itc-toggle:hover{border-color:${T.gold};background:${T.paper}}
 .itc-legend{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:${T.muted};margin-bottom:8px;padding:0}
