@@ -3,7 +3,7 @@ import { Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View
 import { Feather } from "@/components/ui/Icon";
 import {
   FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
-  createCalculatorForm, icmsHelp, calculateComparison, formatMoney,
+  createCalculatorForm, icmsHelp, calculateComparison, formatMoney, COST_RULES, applyCostMode, executiveSummary,
   type CalculatorForm, type FieldKey, type Scenario,
 } from "@workspace/import-tax";
 import {
@@ -12,6 +12,8 @@ import {
 
 type FieldDef = (typeof FIELDS)[number];
 const CORE = FIELDS.filter(f => f.section === "core");
+const LINKED_KEYS = new Set<string>(COST_RULES.map(r => r.key));
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatMoney(Math.abs(n))}`;
 const ADV_SECTIONS = ["costs", "today", "reform", "credits", "sale", "ttd"] as const;
 const decimalKeyboard = Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad";
 
@@ -21,7 +23,7 @@ function Education() {
     <View style={[s.card, { padding: 0, overflow: "hidden" }]}>
       <View style={s.hero}>
         <Text style={s.eyebrow}>REFORMA TRIBUTÁRIA NA IMPORTAÇÃO</Text>
-        <Text style={s.heroTitle}>Hoje 2026 × Reforma 2027: o que muda no seu caixa e no seu preço</Text>
+        <Text style={s.heroTitle}>Hoje 2026 × Cenário hipotético de 2027: impactos no caixa e no preço</Text>
         <Text style={s.heroText}>Projeção gerencial sob premissas explícitas. Não é apuração oficial nem consulta alíquotas ao vivo.</Text>
       </View>
       {EDUCATION.map((e, i) => {
@@ -198,7 +200,43 @@ export default function ImportTaxCalculator() {
               <View key={sec} style={{ gap: 12 }}>
                 <Text style={s.legend}>{SECTIONS[sec]}</Text>
                 {sec === "costs" && <Text style={[s.small, { color: T.muted }]}>{COST_REFERENCE_NOTE}</Text>}
-                {FIELDS.filter(f => f.section === sec).map(def => (
+                {sec === "costs" && COST_RULES.map(rule => {
+                  const mode = form.costModes[rule.key];
+                  const line = result?.costs.find(c => c.key === rule.key);
+                  const def = FIELDS.find(f => f.key === rule.key)!;
+                  return (
+                    <View key={rule.key} style={s.cost} testID={`cost-${rule.key}`}>
+                      <Text style={s.rowTitle}>{rule.label}</Text>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }} accessibilityRole="radiogroup">
+                        {(["linked", "manual"] as const).map(m => {
+                          const on = mode === m;
+                          return (
+                            <Pressable key={m} onPress={() => setForm(f => applyCostMode(f, rule.key, m))}
+                              style={[s.opt, on && { backgroundColor: T.navy, borderColor: T.navy }]}
+                              accessibilityRole="radio" accessibilityState={{ checked: on }} testID={`option-cost-${rule.key}-${m}`}>
+                              <Text style={{ fontSize: 12, fontWeight: "600", color: on ? "#fff" : T.navy }}>{m === "linked" ? "Vinculado" : "Total contratado"}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      {mode === "linked" ? (
+                        <>
+                          <Text style={[s.small, { color: T.muted }]}>{line?.formula ?? rule.formula}</Text>
+                          <Text style={[s.val, line?.value == null && s.pend]} testID={`text-cost-${rule.key}`}>
+                            {line?.value == null ? "Pendente" : `${line.currency === "USD" ? "US$ " + line.value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : formatMoney(line.value)} estimado`}
+                          </Text>
+                          {rule.inputs.map(k => {
+                            const d = FIELDS.find(f => f.key === k)!;
+                            return <NumField key={k} def={d} value={form.fields[k]} onChange={v => setField(k, v)} issue={issueFor(k)} />;
+                          })}
+                        </>
+                      ) : (
+                        <NumField def={def} value={form.fields[rule.key]} onChange={v => setField(rule.key, v)} issue={issueFor(rule.key)} />
+                      )}
+                    </View>
+                  );
+                })}
+                {FIELDS.filter(f => f.section === sec && !LINKED_KEYS.has(f.key)).map(def => (
                   <NumField key={def.key} def={def} value={form.fields[def.key]} onChange={v => setField(def.key, v)} issue={issueFor(def.key)}
                     help={def.key === "markup" ? (form.pricingMode === "markup" ? "Acréscimo sobre o custo: custo × (1 + %)." : "Margem sobre faturamento sem tributos por fora. Divisor: 1 − margem − tributos por dentro − comissão.") : undefined} />
                 ))}
@@ -218,7 +256,7 @@ export default function ImportTaxCalculator() {
       </View>
 
       <View style={s.card}>
-        <Text style={s.h3}>{result ? `${result.today.label} ${result.today.year} × ${result.reform.label} ${result.reform.year}` : "Hoje 2026 × Reforma 2027"}</Text>
+        <Text style={s.h3}>Cenário hipotético de 2027 vs Hoje 2026</Text>
         {error && <View style={[s.amber, { marginTop: 10 }]}><Text style={[s.small, { color: T.amber }]}>Cálculo indisponível: {error}</Text></View>}
         {result && (
           <>
@@ -231,6 +269,25 @@ export default function ImportTaxCalculator() {
                 </View>
               </View>
             )}
+            {result.warnings.map(w => (
+              <View key={w.code} style={[s.amber, { marginTop: 10, alignItems: "flex-start" }]} testID={`warning-${w.code}`} accessibilityLiveRegion="polite">
+                <Feather name="alert-triangle" size={14} color={T.amber} style={{ marginTop: 2 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.small, { color: T.amber, fontWeight: "800" }]}>{w.title}</Text>
+                  <Text style={[s.small, { color: T.amber }]}>{w.message}</Text>
+                </View>
+              </View>
+            ))}
+            <View style={{ gap: 8, marginTop: 12 }}>
+              {executiveSummary(result, form).map(it => (
+                <View key={it.key} style={[s.exec, it.pending && s.execPend]} testID={`executive-${it.key}`}>
+                  <Text style={s.legend}>{it.title}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: "800", color: it.pending ? T.amber : T.navy, marginTop: 2 }}>{it.text}</Text>
+                  <Text style={[s.small, { color: T.muted, marginTop: 2 }]}>{it.detail}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={[s.small, { color: T.muted, marginTop: 8 }]}>Diferenças do cenário hipotético de 2027 em relação a hoje, sob as premissas informadas. Não é economia garantida.</Text>
             {result.rows.map(r => (
               <View key={r.key} style={s.cmpRow} testID={`row-compare-${r.key}`}>
                 <Text style={[s.small, { color: "#3d4a5c", fontWeight: "600" }]}>{r.label}</Text>
@@ -249,6 +306,18 @@ export default function ImportTaxCalculator() {
                 </View>
               </View>
             ))}
+            {result.creditEffect && (
+              <View style={s.credit} testID="credit-effect">
+                <Text style={s.legend}>Efeito da recuperação de créditos na carga</Text>
+                {([["Variação do caixa (desembolso)", result.creditEffect.cashDifference], ["menos variação dos créditos", result.creditEffect.creditDifference], ["= Variação do custo líquido", result.creditEffect.netDifference]] as const).map(([l, v], i) => (
+                  <View key={l} style={[s.detailRow, i === 2 && { borderTopWidth: 1, borderTopColor: T.line, paddingTop: 6, marginTop: 2 }]}>
+                    <Text style={[s.small, { flex: 1, color: i === 2 ? T.navy : "#3d4a5c", fontWeight: i === 2 ? "700" : "400" }]}>{l}</Text>
+                    <Text style={[s.small, s.num, { fontWeight: "700" }]}>{signed(v)}</Text>
+                  </View>
+                ))}
+                <Text style={[s.small, { color: T.muted, marginTop: 4 }]}>Custo líquido = caixa − créditos. Crédito maior reduz custo, mas não o caixa pago no desembaraço; depende da recuperação declarada e do prazo real.</Text>
+              </View>
+            )}
             {result.currentPrice !== null && (
               <View style={{ marginTop: 12, gap: 6, padding: 12, backgroundColor: T.paper, borderRadius: 10 }} testID="commercial-comparison">
                 <Text style={[s.small, { color: T.navy, fontWeight: "700" }]}>Referência comercial separada: {formatMoney(result.currentPrice)}/garrafa informado</Text>
@@ -320,5 +389,9 @@ const s = StyleSheet.create({
   val: { fontSize: 14, fontWeight: "800", color: T.navy, fontVariant: ["tabular-nums"] },
   pend: { color: T.amber, fontWeight: "600", fontStyle: "italic" },
   num: { color: T.navy, fontVariant: ["tabular-nums"] },
+  cost: { borderWidth: 1, borderColor: T.line, borderRadius: 12, padding: 12, gap: 10, backgroundColor: T.paper },
+  exec: { padding: 12, borderRadius: 12, backgroundColor: T.goldSoft, borderLeftWidth: 3, borderLeftColor: T.gold },
+  execPend: { backgroundColor: T.amberBg, borderLeftColor: T.amberLine },
+  credit: { marginTop: 12, padding: 12, borderWidth: 1, borderColor: T.line, borderRadius: 12, gap: 4 },
   detailRow: { flexDirection: "row", gap: 8, paddingVertical: 2 },
 });

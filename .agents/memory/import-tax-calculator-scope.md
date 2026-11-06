@@ -49,4 +49,10 @@ Seguro e despesas devem iniciar com os exemplos da planilha, mantendo edição l
 
 **Why:** o responsável pediu pré-preenchimento dessa seção para aproximar o custo simulado da operação de referência.
 
-**How to apply:** preservar frete e ICMS manuais, não converter custos exemplificativos em tarifas universais nem duplicar despesas agrupadas. Explicitar quando valores fixos em reais usam o câmbio da planilha e não acompanham automaticamente a operação.
+**How to apply:** preservar frete e ICMS manuais, não converter custos exemplificativos em tarifas universais nem duplicar despesas agrupadas. Separar estimativas vinculadas da opção de total contratado, sem apagar preços manuais ao alternar; taxas fixas não escalam por garrafa.
+
+A comparação deve explicar o efeito dos créditos, sinalizar inconsistências e resumir caixa, custo após créditos e preço mantendo o mesmo critério comercial. Seguro e despesas podem acompanhar os componentes reais da operação, sem corrigir impostos por inferência.
+
+**Why:** o responsável aprovou esses refinamentos após uma simulação em que créditos futuros recuperáveis e créditos atuais zerados faziam o preço aparentar redução. A aprovação não incluiu o cálculo de financiamento/juros ou uma validação tributária independente.
+
+**How to apply:** não atribuir toda diferença aos impostos da reforma, não igualar recuperações automaticamente e não apresentar um cenário hipotético como economia garantida. Vincular seguro a FOB + frete, despesas em dólar ao câmbio e honorários às DIs declaradas, mantendo opção de valor contratado.

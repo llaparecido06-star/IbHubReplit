@@ -4,8 +4,8 @@ import {
 } from "lucide-react";
 import {
   FIELDS, SECTIONS, EDUCATION, TAX_SOURCES, TAX_MODEL_VERSION, CONTEXT_FIELDS, COST_REFERENCE_NOTE,
-  createCalculatorForm, icmsHelp, calculateComparison, formatMoney,
-  type CalculatorForm, type FieldKey, type Scenario,
+  createCalculatorForm, icmsHelp, calculateComparison, formatMoney, COST_RULES, applyCostMode, executiveSummary,
+  type CalculatorForm, type LinkedCostKey, type FieldKey, type Scenario,
 } from "@workspace/import-tax";
 import {
   TAX_TONE as T, SETTINGS, settingLabel, isSettingPending, applySetting, creditSummary, assumptionSummary, safeCompare, fmtPct, fmtRate,
@@ -13,6 +13,8 @@ import {
 
 type FieldDef = (typeof FIELDS)[number];
 const CORE = FIELDS.filter(f => f.section === "core");
+const LINKED_KEYS = new Set<string>(COST_RULES.map(r => r.key));
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatMoney(Math.abs(n))}`;
 const ADV_SECTIONS = ["costs", "today", "reform", "credits", "sale", "ttd"] as const;
 
 function Education() {
@@ -23,7 +25,7 @@ function Education() {
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: T.gold, fontWeight: 700 }}>
           <Landmark size={14} /> Reforma tributária na importação
         </div>
-        <h2 style={{ margin: "6px 0 4px", fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>Hoje 2026 × Reforma 2027: o que muda no seu caixa e no seu preço</h2>
+        <h2 style={{ margin: "6px 0 4px", fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>Hoje 2026 × Cenário hipotético de 2027: impactos no caixa e no preço</h2>
         <p style={{ margin: 0, fontSize: 13, color: "#c8cfd9", maxWidth: 640, lineHeight: 1.5 }}>
           Projeção gerencial sob premissas explícitas. Não é apuração oficial, não consulta alíquotas ao vivo e não substitui análise fiscal da sua operação.
         </p>
@@ -204,8 +206,50 @@ export default function ImportTaxCalculator() {
               <fieldset key={sec} style={{ border: 0, padding: 0, margin: 0 }}>
                 <legend className="itc-legend">{SECTIONS[sec]}</legend>
                 {sec === "costs" && <p style={{ fontSize: 12, color: T.muted, margin: "0 0 12px" }}>{COST_REFERENCE_NOTE}</p>}
+                {sec === "costs" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
+                    {COST_RULES.map(rule => {
+                      const mode = form.costModes[rule.key];
+                      const line = result?.costs.find(c => c.key === rule.key);
+                      const def = FIELDS.find(f => f.key === rule.key)!;
+                      return (
+                        <div key={rule.key} className="itc-cost" data-testid={`cost-${rule.key}`}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                            <strong style={{ fontSize: 13, color: T.navy, flex: 1, minWidth: 160 }}>{rule.label}</strong>
+                            <select value={mode} className="itc-input" style={{ flex: "0 0 auto", height: 34, fontSize: 12.5 }}
+                              aria-label={`Modo de ${rule.label}`} data-testid={`select-cost-${rule.key}`}
+                              onChange={e => setForm(f => applyCostMode(f, rule.key as LinkedCostKey, e.target.value as "linked" | "manual"))}>
+                              <option value="linked">Vinculado</option>
+                              <option value="manual">Total contratado</option>
+                            </select>
+                          </div>
+                          {mode === "linked" ? (
+                            <>
+                              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+                                <span style={{ color: T.muted }}>{line?.formula ?? rule.formula}</span>
+                                <span className={line?.value == null ? "itc-pending-cell" : ""} style={{ fontWeight: 800, color: T.navy, fontVariantNumeric: "tabular-nums" }} data-testid={`text-cost-${rule.key}`}>
+                                  {line?.value == null ? "Pendente" : `${line.currency === "USD" ? "US$ " + line.value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : formatMoney(line.value)} estimado`}
+                                </span>
+                              </div>
+                              <div className="itc-grid">
+                                {rule.inputs.map(k => {
+                                  const d = FIELDS.find(f => f.key === k)!;
+                                  return <NumField key={k} def={d} value={form.fields[k]} onChange={v => setField(k, v)} issue={issueFor(k)} />;
+                                })}
+                              </div>
+                            </>
+                          ) : (
+                            <div className="itc-grid">
+                              <NumField def={def} value={form.fields[rule.key]} onChange={v => setField(rule.key, v)} issue={issueFor(rule.key)} />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="itc-grid">
-                  {FIELDS.filter(f => f.section === sec).map(def => (
+                  {FIELDS.filter(f => f.section === sec && !LINKED_KEYS.has(f.key)).map(def => (
                     <NumField key={def.key} def={def} value={form.fields[def.key]} onChange={v => setField(def.key, v)}
                       issue={issueFor(def.key)}
                       help={def.key === "markup" ? (form.pricingMode === "markup" ? "Acréscimo sobre o custo: custo × (1 + %)." : "Margem sobre faturamento sem tributos por fora. Divisor: 1 − margem − tributos por dentro − comissão.") : undefined} />
@@ -230,7 +274,7 @@ export default function ImportTaxCalculator() {
 
       <section className="itc-card" data-testid="section-results" aria-live="polite">
         <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 800, color: T.navy }}>
-          {result ? `${result.today.label} ${result.today.year} × ${result.reform.label} ${result.reform.year}` : "Hoje 2026 × Reforma 2027"}
+          Cenário hipotético de 2027 vs Hoje 2026
         </h3>
         {error && <div className="itc-amber"><AlertTriangle size={15} /> Cálculo indisponível no momento: {error}</div>}
         {result && (
@@ -246,6 +290,26 @@ export default function ImportTaxCalculator() {
                 </div>
               </div>
             )}
+            {result.warnings.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
+                {result.warnings.map(w => (
+                  <div key={w.code} className="itc-amber" role="status" data-testid={`warning-${w.code}`} style={{ alignItems: "flex-start" }}>
+                    <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                    <div style={{ flex: 1 }}><strong>{w.title}</strong><div style={{ fontWeight: 500, marginTop: 2 }}>{w.message}</div></div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="itc-exec" data-testid="executive-summary">
+              {executiveSummary(result, form).map(it => (
+                <div key={it.key} className={it.pending ? "itc-exec-item pend" : "itc-exec-item"} data-testid={`executive-${it.key}`}>
+                  <div className="itc-legend" style={{ marginBottom: 4 }}>{it.title}</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: it.pending ? T.amber : T.navy, lineHeight: 1.3 }}>{it.text}</div>
+                  <div style={{ fontSize: 11.5, color: T.muted, marginTop: 4, lineHeight: 1.4 }}>{it.detail}</div>
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: 11.5, color: T.muted, margin: "0 0 10px" }}>Diferenças do cenário hipotético de 2027 em relação a hoje, sob as premissas informadas. Não é economia garantida.</p>
             <div style={{ overflowX: "auto" }}>
               <table className="itc-compare">
                 <thead><tr><th></th><th>Hoje</th><th>Reforma</th><th>Diferença</th></tr></thead>
@@ -263,6 +327,15 @@ export default function ImportTaxCalculator() {
                 </tbody>
               </table>
             </div>
+            {result.creditEffect && (
+              <div className="itc-credit" data-testid="credit-effect">
+                <div className="itc-legend" style={{ marginBottom: 6 }}>Efeito da recuperação de créditos na carga</div>
+                <div className="itc-credit-row"><span>Variação do caixa (desembolso)</span><b>{signed(result.creditEffect.cashDifference)}</b></div>
+                <div className="itc-credit-row"><span>menos variação dos créditos recuperáveis</span><b>{signed(result.creditEffect.creditDifference)}</b></div>
+                <div className="itc-credit-row total"><span>= Variação do custo líquido</span><b>{signed(result.creditEffect.netDifference)}</b></div>
+                <p style={{ margin: "8px 0 0", fontSize: 11.5, color: T.muted, lineHeight: 1.45 }}>Custo líquido = caixa − créditos. Crédito maior reduz custo, mas não reduz o caixa pago no desembaraço; o efeito depende da recuperação declarada e do prazo real de aproveitamento.</p>
+              </div>
+            )}
             {result.currentPrice !== null && (
               <div style={{ fontSize: 12, color: "#3d4a5c", marginTop: 12, padding: 12, background: T.paper, borderRadius: 10 }} data-testid="commercial-comparison">
                 <strong>Referência comercial separada · preço informado {formatMoney(result.currentPrice)}/garrafa</strong>
@@ -315,6 +388,15 @@ export default function ImportTaxCalculator() {
 }
 
 const CSS = `
+.itc-cost{border:1px solid ${T.line};border-radius:12px;padding:12px 14px;background:${T.paper};display:flex;flex-direction:column;gap:10px}
+.itc-exec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:8px}
+@media(max-width:800px){.itc-exec{grid-template-columns:1fr}}
+.itc-exec-item{padding:12px 14px;border-radius:12px;background:${T.goldSoft};border-left:3px solid ${T.gold}}
+.itc-exec-item.pend{background:${T.amberBg};border-left-color:${T.amberLine}}
+.itc-credit{margin-top:12px;padding:12px 14px;border:1px solid ${T.line};border-radius:12px;font-variant-numeric:tabular-nums}
+.itc-credit-row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#3d4a5c;padding:3px 0}
+.itc-credit-row b{color:${T.navy}}
+.itc-credit-row.total{border-top:1px solid ${T.line};margin-top:4px;padding-top:7px;font-weight:700;color:${T.navy}}
 .itc-card{background:#fff;border:1px solid ${T.line};border-radius:16px;padding:20px}
 @media(max-width:767px){.itc-card{padding:16px}}
 .itc-row-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 20px;background:none;border:0;cursor:pointer;text-align:left}

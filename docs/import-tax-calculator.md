@@ -1,6 +1,6 @@
 # Calculadora de importação: método, reconciliação e limites
 
-Modelo `2026-11-06.scenarios-1`, Brasil, comparação **2026 × projeção 2027**.
+Modelo `2026-11-06.scenarios-3`, Brasil, comparação **2026 × cenário hipotético de 2027**.
 Aplicável ao simulador local web/iOS/Android, não à emissão ou apuração fiscal.
 
 ## Proveniência e validação
@@ -40,6 +40,51 @@ zero quando não aplicável e revise o modal.
 Composição simplificada: despesas efetivamente tributáveis são informadas no campo
 próprio; não inferimos CIDE, direitos antidumping ou enquadramento por NCM. A falta
 de detalhamento legal de um encargo deve ser resolvida com a contabilidade.
+
+### Despesas vinculadas e totais contratados
+
+As despesas começam no modo vinculado, com parâmetros editáveis da planilha:
+- Seguro: `(FOB unitário × garrafas + frete em USD) × 0,3%`. Se o frete for
+  informado em BRL, ele é dividido pelo câmbio negociado para essa base. O total
+  do seguro em USD é arredondado a centavos antes de convertê-lo para BRL.
+- Desembaraço/movimentação: US$136,50 por carga × câmbio.
+- Serviços de armazenagem: US$100 por carga × câmbio.
+- Despachante: US$250 por DI × 6 DIs × câmbio; honorários e quantidade são editáveis.
+- Documentos: US$207 por carga × câmbio + R$1.544,91. A parcela em reais não é
+  reconvertida. Origem US$250, Siscomex R$156,71, logística e AFRMM continuam
+  editáveis em seus campos próprios.
+
+Valores fixos por carga **não** escalam pela quantidade de garrafas. A referência
+tem 20.640 garrafas; quando a quantidade difere em mais de 25% e ainda há valores
+iguais aos do exemplo, o simulador avisa para revisar despesas e número de DIs.
+Isso é um alerta de revisão, não uma fórmula para ratear automaticamente taxas.
+
+Cada um dos cinco grupos pode ser substituído por **Total contratado**. O total
+manual substitui integralmente a estimativa, nunca se soma a ela. Ambos os
+conjuntos de entradas são preservados ao alternar modos. Campos de um modo
+inativo não bloqueiam o cálculo; dependências inválidas do modo ativo mantêm
+pendentes os totais dependentes. A troca de modo pede nova revisão das premissas.
+Totais manuais iniciais são exemplos convertidos a R$5,15, não contratos confirmados.
+
+### Leitura do resultado e alertas
+
+Antes da tabela, o resumo mostra variação do caixa da carga, custo líquido por
+garrafa e preço simulado por garrafa mantendo o mesmo markup ou margem. Resultados
+pendentes nunca são descritos como economia. O preço informado pelo usuário
+permanece uma referência separada.
+
+O quadro de créditos reconcilia, em valores da carga:
+`variação do custo líquido = variação do desembolso − variação dos créditos`.
+Se um cenário não recupera créditos e o outro recupera, e os créditos efetivos
+diferem, há aviso explícito: a diferença não decorre somente dos novos impostos.
+Não igualamos recuperações nem concedemos crédito automaticamente.
+
+Avisos âmbar também apontam ICMS de entrada zero com diferimento positivo e
+benefício declarado sem os parâmetros de entrada/saída necessários. Avisos são
+consultivos, distintos das pendências que impedem um resultado. Nenhuma alíquota
+é corrigida por inferência. Vermelho continua reservado ao custo projetado acima
+do preço atual informado. Financiamento, juros e prazo de aproveitamento dos
+créditos não foram acrescentados.
 
 ## Motor
 

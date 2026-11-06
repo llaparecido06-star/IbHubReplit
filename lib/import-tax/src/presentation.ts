@@ -75,3 +75,25 @@ export function fmtPct(n: number | null): string {
 export function fmtRate(n: number): string {
   return `${n.toLocaleString("pt-BR", { maximumFractionDigits: 8 })}%`;
 }
+
+export interface ExecutiveItem {
+  key: "cash" | "unitCost" | "unitPrice"; title: string; text: string; detail: string; pending: boolean;
+}
+/** Identical conclusions on web and native. Null is never interpreted as savings. */
+export function executiveSummary(result: Comparison, form: CalculatorForm): ExecutiveItem[] {
+  const criterion = form.pricingMode === "markup" ? "markup" : "margem";
+  const definitions = [
+    { key: "cash", title: "Caixa necessário", unit: " na carga", detail: "Desembolso imediato. Não desconta créditos futuros e não inclui juros." },
+    { key: "unitCost", title: "Custo após créditos", unit: " por garrafa", detail: "Custo econômico conforme a recuperação declarada, sem presumir prazo de aproveitamento." },
+    { key: "unitPrice", title: `Preço simulado, ${form.pricingMode === "markup" ? "mesmo" : "mesma"} ${criterion}`, unit: " por garrafa", detail: "Preço gerencial, não previsão de mercado nem comparação com seu preço atual informado." },
+  ] as const;
+  return definitions.map(def => {
+    const row = result.rows.find(r => r.key === def.key)!;
+    const difference = row.difference;
+    const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const text = difference === null ? "Pendente de preenchimento e revisão"
+      : difference === 0 ? `Sem diferença${def.unit}`
+      : `${difference > 0 ? "Aumenta" : "Diminui"} ${money(Math.abs(difference))}${def.unit}${row.percent === null ? "" : ` (${Math.abs(row.percent).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)`}`;
+    return { key: def.key, title: def.title, text, detail: def.detail, pending: difference === null };
+  });
+}

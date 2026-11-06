@@ -59,11 +59,12 @@ test("edição real do componente: cálculos, moeda, ajustes e alerta sem contas
   for (const [k, v] of Object.entries({ fob: "1", quantity: "1000", freight: "0", fx: "1", ii: "0", icms: "0" })) await fill(k, v);
   assert.ok(byId("row-compare-cash").textContent?.includes("Pendente"), "falta revisão e regimes");
   await act(async () => byId("button-toggle-advanced").click());
+  for (const key of ["insurance", "clearance", "storage", "broker", "documents"]) await choose(`cost-${key}`, "manual");
   for (const [key, expected] of Object.entries({ insurance: "140,79", origin: "250", siscomex: "156,71",
     clearance: "702,98", storage: "515", broker: "7725,00", documents: "2610,96" })) {
     assert.equal((byId(`input-${key}`) as HTMLInputElement).value, expected);
   }
-  assert.ok(document.body.textContent?.includes("não acompanham automaticamente"));
+  assert.ok(document.body.textContent?.includes("Valores fixos por carga não crescem"));
   // Preserve independent zero-cost tax fixtures while proving every prefill remains editable.
   for (const key of ["insurance", "origin", "siscomex", "clearance", "storage", "broker", "documents"]) await fill(key, "0");
   await choose("icmsMode", "effective"); await choose("regime", "regular"); await choose("reformIcmsBasis", "excludeVat");
@@ -89,5 +90,54 @@ test("edição real do componente: cálculos, moeda, ajustes e alerta sem contas
   await fill("icms", "1oops");
   assert.ok(document.querySelector("#itc-icms-error"));
   assert.ok(document.querySelector("#itc-icms-help"), "microtexto não some durante correção");
+});
+
+test("vinculação, substituição manual, avisos e resumo executivo reagem às edições", async () => {
+  await act(async () => root.render(<ImportTaxCalculator key="linked-costs" />));
+  assert.ok(byId("executive-cash").textContent?.includes("Pendente"));
+  assert.ok(document.body.textContent?.includes("Cenário hipotético de 2027"));
+  for (const [k, v] of Object.entries({ fob: "2", quantity: "20640", freight: "5650", fx: "5,15", ii: "21", icms: "0" })) await fill(k, v);
+  await act(async () => byId("button-toggle-advanced").click());
+  assert.equal(document.querySelector('[data-testid="input-insurance"]'), null, "total vinculado não é editável");
+  assert.ok(byId("text-cost-insurance").textContent?.includes("140,79"));
+  assert.ok(byId("text-cost-broker").textContent?.includes("7.725,00"));
+  await fill("fx", "6");
+  assert.ok(byId("text-cost-broker").textContent?.includes("9.000,00"));
+  await fill("declarations", "1");
+  assert.ok(byId("text-cost-broker").textContent?.includes("1.500,00"));
+  await choose("cost-broker", "manual");
+  assert.equal(document.querySelector('[data-testid="input-declarations"]'), null);
+  await fill("broker", "999,99");
+  await choose("cost-broker", "linked");
+  assert.ok(byId("text-cost-broker").textContent?.includes("1.500,00"));
+  await choose("cost-broker", "manual");
+  assert.equal((byId("input-broker") as HTMLInputElement).value, "999,99");
+  await choose("cost-broker", "linked");
+  await fill("declarations", "6");
+  await fill("fx", "5,15");
+  await fill("quantity", "1000");
+  assert.ok(byId("warning-reference-cargo-size").textContent?.includes("taxas fixas"));
+  await fill("quantity", "20640");
+  assert.equal(document.querySelector('[data-testid="warning-reference-cargo-size"]'), null);
+  await choose("icmsMode", "nominal");
+  await choose("regime", "ttd");
+  assert.ok(byId("warning-incomplete-benefit").textContent?.includes("pendentes"));
+  await choose("reformIcmsBasis", "includeVat");
+  for (const [k, v] of Object.entries({ ibs: "0", futureIpi: "0", futureSaleIpi: "0", markup: "50",
+    saleIcms: "4", saleEffectiveIcms: "4", defer: "4", creditCbs: "100" })) await fill(k, v);
+  assert.ok(byId("warning-zero-icms-deferment").textContent?.includes("não reduz"));
+  await act(async () => byId("checkbox-reviewed").querySelector("input")!.click());
+  assert.ok(byId("warning-credit-treatment").textContent?.includes("não apenas"));
+  assert.ok(byId("executive-cash").textContent?.includes("Aumenta"));
+  assert.ok(byId("executive-unitCost").textContent?.includes("Diminui"));
+  assert.ok(byId("executive-unitPrice").textContent?.includes("mesmo markup"));
+  for (const amount of ["23.608,23", "37.204,37", "13.596,14"]) assert.ok(byId("credit-effect").textContent?.includes(amount));
+  const ids = [...document.querySelectorAll("[id]")].map(el => el.id);
+  assert.equal(ids.length, new Set(ids).size);
+  await fill("creditCbs", "0");
+  assert.equal(document.querySelector('[data-testid="warning-credit-treatment"]'), null);
+  await fill("fx", "");
+  assert.ok(byId("executive-cash").textContent?.includes("Pendente"));
+  assert.equal(document.querySelector('[data-testid="credit-effect"]'), null);
   await act(async () => root.unmount());
 });

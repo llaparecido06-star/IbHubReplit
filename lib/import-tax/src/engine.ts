@@ -2,6 +2,8 @@ import { FIELDS, type CalculatorForm, type FieldKey, TAX_MODEL_VERSION } from ".
 import { formatMoney, parseLocalizedNumber } from "./numbers.ts";
 import { Decimal, one, sum, zero } from "./decimal.ts";
 import type { Comparison, ComparisonRow, Issue, Scenario, TaxLine } from "./types.ts";
+import { resolveCosts } from "./costs.ts";
+import { comparisonWarnings } from "./insights.ts";
 
 function blank(year: number, label: string): Scenario {
   return { year, label, customsValue: null, importDuty: null, cash: null, credits: null,
@@ -9,9 +11,12 @@ function blank(year: number, label: string): Scenario {
     taxes: [], salesTaxes: [], trace: [] };
 }
 export function calculateComparison(form: CalculatorForm): Comparison {
+  const originalForm = form;
+  const costResolution = resolveCosts(form);
+  form = costResolution.form;
   const today = blank(2026, "Hoje");
-  const reform = blank(2027, "Cenário da reforma");
-  const issues: Issue[] = [];
+  const reform = blank(2027, "Cenário hipotético da reforma");
+  const issues: Issue[] = [...costResolution.issues];
   const values = new Map<FieldKey, Decimal>();
   const get = (key: FieldKey, scope: Issue["scope"] = "input", optional = false): Decimal | null => {
     const cached = values.get(key);
@@ -19,7 +24,8 @@ export function calculateComparison(form: CalculatorForm): Comparison {
     const definition = FIELDS.find(f => f.key === key)!;
     const parsed = parseLocalizedNumber(form.fields[key], definition.kind, key === "markup" ? 10_000 : 100);
     if (parsed.status !== "valid") {
-      if (!(optional && parsed.status === "empty") && !issues.some(i => i.field === key)) {
+      const pendingLinkedCost = costResolution.lines.some(line => line.key === key && line.mode === "linked" && line.value === null);
+      if (!pendingLinkedCost && !(optional && parsed.status === "empty") && !issues.some(i => i.field === key)) {
         issues.push({ field: key, scope, message: `${definition.label}: ${parsed.message}` });
       }
       return null;
@@ -177,7 +183,14 @@ export function calculateComparison(form: CalculatorForm): Comparison {
   const overPrice = currentPrice !== null && projectedCost !== null && projectedCost > currentPrice
     ? { difference: Math.round((projectedCost - currentPrice) * 100) / 100, projectedCost, currentPrice } : null;
   const drivers: string[] = [];
+  let creditEffect: Comparison["creditEffect"] = null;
   if (today.cash !== null && reform.cash !== null && today.netCost !== null && reform.netCost !== null) {
+    const diff = (a: number, b: number) => Decimal.from(b.toFixed(2)).sub(Decimal.from(a.toFixed(2))).cents().number();
+    creditEffect = {
+      cashDifference: diff(today.cash, reform.cash),
+      creditDifference: diff(today.credits!, reform.credits!),
+      netDifference: diff(today.netCost, reform.netCost),
+    };
     const taxTotal = (s: Scenario, prefixes: string[]) => sum(s.taxes.filter(t => prefixes.some(p => t.label.startsWith(p)))
       .map(t => Decimal.from(t.amount.toFixed(2)))).number();
     drivers.push(`IS acrescenta ${formatMoney(taxTotal(reform, ["IS"]))} na importação e integra a base da CBS/IBS; não foi cobrado novamente na venda.`);
@@ -187,12 +200,13 @@ export function calculateComparison(form: CalculatorForm): Comparison {
     drivers.push(`ICMS recolhido: ${formatMoney(paidIcms(today))} hoje e ${formatMoney(paidIcms(reform))} na projeção, sob a hipótese estadual declarada.`);
   }
   return {
-    today, reform, rows, issues, commercialRows, currentPrice, overPrice, drivers,
+    today, reform, rows, issues, commercialRows, currentPrice, overPrice, drivers, creditEffect,
+    costs: costResolution.lines, warnings: comparisonWarnings(originalForm, today, reform),
     assumptions: [
       `Modelo ${TAX_MODEL_VERSION} · revisão das fontes em 06/11/2026. Hoje: 2026; projeção: 2027.`,
       "IPI 6,5%, PIS 2,1%, Cofins 9,65% e suas incidências na venda são exemplos da planilha, não alíquotas universais. Revise para seu NCM e regime.",
       "IS 11,6%/23,2% é hipótese; CBS 11,3% é referência estimada. IBS e IPI residual devem ser informados. A simulação não é apuração fiscal.",
-      "Seguro e despesas usam valores editáveis do exemplo da planilha; revise a adequação à sua carga. Parcelas recuperáveis começam em zero: nenhum crédito é presumido e recuperação não significa caixa imediato.",
+      "Seguro e despesas têm modos vinculado e total contratado, mutuamente exclusivos. Seguro percentual acompanha FOB + frete; custos em dólar acompanham o câmbio e honorários por DI acompanham as declarações informadas. Taxas fixas por carga não escalam por garrafa. Revise os exemplos e o enquadramento.",
       "Mesma carga, câmbio e critério comercial nos dois cenários. Sem juros, prazo de crédito, cotação automática ou previsão de preço de mercado.",
       "A composição da base de ICMS na convivência com CBS/IBS é uma hipótese declarada nos ajustes, não uma regra nacional validada automaticamente.",
       "Na projeção 2027, a manutenção do ICMS e do benefício estadual informado é hipótese de comparação, não garantia de vigência. Não projetamos outros anos da transição.",
