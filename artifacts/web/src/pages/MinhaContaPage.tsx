@@ -633,7 +633,7 @@ export default function MinhaContaPage() {
       {
         title: t("account_mobile_group_subscription"),
         rows: [
-          { kind: "route", icon: Star, label: t("account_mobile_subscription"), sub: t("account_mobile_subscription_sub"), href: "/assinar" },
+          { kind: "section", icon: Star, label: t("account_mobile_subscription"), sub: t("account_mobile_subscription_sub"), section: "assinatura" },
           { kind: "route", icon: Mail, label: ci("entry"), sub: ci("entrySub"), href: "/convites-corporativos" },
         ],
       },
@@ -837,7 +837,7 @@ export default function MinhaContaPage() {
           {SECTIONS.map(s => (
             <button
               key={s.key}
-              onClick={() => s.key === "assinatura" ? setLocation("/assinar") : setActiveSection(s.key)}
+              onClick={() => setActiveSection(s.key)}
               style={{
                 padding: "8px 16px", borderRadius: 20, fontSize: 13, fontWeight: activeSection === s.key ? 700 : 500,
                 border: `1px solid ${activeSection === s.key ? GOLD : BORDER}`,
