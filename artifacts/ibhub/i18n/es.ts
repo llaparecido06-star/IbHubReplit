@@ -2223,6 +2223,7 @@ const es = {
     type_follow: "empezó a seguirte",
     type_company_follow: "empezó a seguir tu empresa",
     type_connection: "envió solicitud de conexión",
+    type_connection_accepted: "aceptó tu solicitud de conexión",
     type_mention: "te mencionó",
     type_group_request: "solicitó unirse a tu grupo",
     type_poll_vote: "votó en tu encuesta",

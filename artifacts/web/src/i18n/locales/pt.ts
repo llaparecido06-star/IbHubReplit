@@ -81,6 +81,7 @@ const pt = {
   notif_started_following: "começou a seguir você",
   notif_started_following_company: "começou a seguir sua empresa",
   notif_connection_request: "enviou pedido de conexão",
+  notif_connection_accepted: "aceitou seu pedido de conexão",
   notif_mentioned_you: "mencionou você",
   notif_group_join_request: "solicitou entrar no seu grupo",
   notif_group_join_approved: "aprovou sua entrada no grupo",

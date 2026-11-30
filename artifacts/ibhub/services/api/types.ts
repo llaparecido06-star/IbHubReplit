@@ -83,6 +83,7 @@ export interface AppNotification {
   actor_company?: { id: string; name: string; avatar_url?: string | null } | null;
   connection_id?: string | null;
   connection_status?: "pending" | "accepted" | "rejected" | null;
+  connection_event?: "request" | "accepted" | null;
   metadata?: Record<string, any> | null;
   /** Set when the referenced post is a wine review; used to enrich the
    *  message preview (e.g. "curtiu sua avaliação do Château ..."). */

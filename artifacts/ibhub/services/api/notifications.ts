@@ -52,14 +52,21 @@ export async function fetchNotifications(userId: string): Promise<AppNotificatio
       .filter(n => n.type === "connection" && n.actor_id)
       .map(n => n.actor_id);
 
-    const [profileMap, connectionsRes, companiesRes, wineNameMap] = await Promise.all([
+    const [profileMap, incomingConnectionsRes, outgoingConnectionsRes, companiesRes, wineNameMap] = await Promise.all([
       fetchCommentProfilesForIds(actorIds),
       connectionActorIds.length > 0
         ? supabase
             .from("connections")
-            .select("id, requester_id, receiver_id, status")
+            .select("id, requester_id, status")
             .eq("receiver_id", userId)
             .in("requester_id", connectionActorIds)
+        : Promise.resolve({ data: [] }),
+      connectionActorIds.length > 0
+        ? supabase
+            .from("connections")
+            .select("id, receiver_id, status")
+            .eq("requester_id", userId)
+            .in("receiver_id", connectionActorIds)
         : Promise.resolve({ data: [] }),
       actorCompanyIds.length > 0
         ? supabase
@@ -71,13 +78,19 @@ export async function fetchNotifications(userId: string): Promise<AppNotificatio
     ]);
 
     // Old installs may have more than one historical row for the same pair.
-    // Prefer an accepted connection over a stale pending duplicate so an already
-    // accepted request cannot regain its action buttons after a notification refresh.
-    const connectionMap = new Map<string, { id: string; status: string }>();
-    ((connectionsRes as any).data ?? []).forEach((c: any) => {
-      const current = connectionMap.get(c.requester_id);
+    // Prefer an accepted connection over a stale pending duplicate.
+    const incomingConnectionMap = new Map<string, { id: string; status: string }>();
+    ((incomingConnectionsRes as any).data ?? []).forEach((c: any) => {
+      const current = incomingConnectionMap.get(c.requester_id);
       if (!current || (current.status !== "accepted" && c.status === "accepted")) {
-        connectionMap.set(c.requester_id, { id: c.id, status: c.status });
+        incomingConnectionMap.set(c.requester_id, { id: c.id, status: c.status });
+      }
+    });
+    const outgoingConnectionMap = new Map<string, { id: string; status: string }>();
+    ((outgoingConnectionsRes as any).data ?? []).forEach((c: any) => {
+      const current = outgoingConnectionMap.get(c.receiver_id);
+      if (!current || (current.status !== "accepted" && c.status === "accepted")) {
+        outgoingConnectionMap.set(c.receiver_id, { id: c.id, status: c.status });
       }
     });
 
@@ -94,14 +107,32 @@ export async function fetchNotifications(userId: string): Promise<AppNotificatio
         wine_name: n.post_id ? (wineNameMap.get(n.post_id) ?? null) : null,
       };
       if (n.type === "connection" && n.actor_id) {
-        const conn = connectionMap.get(n.actor_id);
+        const marker = n.metadata?.connection_event;
+        const acceptedMessage = typeof n.message === "string"
+          && /aceitou (sua|seu) (solicitação|pedido) de conexão/i.test(n.message);
+        const isAcceptedEvent = marker === "accepted" || acceptedMessage
+          || (marker !== "request" && !incomingConnectionMap.has(n.actor_id) && outgoingConnectionMap.has(n.actor_id));
+        const conn = isAcceptedEvent
+          ? outgoingConnectionMap.get(n.actor_id)
+          : incomingConnectionMap.get(n.actor_id);
         return {
           ...base,
-          connection_id: conn?.id ?? null,
-          connection_status: (conn?.status as any) ?? null,
+          connection_event: isAcceptedEvent ? "accepted" : "request",
+          connection_id: (typeof n.metadata?.connection_id === "string" ? n.metadata.connection_id : null)
+            ?? conn?.id
+            ?? null,
+          connection_status: (conn?.status as any) ?? (isAcceptedEvent ? "accepted" : null),
         };
       }
       return base;
+    }).filter((n: any, _index: number, all: any[]) => {
+      if (n.type !== "follow" || !n.actor_id) return true;
+      const followTime = Date.parse(n.created_at);
+      return !all.some(candidate => candidate.type === "connection"
+        && candidate.actor_id === n.actor_id
+        && Number.isFinite(followTime)
+        && Number.isFinite(Date.parse(candidate.created_at))
+        && Math.abs(followTime - Date.parse(candidate.created_at)) <= 60_000);
     }) as unknown as AppNotification[];
   } catch (e) {
     console.warn("fetchNotifications:", e);

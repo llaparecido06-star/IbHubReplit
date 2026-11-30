@@ -2169,6 +2169,7 @@ const en = {
     type_follow: "started following you",
     type_company_follow: "started following your company",
     type_connection: "sent a connection request",
+    type_connection_accepted: "accepted your connection request",
     type_mention: "mentioned you",
     type_group_request: "requested to join your group",
     type_poll_vote: "voted in your poll",

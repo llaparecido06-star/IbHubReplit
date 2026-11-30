@@ -99,11 +99,19 @@ router.post("/social/connect/:targetId", async (req, res): Promise<void> => {
     const acceptedConnection = ((existingConnections as any[]) ?? [])
       .find((connection) => connection.status === "accepted");
     if (acceptedConnection) {
-      res.json({ ok: true, status: "accepted" });
+      res.json({ ok: true, status: "accepted", connectionId: acceptedConnection.id, created: false });
       return;
     }
 
-    let connectionId = (existingConnections as any[])?.[0]?.id as string | undefined;
+    const latestConnection = ((existingConnections as any[]) ?? [])[0] as
+      | { id: string; status: string }
+      | undefined;
+    if (latestConnection?.status === "pending") {
+      res.json({ ok: true, status: "pending", connectionId: latestConnection.id, created: false });
+      return;
+    }
+
+    let connectionId = latestConnection?.id;
     if (connectionId) {
       const { error: restoreError } = await supabaseAdmin
         .from("connections")
@@ -138,10 +146,10 @@ router.post("/social/connect/:targetId", async (req, res): Promise<void> => {
       actor_id: currentUserId,
       type: "connection",
       message: "enviou um pedido de conexão",
-      metadata: { connection_id: connectionId },
+      metadata: { connection_id: connectionId, connection_event: "request" },
     });
 
-    res.json({ ok: true, status: "pending", connectionId });
+    res.json({ ok: true, status: "pending", connectionId, created: true });
   } catch (err) {
     res.status(500).json({ error: "Failed to send connection request" });
   }

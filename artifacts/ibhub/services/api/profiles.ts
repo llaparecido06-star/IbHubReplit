@@ -268,12 +268,16 @@ export async function sendConnectionRequest(targetId: string, currentUserId: str
     const { data: { session } } = await getSessionSafe();
     const token = session?.access_token;
     if (!token || !API_URL) return;
-    await guardedFetch(`${API_URL}/social/connect/${targetId}`, {
+    const res = await guardedFetch(`${API_URL}/social/connect/${targetId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({}),
     });
-    void _dispatchPush("/push/connection", { targetId });
+    if (!res.ok) return;
+    const result = await res.json() as { created?: boolean; status?: string };
+    if (result.created && result.status === "pending") {
+      void _dispatchPush("/push/connection", { targetId });
+    }
   } catch (e) {
     console.error("sendConnectionRequest:", e);
   }

@@ -1878,6 +1878,7 @@ export const frPages: Record<string, string> = {
   notifs_type_follow:         "a commencé à vous suivre",
   notifs_type_company_follow: "a commencé à suivre votre entreprise",
   notifs_type_connection:     "vous a envoyé une demande de connexion",
+  notifs_type_connection_accepted: "a accepté votre demande de connexion",
   notifs_type_mention:        "vous a mentionné",
   notifs_type_group_request:  "a demandé à rejoindre votre groupe",
   notifs_type_group_approved: "a approuvé votre demande de groupe",

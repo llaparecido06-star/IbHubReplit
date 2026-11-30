@@ -1042,21 +1042,19 @@ export async function removeWebConnection(targetId: string, currentUserId: strin
 
 export async function sendWebConnectionRequest(targetId: string, currentUserId: string): Promise<void> {
   try {
-    await supabase.from("connections").upsert(
-      { requester_id: currentUserId, receiver_id: targetId, status: "pending" },
-      { onConflict: "requester_id,receiver_id" },
-    );
-    await supabase.from("follows").upsert(
-      { follower_id: currentUserId, following_id: targetId },
-      { onConflict: "follower_id,following_id" },
-    );
-    // Notify the receiver so it shows in their notification bell
-    await supabase.from("notifications").insert({
-      user_id:  targetId,
-      actor_id: currentUserId,
-      type:     "connection",
-      message:  "enviou um pedido de conexão",
+    const session = await getCachedSession();
+    if (!session?.access_token || session.user?.id !== currentUserId) return;
+    const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
+      ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
+    const res = await fetch(`${apiBase}/social/connect/${encodeURIComponent(targetId)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({}),
     });
+    if (!res.ok) console.warn("sendWebConnectionRequest: API returned", res.status);
   } catch (e) {
     console.warn("sendWebConnectionRequest:", e);
   }
@@ -3815,6 +3813,7 @@ export interface WebNotification {
   actor?: { id: string; full_name: string; avatar_url?: string | null } | null;
   connection_id?: string | null;
   connection_status?: "pending" | "accepted" | "rejected" | null;
+  connection_event?: "request" | "accepted" | null;
   /** Set when the referenced post is a wine review; the notifications page
    *  uses this to show "curtiu sua avaliação do <wine>" instead of the
    *  generic "publicação" wording. */
@@ -3837,7 +3836,7 @@ export async function fetchWebNotifications(
   try {
     let query = supabase
       .from("notifications")
-      .select("id, user_id, actor_id, type, post_id, comment_id, message, read, created_at, target_company_id")
+      .select("id, user_id, actor_id, type, post_id, comment_id, message, read, created_at, target_company_id, metadata")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(60);
@@ -3853,15 +3852,42 @@ export async function fetchWebNotifications(
 
     const actorIds = [...new Set((data as any[]).filter(n => n.actor_id).map((n: any) => n.actor_id as string))];
     const postIds  = [...new Set((data as any[]).filter(n => n.post_id).map((n: any) => n.post_id as string))];
+    const connectionActorIds = [...new Set((data as any[])
+      .filter(n => n.type === "connection" && n.actor_id)
+      .map(n => n.actor_id as string))];
 
     let actorMap: Map<string, { id: string; full_name: string; avatar_url?: string | null }> = new Map();
     const wineNameMap = new Map<string, string>();
+    const incomingConnections = new Map<string, { id: string; status: string }>();
+    const outgoingConnections = new Map<string, { id: string; status: string }>();
 
     const tasks: Promise<void>[] = [];
     if (actorIds.length > 0) {
       tasks.push((async () => {
         const { data: actors } = await supabase.from("profiles").select("id, full_name, avatar_url").in("id", actorIds);
         if (actors) for (const a of actors as any[]) actorMap.set(a.id, a);
+      })());
+    }
+    if (connectionActorIds.length > 0) {
+      tasks.push((async () => {
+        const [incoming, outgoing] = await Promise.all([
+          supabase.from("connections").select("id, requester_id, receiver_id, status")
+            .eq("receiver_id", userId).in("requester_id", connectionActorIds),
+          supabase.from("connections").select("id, requester_id, receiver_id, status")
+            .eq("requester_id", userId).in("receiver_id", connectionActorIds),
+        ]);
+        for (const row of (incoming.data ?? []) as Array<{ id: string; requester_id: string; status: string }>) {
+          const previous = incomingConnections.get(row.requester_id);
+          if (!previous || (previous.status !== "accepted" && row.status === "accepted")) {
+            incomingConnections.set(row.requester_id, { id: row.id, status: row.status });
+          }
+        }
+        for (const row of (outgoing.data ?? []) as Array<{ id: string; receiver_id: string; status: string }>) {
+          const previous = outgoingConnections.get(row.receiver_id);
+          if (!previous || (previous.status !== "accepted" && row.status === "accepted")) {
+            outgoingConnections.set(row.receiver_id, { id: row.id, status: row.status });
+          }
+        }
       })());
     }
     if (postIds.length > 0) {
@@ -3879,11 +3905,49 @@ export async function fetchWebNotifications(
     }
     await Promise.all(tasks);
 
-    return (data as any[]).map(n => ({
-      ...n,
-      actor: n.actor_id ? (actorMap.get(n.actor_id) ?? null) : null,
-      wine_name: n.post_id ? (wineNameMap.get(n.post_id) ?? null) : null,
-    })) as WebNotification[];
+    const mapped: WebNotification[] = (data as any[]).map(n => {
+      const notif: WebNotification = {
+        ...n,
+        actor: n.actor_id ? (actorMap.get(n.actor_id) ?? null) : null,
+        wine_name: n.post_id ? (wineNameMap.get(n.post_id) ?? null) : null,
+      };
+      if (n.type !== "connection" || !n.actor_id) return notif;
+
+      const marker = n.metadata?.connection_event;
+      const acceptedMessage = typeof n.message === "string"
+        && /aceitou (sua|seu) (solicitação|pedido) de conexão/i.test(n.message);
+      const isAcceptedEvent = marker === "accepted" || acceptedMessage
+        || (marker !== "request" && !incomingConnections.has(n.actor_id) && outgoingConnections.has(n.actor_id));
+      const relatedConnection = isAcceptedEvent
+        ? outgoingConnections.get(n.actor_id)
+        : incomingConnections.get(n.actor_id);
+      return {
+        ...notif,
+        connection_event: isAcceptedEvent ? "accepted" as const : "request" as const,
+        connection_id: (typeof n.metadata?.connection_id === "string" ? n.metadata.connection_id : null)
+          ?? relatedConnection?.id
+          ?? null,
+        connection_status: (relatedConnection?.status as WebNotification["connection_status"]) ?? (isAcceptedEvent ? "accepted" : null),
+      };
+    });
+
+    // Older installations stored both the connection alert and the follow
+    // alert for the automatic follow performed as part of the same action.
+    // Hide only near-simultaneous follow events from that same actor.
+    const connectionTimes = new Map<string, number[]>();
+    for (const n of mapped) {
+      if (n.type !== "connection" || !n.actor_id) continue;
+      const times = connectionTimes.get(n.actor_id) ?? [];
+      times.push(Date.parse(n.created_at));
+      connectionTimes.set(n.actor_id, times);
+    }
+    return mapped.filter(n => {
+      if (n.type !== "follow" || !n.actor_id) return true;
+      const followTime = Date.parse(n.created_at);
+      return !(connectionTimes.get(n.actor_id) ?? []).some(connectionTime =>
+        Number.isFinite(followTime) && Number.isFinite(connectionTime) && Math.abs(followTime - connectionTime) <= 60_000,
+      );
+    });
   } catch (e) {
     console.warn("fetchWebNotifications:", e);
     return [];

@@ -792,6 +792,9 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
   };
 
   const buildDropdownNotifMessage = (notif: WebNotification, fallbackLabel: string): string => {
+    if (notif.type === "connection" && notif.connection_event === "accepted") {
+      return t("notif_connection_accepted", { defaultValue: "aceitou seu pedido de conexão" });
+    }
     const wine = notif.wine_name?.trim();
     if (wine) {
       const isCompany = !!notif.target_company_id;

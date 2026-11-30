@@ -75,7 +75,9 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
     comment_like:   t("notifs_type_comment_like",   { defaultValue: "curtiu seu comentário" }),
     follow:         t("notifs_type_follow",         { defaultValue: "começou a seguir você" }),
     company_follow: t("notifs_type_company_follow", { defaultValue: "começou a seguir sua empresa" }),
-    connection:     t("notifs_type_connection",     { defaultValue: "enviou pedido de conexão" }),
+    connection:     notif.connection_event === "accepted"
+      ? t("notifs_type_connection_accepted", { defaultValue: "aceitou seu pedido de conexão" })
+      : t("notifs_type_connection", { defaultValue: "enviou pedido de conexão" }),
     mention:        t("notifs_type_mention",        { defaultValue: "mencionou você" }),
     group_request:  t("notifs_type_group_request",  { defaultValue: "solicitou entrar no seu grupo" }),
     group_approved: t("notifs_type_group_approved", { defaultValue: "aprovou sua entrada no grupo" }),
@@ -87,8 +89,8 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
   const { Icon: NotifIcon, color: iconColor } = iconMeta;
   const typeLabel = typeLabels[notif.type] ?? t("notifs_type_default", { defaultValue: "nova notificação" });
 
-  const isPending  = notif.type === "connection" && notif.connection_status === "pending"  && notif.connection_id;
-  const isAccepted = notif.type === "connection" && notif.connection_status === "accepted";
+  const isPending  = notif.type === "connection" && notif.connection_event !== "accepted" && notif.connection_status === "pending" && notif.connection_id;
+  const isAccepted = notif.type === "connection" && notif.connection_event !== "accepted" && notif.connection_status === "accepted";
   const isRejected = notif.type === "connection" && notif.connection_status === "rejected";
   const isCorp = notif.type === "corporate_invitation";
   const actorName  = notif.actor?.full_name ?? t("notifs_someone");

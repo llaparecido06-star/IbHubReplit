@@ -1878,6 +1878,7 @@ export const enPages: Record<string, string> = {
   notifs_type_follow:         "started following you",
   notifs_type_company_follow: "started following your company",
   notifs_type_connection:     "sent you a connection request",
+  notifs_type_connection_accepted: "accepted your connection request",
   notifs_type_mention:        "mentioned you",
   notifs_type_group_request:  "requested to join your group",
   notifs_type_group_approved: "approved your group request",

@@ -2226,6 +2226,7 @@ const ptBR = {
     type_follow: "começou a seguir você",
     type_company_follow: "começou a seguir sua empresa",
     type_connection: "enviou pedido de conexão",
+    type_connection_accepted: "aceitou seu pedido de conexão",
     type_mention: "mencionou você",
     type_group_request: "solicitou entrar no seu grupo",
     type_poll_vote: "votou na sua enquete",

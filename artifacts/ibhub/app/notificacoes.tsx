@@ -30,6 +30,9 @@ function buildNotifMessage(
   fallbackLabel: string,
   t: (key: string, opts?: any) => string,
 ): string {
+  if (notif.type === "connection" && notif.connection_event === "accepted") {
+    return t("notifications_screen.type_connection_accepted");
+  }
   const wine = notif.wine_name?.trim();
   if (wine) {
     const isCompany = !!notif.target_company_id;
@@ -77,8 +80,8 @@ function NotifRow({
 
   const meta = TYPE_META[notif.type] ?? { icon: "bell", color: colors.gold, label: t("notifications_screen.type_default") };
   const isCorp = (notif.type as string) === "corporate_invitation";
-  const isConnectionPending  = notif.type === "connection" && notif.connection_status === "pending"  && notif.connection_id;
-  const isConnectionAccepted = notif.type === "connection" && notif.connection_status === "accepted";
+  const isConnectionPending  = notif.type === "connection" && notif.connection_event !== "accepted" && notif.connection_status === "pending" && notif.connection_id;
+  const isConnectionAccepted = notif.type === "connection" && notif.connection_event !== "accepted" && notif.connection_status === "accepted";
   const isConnectionRejected = notif.type === "connection" && notif.connection_status === "rejected";
 
   return (

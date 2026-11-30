@@ -77,6 +77,7 @@ const fr: Record<keyof Translation, string> = {
   notif_started_following: "a commencé à vous suivre",
   notif_started_following_company: "a commencé à suivre votre entreprise",
   notif_connection_request: "a envoyé une demande de connexion",
+  notif_connection_accepted: "a accepté votre demande de connexion",
   notif_mentioned_you: "vous a mentionné",
   notif_group_join_request: "a demandé à rejoindre votre groupe",
   notif_group_join_approved: "a approuvé votre adhésion au groupe",

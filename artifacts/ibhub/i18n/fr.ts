@@ -2169,6 +2169,7 @@ const fr = {
     type_follow: "a commencé à vous suivre",
     type_company_follow: "a commencé à suivre votre entreprise",
     type_connection: "a envoyé une demande de connexion",
+    type_connection_accepted: "a accepté votre demande de connexion",
     type_mention: "vous a mentionné",
     type_group_request: "a demandé à rejoindre votre groupe",
     type_poll_vote: "a voté dans votre sondage",

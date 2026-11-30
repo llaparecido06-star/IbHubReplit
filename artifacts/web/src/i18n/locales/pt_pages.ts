@@ -1929,6 +1929,7 @@ export const ptPages: Record<string, string> = {
   notifs_type_follow:         "começou a seguir você",
   notifs_type_company_follow: "começou a seguir sua empresa",
   notifs_type_connection:     "enviou pedido de conexão",
+  notifs_type_connection_accepted: "aceitou seu pedido de conexão",
   notifs_type_mention:        "mencionou você",
   notifs_type_group_request:  "solicitou entrar no seu grupo",
   notifs_type_group_approved: "aprovou sua entrada no grupo",
