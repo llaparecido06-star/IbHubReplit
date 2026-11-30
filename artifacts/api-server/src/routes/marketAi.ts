@@ -38,7 +38,8 @@ import { RETAIL_NEW_DIMENSIONS, retailDimensionText, retailDimensionCoverage, re
 import { RetailConfirmationNeeded, newRetailConfirmation, parseRetailConfirmation,
   formatRetailConfirmation, retailConfirmationAction, retailConfirmationPolicyMatches, retailCommitConfirmation,
   type RetailConfirmation } from "../lib/marketAiRetailConfirmation.js";
-import { appendRetailLatestOffer, appendRetailYtdSourceOffers, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
+import { appendRetailLatestOffer, appendRetailYtdSourceOffers, isRetailLatestQuestion, isRetailHistoryQuestion, isRetailSourceEnabled,
+  retailSourceUnavailableMessage, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 import { isRetailRemainingQuestion, retailRemainingCalls, appendRetailRemainingOffer, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
 import { isRankingMoreQuestion, nextRankingPage, selectRankingPage, validRankingCursor } from "../lib/marketAiRankingPagination.js";
@@ -658,7 +659,9 @@ export function extractSuggestions(
       "Quais dimensões e filtros estão disponíveis nesta base?",
     ];
   }
-  const retailSuggestions = retailHistorySuggestions(text);
+  const retailSuggestions = retailHistorySuggestions(text).filter(suggestion =>
+    isRetailLatestQuestion(suggestion) ? isRetailSourceEnabled("monthly")
+      : isRetailHistoryQuestion(suggestion) ? isRetailSourceEnabled("consolidated") : true);
   const remainingSuggestions = retailRemainingSuggestions(text);
   if (remainingSuggestions.length) return [...remainingSuggestions, ...retailSuggestions];
   if (retailSuggestions.length) return retailSuggestions;
@@ -681,7 +684,9 @@ export function extractSuggestions(
   const fallback = tableName === "market_brasil_imports"
     ? brasilImportsFollowUpSuggestions(intent)
     : [];
-  return [...new Set([...executable, ...fallback])].slice(0, 3);
+  return [...new Set([...executable, ...fallback])].filter(suggestion =>
+    isRetailLatestQuestion(suggestion) ? isRetailSourceEnabled("monthly")
+      : isRetailHistoryQuestion(suggestion) ? isRetailSourceEnabled("consolidated") : true).slice(0, 3);
 }
 
 function prepareMarketAnswerSuggestions(
@@ -10606,6 +10611,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         return;
       }
       if (!approvedRetail && pendingRetailCatalog && !chosenCatalogQuestion) await saveRetailCatalogPending(null);
+      const requestedRetailSource = selectRetailTemporalSource(question, previousRetailPlan);
+      if (!isRetailSourceEnabled(requestedRetailSource.source)) {
+        if (pendingRetail) await writeRetailPending(null);
+        const answer = retailSourceUnavailableMessage(userLang);
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, answer);
+        res.json({ answer, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
       const segmentExplanation = explainRetailPriceSegment(question, userLang);
       if (segmentExplanation) {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -11087,7 +11102,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
     aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
-    if (retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
+    if (isRetailSourceEnabled("monthly") && retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
       && retailMonthlyContext.attempts.length > 0
       && retailMonthlyContext.attempts.every(attempt =>
         attempt.source === "market_brasil_retail" && attempt.status === "completed")) {
@@ -11105,7 +11120,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && retailToolArgs.length === 1 && retailToolArgs[0].tool === "search_retail_products") {
       aiAnswer = appendRetailRemainingOffer(aiAnswer, userLang);
     }
-    if (retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
+    if (isRetailSourceEnabled("monthly") && isRetailSourceEnabled("consolidated")
+      && retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
       && retailMonthlyContext.selection.source === "ytd") {
       aiAnswer = appendRetailYtdSourceOffers(aiAnswer, userLang);
     }

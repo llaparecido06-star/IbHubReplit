@@ -23,6 +23,23 @@ const locales: Record<string, HistoryLocale> = {
 };
 const norm = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toUpperCase().trim().replace(/\s+/g, " ");
+export type RetailDataSource = "monthly" | "ytd" | "consolidated";
+const defaultRetailSources = new Set<RetailDataSource>(["ytd"]);
+export function isRetailSourceEnabled(source: RetailDataSource, configured = process.env.MARKET_AI_RETAIL_ACTIVE_SOURCES): boolean {
+  if (configured == null || !configured.trim()) return defaultRetailSources.has(source);
+  return configured.split(",").map(value => value.trim().toLowerCase()).includes(source);
+}
+export function retailSourceUnavailableMessage(language: string): string {
+  const key = language.toLowerCase().split(/[-_]/)[0];
+  const messages: Record<string, string> = {
+    pt: "Por enquanto, somente a base Retail YTD acumulada de JAN–NOV está ativa em Brasil > Varejo. Não consultei outra base e nenhum crédito foi consumido. Reformule a pergunta para o período acumulado disponível.",
+    en: "For now, only the Retail YTD JAN–NOV cumulative dataset is active in Brazil > Retail. I did not query another source, and no credit was used. Please rephrase your question for the available cumulative period.",
+    es: "Por ahora, solo está activa la base Retail YTD acumulada de ENE–NOV en Brasil > Varejo. No consulté otra base y no se consumió ningún crédito. Reformula la pregunta para el período acumulado disponible.",
+    fr: "Pour le moment, seule la base cumulée Retail YTD de JAN–NOV est active dans Brésil > Varejo. Aucune autre source n’a été consultée et aucun crédit n’a été utilisé. Reformulez la question pour la période cumulée disponible.",
+    it: "Per ora, in Brasile > Retail è attiva solo la base cumulativa Retail YTD GEN–NOV. Non ho consultato altre fonti e non è stato utilizzato alcun credito. Riformula la domanda per il periodo cumulativo disponibile.",
+  };
+  return messages[key] ?? messages.pt;
+}
 const latestLocales: Record<string, HistoryLocale> = {
   pt: {
     question: "Consultar este mesmo recorte na última base mensal de preços disponível.",

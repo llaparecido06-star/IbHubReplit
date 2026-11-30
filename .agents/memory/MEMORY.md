@@ -84,7 +84,7 @@
 - [Instalação Python para arquivos avulsos](python-package-install-scaffold.md) — instalador pode falhar no Nix somente leitura e deixar arquivos/configuração novos; prefira stdlib para exportações únicas.
 - [Supabase CSV numeric locale](supabase-csv-locale-numbers.md) — importações numéricas exigem ponto decimal (`1194.42`), não o formato brasileiro (`1.194,42`).
 - [Retail CSV replacement loads](retail-csv-replacement-loads.md) — `market_brasil_retail.id` não é autogerado; insira com IDs explícitos antes de remover o recorte antigo.
-- [Periodicidade Retail](retail-update-cadence.md) — base mãe consolida 24 meses sem detalhe mensal; novos preços mensais começam em setembro; não inferir uma janela móvel do consolidado.
+- [Periodicidade Retail](retail-update-cadence.md) — Brasil > Varejo usa apenas Retail YTD por enquanto; mensal e consolidado ficam desativados até nova autorização.
 - [Cobertura cadastral Retail](retail-dimension-coverage.md) — geografia ausente não prova ausência de produtos; estilos agrupados variam entre fontes e não podem ser separados.
 - [IA de Mercado — períodos móveis](market-ai-rolling-periods.md) — qualquer quantidade explícita de meses deve ancorar no último mês disponível e ser preservada nos follow-ups.
 - [Auditoria de créditos por sessão](market-ai-session-credit-audit.md) — consumo por pesquisa exige vínculo explícito no log; históricos antigos sem vínculo nunca devem ser estimados.

@@ -93,3 +93,9 @@ Edições curtas de cor, quantidade, origem ou tamanho mantêm a competência j�
 **Why:** o usuário aprovou corrigir a edição que permanecia no consolidado e deixava o modelo reinterpretar o produto e seus filtros. O consolidado continua sendo o padrão sem pedido de atualização.
 
 **How to apply:** gere novo entendimento gratuito com nova identidade de confirmação antes de consultar ou cobrar. Exiba a competência disponível. Se o contrato daquela consulta autorizar fallback por ausência mensal, avise que o preço entregue é histórico; o clique de consulta mensal exclusiva continua sem substituição automática.
+
+Em 2026-11-30, o responsável definiu Retail YTD (JAN–NOV) como a única fonte ativa em Brasil > Varejo, por enquanto. As bases mensal e consolidada ficam desativadas, inclusive para pedidos manuais.
+
+**Why:** o responsável pediu que apenas a nova base apareça e seja consultada nessa área, sem sugestões que levem às fontes anteriores.
+
+**How to apply:** mantenha consultas mensais e históricas bloqueadas sem consumir crédito até que o responsável peça explicitamente para reativá-las.

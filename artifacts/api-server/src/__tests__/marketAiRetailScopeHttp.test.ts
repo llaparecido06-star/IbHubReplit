@@ -1240,6 +1240,7 @@ describe("Retail color HTTP regression and pre-delivery double check", () => {
 });
 
 beforeEach(() => {
+  process.env.MARKET_AI_RETAIL_ACTIVE_SOURCES = "ytd,monthly,consolidated";
   state.proposedCalls = null;
   state.monthlyRows = []; state.monthlyFail = false; state.ytdRows = null;
   state.filtros = {};
@@ -1710,8 +1711,9 @@ describe("Retail consolidated default and optional latest monthly prices", () =>
   });
 });
 
-describe("Retail YTD primary source and alternatives", () => {
-  it("answers from YTD by default and offers monthly and historical sources as separate searches", async () => {
+describe("Retail YTD-only source rollout", () => {
+  it("keeps YTD active, hides alternatives, and rejects direct requests without charging", async () => {
+    process.env.MARKET_AI_RETAIL_ACTIVE_SOURCES = "ytd";
     state.proposedTool = "search_retail_products";
     state.proposed = { marca: "ALFA" };
     state.rows = [row(1, "ALFA", 120)];
@@ -1719,27 +1721,27 @@ describe("Retail YTD primary source and alternatives", () => {
 
     const ytd = await ask("Quais os SKUs da ALFA?", {}, "default");
     expect(ytd.body.answer).toContain("Fonte: Retail YTD · JAN-NOV/2026");
-    expect(ytd.body.suggestions).toEqual([
-      "Consultar este mesmo recorte na última base mensal de preços disponível.",
-      "Consultar este mesmo recorte no consolidado dos últimos 24 meses.",
-    ]);
+    expect(ytd.body.suggestions).toEqual([]);
+    expect(ytd.body.answer).not.toContain("Explore também");
     expect(state.commits[0].p_execution_plan.execution.retail_data_policy.preferred).toBe("ytd");
     expect(state.queries.some(query => query.table === "market_ai_brasil_retail_ytd")).toBe(true);
     expect(state.queries.some(query => query.table === "market_ai_brasil_retail_mensal"
       || query.table === "market_brasil_retail")).toBe(false);
 
-    const monthly = await ask(ytd.body.suggestions[0]);
-    expect(monthly.body.answer).toContain("Retail mensal · 09/2026");
-    expect(monthly.body.answer).toContain("R$ 80,00");
-    expect(monthly.body.answer).not.toContain("R$ 120,00");
-    expect(state.commits[1].p_execution_plan.execution.retail_data_policy.preferred).toBe("monthly");
+    const monthly = await rawAsk("Quais os SKUs da ALFA na última base mensal?", {}, {}, "default");
+    expect(monthly.body.answer).toContain("somente a base Retail YTD");
+    expect(monthly.body.suggestions).toEqual([]);
 
-    const consolidated = await ask(ytd.body.suggestions[1]);
-    expect(consolidated.body.answer).toContain("consolidado de 24 meses");
-    expect(consolidated.body.answer).toContain("R$ 120,00");
-    expect(consolidated.body.answer).not.toContain("R$ 80,00");
-    expect(state.commits[2].p_execution_plan.execution.retail_data_policy.preferred).toBe("consolidated");
-    expect(state.credits).toBe(17);
+    const consolidated = await rawAsk("Quais os SKUs da ALFA no consolidado de 24 meses?", {}, {}, "default");
+    expect(consolidated.body.answer).toContain("somente a base Retail YTD");
+    expect(consolidated.body.suggestions).toEqual([]);
+    expect(state.queries.some(query => query.table === "market_ai_brasil_retail_mensal"
+      || query.table === "market_brasil_retail")).toBe(false);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19);
+
+    const legacyAnswer = "Resultado\n💡 Explore também:\n- Consultar este mesmo recorte na última base mensal de preços disponível.\n- Consultar este mesmo recorte no consolidado dos últimos 24 meses.";
+    expect(extractSuggestions(legacyAnswer, "market_brasil_retail")).toEqual([]);
   });
 });
 
