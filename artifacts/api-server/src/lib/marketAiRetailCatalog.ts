@@ -1,5 +1,5 @@
 import { retailDimensionText as norm } from "./marketAiRetailDimensions.js";
-import { RETAIL_MONTHLY_TABLE, type RetailPeriod } from "./marketAiRetailMonthly.js";
+import { RETAIL_MONTHLY_TABLE, RETAIL_YTD_TABLE, type RetailPeriod, type RetailYtdPeriod } from "./marketAiRetailMonthly.js";
 import { isRetailWineClassEdit, retailWineClassification } from "./marketAiRetailScope.js";
 import { retailAlcoholQuestion } from "./marketAiRetailAlcohol.js";
 
@@ -47,12 +47,15 @@ export function retailQuestionNeedsCatalog(question: string): boolean {
  * or failed read must never be treated as an empty/unique catalog. No prices,
  * descriptions, model calls, cross-period enrichment or source writes. */
 export async function readRetailCatalog(db: any, selection: {
-  source: "monthly" | "consolidated"; period: RetailPeriod | null;
+  source: "monthly" | "ytd" | "consolidated"; period: RetailPeriod | null; ytdPeriod?: RetailYtdPeriod | null;
 }, timeoutMs = 15_000): Promise<RetailCatalogEntry[]> {
   if (selection.source === "monthly" && !selection.period) return [];
+  if (selection.source === "ytd" && !selection.ytdPeriod) return [];
   const monthly = selection.source === "monthly";
-  const period = monthly ? `${selection.period!.year}-${selection.period!.month}` : "consolidated";
-  const sources = monthly ? ["MENSAL"] : ["SCANTECH", "VAREJO"];
+  const ytd = selection.source === "ytd";
+  const period = monthly ? `${selection.period!.year}-${selection.period!.month}`
+    : ytd ? `JAN-NOV/${selection.ytdPeriod!.year}` : "consolidated";
+  const sources = monthly ? ["MENSAL"] : ytd ? ["YTD"] : ["SCANTECH", "VAREJO"];
   const entries = new Map<string, RetailCatalogEntry>();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs); timer.unref();
@@ -61,17 +64,19 @@ export async function readRetailCatalog(db: any, selection: {
       for (let offset = 0; ; offset += 1000) {
         controller.signal.throwIfAborted();
         if (offset >= 100_000) throw new Error("retail_catalog_incomplete");
-        const projection = fields.map(field => `"${RETAIL_CATALOG_FIELDS[field][monthly ? "monthly" : "column"]}"`);
-        let query = db.from(monthly ? RETAIL_MONTHLY_TABLE : "market_brasil_retail")
-          .select([...projection, monthly ? '"Código Barras SKU"' : '"id","FONTE"'].join(","));
+        const projection = fields.map(field => `"${RETAIL_CATALOG_FIELDS[field][monthly || ytd ? "monthly" : "column"]}"`);
+        let query = db.from(monthly ? RETAIL_MONTHLY_TABLE : ytd ? RETAIL_YTD_TABLE : "market_brasil_retail")
+          .select([...projection, monthly || ytd ? '"Código Barras SKU"' : '"id","FONTE"'].join(","));
         query = monthly ? query.eq("ANO", selection.period!.year).in("MÊS", selection.period!.labels)
           .order("Código Barras SKU", { ascending: true })
-          : query.eq('"FONTE"', source).order("id", { ascending: true });
+          : ytd ? query.eq("ANO", selection.ytdPeriod!.year).eq("MÊS", selection.ytdPeriod!.label)
+            .eq("DATA", selection.ytdPeriod!.data).order("Código Barras SKU", { ascending: true })
+            : query.eq('"FONTE"', source).order("id", { ascending: true });
         const { data, error } = await query.range(offset, offset + 999).abortSignal(controller.signal);
         controller.signal.throwIfAborted();
         if (error || !Array.isArray(data)) throw new Error("retail_catalog_unavailable");
         for (const row of data) for (const field of fields) {
-          const value = String(row[RETAIL_CATALOG_FIELDS[field][monthly ? "monthly" : "column"]] ?? "").trim();
+          const value = String(row[RETAIL_CATALOG_FIELDS[field][monthly || ytd ? "monthly" : "column"]] ?? "").trim();
           if (missing(value)) continue;
           const entry = { field, value, source, period };
           entries.set(JSON.stringify(entry), entry);

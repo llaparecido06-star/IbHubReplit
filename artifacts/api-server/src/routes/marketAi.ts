@@ -2363,7 +2363,7 @@ ORDEM DE DECISÃO (siga exatamente):
 6. Comparação por país/tipo/tamanho/segmento → get_retail_stats com o group_by adequado
 7. Ranking explícito de rótulos/produtos mais vendidos → search_retail_products com order_by="value_desc", filtros pedidos e limite solicitado. Só use order_by="volume_desc" se o usuário mencionar explicitamente volume, garrafas, unidades ou quantidade. Apresente o ranking numerado, sem valores absolutos.
 8. Produto específico por nome → search_retail_products com descricao (texto livre), padrão value_desc. Quando o usuário pedir SKU/SKUs, use search_retail_products com os filtros pedidos, descrição completa e EAN; padrão volume_desc, do mais vendido em volume ao menos vendido. Não substitua por ranking de marcas. Pedido explícito de faturamento ou preço prevalece; nunca divulgue quantidades absolutas.
-9. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
+9. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato). Se o usuário colar um número de 8–14 dígitos, trate SEMPRE como codigo_barra.
 10. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
 11. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
 12. Estatística + lista de exemplos → pode chamar as duas em paralelo
@@ -3553,7 +3553,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
         properties: {
           ...retailDimensionToolProperties,
           descricao:    { type: "string", description: "Texto livre na descrição do produto" },
-          codigo_barra: { type: "string", description: "EAN / código de barras (8–13 dígitos)" },
+          codigo_barra: { type: "string", description: "EAN / código de barras exato (8–14 dígitos)" },
           marca:        { type: "string" },
           fabricante:   { type: "string", description: "Empresa/fabricante cadastrado pela fonte; não presumir que é produtor ou exportador." },
           categoria:    { type: "string", enum: ["VINHO", "ESPUMANTE", "CHAMPAGNE", "SIDRA", "FILTRADO", "FRISANTE"] },
@@ -6831,17 +6831,21 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>, a
   excludedDescriptionEans?: string[];
   excludedIdentityEans?: string[];
   excludedQualityReason?: string;
-  barcodeCoverage?: { candidate_rows: number; excluded_gtin14_rows: number };
+  barcodeCoverage?: { candidate_rows: number; excluded_gtin14_rows: number; excluded_invalid_identity_rows?: number };
 }> {
   // A GTIN-14 may identify a case, not a bottle. Product-list coverage may
   // exclude it, but never truncate it or admit its metrics under a 13-digit EAN.
-  const excludedGtin14 = allowMissingDescriptions && !args._retailMonthlyRows
+  const excludedGtin14 = allowMissingDescriptions && !args._retailMonthlyRows && !args._retailYtdRows
     ? selected.filter(row => /^\d{14}$/.test(retailEanKey(row["CODIGO BARRA"]))) : [];
-  const excludedRows = new Set(excludedGtin14);
-  const barcodeCoverage = { candidate_rows: selected.length, excluded_gtin14_rows: excludedGtin14.length };
+  const excludedInvalidIdentity = allowMissingDescriptions && args._retailYtdRows
+    ? selected.filter(row => retailEanKey(row["CODIGO BARRA"]) === "0") : [];
+  const excludedRows = new Set([...excludedGtin14, ...excludedInvalidIdentity]);
+  const barcodeCoverage = { candidate_rows: selected.length, excluded_gtin14_rows: excludedGtin14.length,
+    excluded_invalid_identity_rows: excludedInvalidIdentity.length };
   const candidates = selected.filter(row => !excludedRows.has(row));
   const keys = [...new Set(candidates.map(row => retailEanKey(row["CODIGO BARRA"])))];
-  if (keys.some(key => !(args._retailMonthlyRows ? /^\d{8,14}$/ : /^\d{8,13}$/).test(key))) {
+  if (keys.some(key => (args._retailMonthlyRows || args._retailYtdRows
+    ? !/^\d{8,14}$/.test(key) : !/^\d{8,13}$/.test(key)))) {
     return { rows: [], status: "quality_refusal", error: retailQualityFailure([{
       code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1,
     }]), barcodeCoverage };
@@ -6855,7 +6859,7 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>, a
     while (true) {
       args._retailSignal.throwIfAborted();
       const { data, error } = await retailReadQuery(supabaseAdmin, args)
-        .select("*").in('"CODIGO BARRA"', batch.map(Number))
+        .select("*").in('"CODIGO BARRA"', args._retailYtdRows ? batch : batch.map(Number))
         .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
         .order("id", { ascending: true }).range(offset, offset + PAGE - 1);
       if (error) return { rows: [], status: "technical_failure", error: toolFailureMsg("Falha ao validar identidade dos EANs Retail."), barcodeCoverage };
@@ -6904,7 +6908,7 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
   // different SKU and make the evidence look exact when it is not.
   if (args.codigo_barra != null) {
     const ean = String(args.codigo_barra).replace(/\D/g, "");
-    if (!(args._retailMonthlyRows ? /^\d{8,14}$/ : /^\d{8,13}$/).test(ean)) {
+    if (!(args._retailMonthlyRows || args._retailYtdRows ? /^\d{8,14}$/ : /^\d{8,13}$/).test(ean)) {
       return { status: "quality_refusal", reason: toolFailureMsg("EAN/código de barras inválido ou truncado para a fonte selecionada.") };
     }
     args.codigo_barra = ean;
@@ -6937,7 +6941,7 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
       const raw = String(args.codigo_barra).replace(/\D/g, "");
       const num = Number(raw);
       if (!isNaN(num) && raw.length >= 7) {
-        q = (q as any).eq('"CODIGO BARRA"', num);
+        q = (q as any).eq('"CODIGO BARRA"', args._retailYtdRows ? raw : num);
       } else if (raw.length > 0) {
         q = (q as any).filter('"CODIGO BARRA"::text', "ilike", `%${raw}%`);
       }
@@ -6982,9 +6986,12 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
   };
   if (evidence.error) return { status: evidence.status!, reason: evidence.error, ...exclusionEvidence };
   const emptyAfterEvidence = (): RetailSourceResult => evidence.excludedDescriptionEans?.length
-      || evidence.excludedIdentityEans?.length || evidence.barcodeCoverage?.excluded_gtin14_rows
+    || evidence.excludedIdentityEans?.length || evidence.barcodeCoverage?.excluded_gtin14_rows
+    || evidence.barcodeCoverage?.excluded_invalid_identity_rows
     ? { status: "quality_refusal", reason: evidence.excludedQualityReason
-      ?? "⚠️ FALHA NA CONSULTA. QUALIDADE DA FONTE RETAIL: só foram encontrados códigos de 14 dígitos sem validação da embalagem neste recorte. Nenhum produto foi confirmado e nenhum crédito será descontado.",
+      ?? (evidence.barcodeCoverage?.excluded_invalid_identity_rows
+        ? "⚠️ FALHA NA CONSULTA. QUALIDADE DA FONTE RETAIL: os registros encontrados não têm código de barras utilizável para confirmar os produtos. Nenhum produto foi confirmado e nenhum crédito será descontado."
+        : "⚠️ FALHA NA CONSULTA. QUALIDADE DA FONTE RETAIL: só foram encontrados códigos de 14 dígitos sem validação da embalagem neste recorte. Nenhum produto foi confirmado e nenhum crédito será descontado."),
       ...exclusionEvidence }
     : { status: "empty" };
   rows = evidence.rows.filter(row => (!args.tipo || matchesRetailWineType(row.TIPO, args.tipo)));
@@ -7052,7 +7059,7 @@ function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): 
       r["SEG PRECO RETAIL"] ? prettifySegmento(r["SEG PRECO RETAIL"]) : null,
       r["PAIS DE ORIGEM"],
       ...retailProductDimensionDetails(r),
-      r["CODIGO BARRA"] ? `${r.FONTE === "MENSAL" && ![8, 12, 13, 14].includes(String(r["CODIGO BARRA"]).length) ? "Código da fonte (comprimento não padrão)" : "EAN"} ${r["CODIGO BARRA"]}` : null,
+      r["CODIGO BARRA"] ? `${["MENSAL", "YTD"].includes(r.FONTE) && ![8, 12, 13, 14].includes(String(r["CODIGO BARRA"]).length) ? "Código da fonte (comprimento não padrão)" : "EAN"} ${r["CODIGO BARRA"]}` : null,
     ].filter(Boolean);
     const brand = isRetailRankableEntity(r["MARCA"]) ? `${String(r["MARCA"]).trim()} — ` : "";
     return `**${offset + index + 1}. ${brand}${String(r["DESCRICAO COMPLETA"]).trim()}**\n${details.join(" · ")}`;
@@ -10675,7 +10682,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       try {
         retailMonthlyContext = await createRetailMonthlyContext(supabaseAdmin, question, previousRetailPlan);
       } catch {
-        const unavailable = "⚠️ FALHA NA CONSULTA. A fonte mensal está indisponível ou seu período não pôde ser validado. Não substituí os dados atuais por preços históricos e nenhum crédito foi descontado.";
+        const selectedSource = selectRetailTemporalSource(question, previousRetailPlan).source;
+        const sourceLabel = selectedSource === "ytd" ? "Retail YTD"
+          : selectedSource === "monthly" ? "fonte mensal" : "fonte Retail";
+        const unavailable = `⚠️ FALHA NA CONSULTA. A ${sourceLabel} está indisponível ou seu período não pôde ser validado. Não substituí por outra base e nenhum crédito foi descontado.`;
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         await saveMessages(finalSessionId, question, unavailable);
         res.json({ answer: unavailable, suggestions: [], session_id: finalSessionId,
@@ -10708,8 +10718,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const catalog = retailMonthlyContext.selection.comparison
             ? (await Promise.all((await retailMonthlyContext.comparisonCatalogPeriods()).map(period =>
               readRetailCatalog(supabaseAdmin, { source: "monthly", period })))).flat()
-            : await readRetailCatalog(supabaseAdmin, { source: retailMonthlyContext.selection.source,
-              period: retailMonthlyContext.period });
+          : await readRetailCatalog(supabaseAdmin, { source: retailMonthlyContext.selection.source,
+              period: retailMonthlyContext.period,
+              ytdPeriod: retailMonthlyContext.selection.source === "ytd" ? retailMonthlyContext.ytdPeriod : null });
           retailCatalogResolution = resolveRetailCatalog(question, catalog, explicit,
             [recognized.pais_origem].filter(Boolean));
           if (retailMonthlyContext.selection.source === "monthly"
@@ -10738,7 +10749,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         retailMonthlyContext.close();
         const period = retailMonthlyContext.period;
         const temporalQuestion = `${question}; ${retailMonthlyContext.selection.source === "consolidated"
-          ? "base consolidada" : period ? `em ${String(period.month).padStart(2, "0")}/${period.year}` : "base mensal"}`;
+          ? "base consolidada" : retailMonthlyContext.selection.source === "ytd"
+          ? `fonte YTD JAN-NOV/${retailMonthlyContext.ytdPeriod?.year ?? retailMonthlyContext.selection.year ?? ""}`
+            : period ? `em ${String(period.month).padStart(2, "0")}/${period.year}` : "base mensal"}`;
         await saveRetailCatalogPending(retailCatalogResolution.choices.length
           ? { question: temporalQuestion, choices: retailCatalogResolution.choices,
             fallback: retailCatalogUsingFallback } : chosenCatalogQuestion ? pendingRetailCatalog : null);

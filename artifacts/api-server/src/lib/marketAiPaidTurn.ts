@@ -55,8 +55,10 @@ export function createMarketAiExecutionPlan(input: {
     intent: normalizeJson(input.intent ?? null),
     execution: normalizeJson(input.mode === "retail" && retailExecutionUsesProductSources(input.execution)
       ? { ...input.execution as object, product_source_policy: (input.execution as any)?.retail_data_policy
-        ? { ...RETAIL_PRODUCT_SOURCE_POLICY, sources: ["MENSAL", ...RETAIL_PRODUCT_SOURCE_POLICY.sources],
-          availability: "monthly_then_consolidated_on_empty", merge_periods: false }
+        ? (input.execution as any).retail_data_policy.preferred === "ytd"
+          ? { ...RETAIL_PRODUCT_SOURCE_POLICY, sources: ["YTD"], availability: "ytd_only", merge_periods: false }
+          : { ...RETAIL_PRODUCT_SOURCE_POLICY, sources: ["MENSAL", ...RETAIL_PRODUCT_SOURCE_POLICY.sources],
+            availability: "monthly_then_consolidated_on_empty", merge_periods: false }
         : RETAIL_PRODUCT_SOURCE_POLICY }
       : input.execution ?? null),
   };

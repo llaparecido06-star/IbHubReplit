@@ -103,6 +103,8 @@ export function formatRetailConfirmation(pending: RetailConfirmation, lang = "pt
   const comparisonPeriods = policy?.comparison_periods as Array<{ year: number; month: number }> | undefined;
   const source = comparisonPeriods?.length === 2
     ? `${t[3]} · ${comparisonPeriods.map(p => `${String(p.month).padStart(2, "0")}/${p.year}`).join(" → ")}`
+    : policy?.preferred === "ytd"
+    ? `YTD · JAN-NOV/${policy?.ytd_period?.year ?? policy?.requested_period?.year ?? "última disponível"}`
     : policy?.preferred === "monthly"
     ? `${t[3]} · ${selected ? `${String(selected.month).padStart(2, "0")}/${selected.year}` : t[4]}` : t[2];
   const dimension: Record<string, string> = { marca: "marcas", fabricante: "empresas", categoria: "categorias",

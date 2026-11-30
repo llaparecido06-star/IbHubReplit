@@ -167,6 +167,18 @@ describe("Retail catalog source and period boundaries", () => {
     expect(entries.every(entry => entry.source === "MENSAL" && entry.period === "2026-10")).toBe(true);
     expect(db.reads).toHaveLength(1);
   });
+  it("reads catalog values only from the requested YTD JAN-NOV snapshot", async () => {
+    const db = fixtureDb([
+      { ANO: 2026, "MÊS": "JAN-NOV", DATA: "2026-11-01", REGIAO: "YTD REGION", "Marca SKU": "YTD BRAND" },
+      { ANO: 2026, "MÊS": "OUTUBRO", DATA: "202610", DOC: "MONTHLY ONLY" },
+      { ANO: 2025, "MÊS": "JAN-NOV", DATA: "2025-11-01", UVA: "OLD YTD" },
+    ]);
+    const entries = await readRetailCatalog(db, { source: "ytd", period: null,
+      ytdPeriod: { year: 2026, label: "JAN-NOV", data: "2026-11-01" } });
+    expect(resolveRetailCatalog("SKUs de YTD Region", entries).filters).toEqual({ regiao: "YTD REGION" });
+    expect(entries.every(entry => entry.source === "YTD" && entry.period === "JAN-NOV/2026")).toBe(true);
+    expect(db.reads).toHaveLength(1);
+  });
   it("does not consult another period when the selected month is absent", async () => {
     const db = fixtureDb([]);
     expect(await readRetailCatalog(db, { source: "monthly", period: null })).toEqual([]);

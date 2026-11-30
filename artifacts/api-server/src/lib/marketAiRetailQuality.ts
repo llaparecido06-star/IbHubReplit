@@ -54,7 +54,7 @@ export function inspectRetailEanQuality(rows: RetailRow[]) {
   const issues: RetailQualityIssue[] = [];
   for (const row of rows) {
     const ean = retailEanKey(row["CODIGO BARRA"]);
-    if (!(row.FONTE === "MENSAL" ? /^\d{8,14}$/ : /^\d{8,13}$/).test(ean)) {
+    if ((row.FONTE === "MENSAL" || row.FONTE === "YTD" ? !/^\d{8,14}$/.test(ean) : !/^\d{8,13}$/.test(ean))) {
       issues.push({ code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1 });
       continue;
     }

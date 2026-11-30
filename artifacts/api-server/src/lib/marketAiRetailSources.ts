@@ -23,7 +23,7 @@ export function retailExecutionUsesProductSources(execution: unknown): boolean {
   );
 }
 
-export type RetailSource = typeof RETAIL_PRODUCT_SOURCE_POLICY.sources[number] | "MENSAL";
+export type RetailSource = typeof RETAIL_PRODUCT_SOURCE_POLICY.sources[number] | "MENSAL" | "YTD";
 export type RetailSourceAttempt = {
   source: RetailSource;
   label: string;
@@ -32,7 +32,7 @@ export type RetailSourceAttempt = {
   result_eans: string[];
   excluded_description_eans?: string[];
   excluded_identity_eans?: string[];
-  barcode_coverage?: { candidate_rows: number; excluded_gtin14_rows: number };
+  barcode_coverage?: { candidate_rows: number; excluded_gtin14_rows: number; excluded_invalid_identity_rows?: number };
 };
 
 type RetailExclusionEvidence = Pick<RetailSourceAttempt, "excluded_description_eans" | "excluded_identity_eans" | "barcode_coverage">;
@@ -54,9 +54,10 @@ export async function queryIndependentRetailSources(
   timeoutMs = 30_000,
 ): Promise<string> {
   const monthly = Array.isArray(args._retailMonthlyRows);
-  const sources: readonly RetailSource[] = monthly ? ["MENSAL"] : RETAIL_PRODUCT_SOURCE_POLICY.sources;
+  const ytd = Array.isArray(args._retailYtdRows);
+  const sources: readonly RetailSource[] = monthly ? ["MENSAL"] : ytd ? ["YTD"] : RETAIL_PRODUCT_SOURCE_POLICY.sources;
   const results = await Promise.all(sources.map(async (source, index) => {
-    const label = monthly ? "Mensal" : `Conjunto ${index === 0 ? "A" : "B"}`;
+    const label = monthly ? "Mensal" : ytd ? "YTD JAN-NOV" : `Conjunto ${index === 0 ? "A" : "B"}`;
     // One deadline for the complete candidate + evidence scan of this source.
     const controller = new AbortController();
     const signal = controller.signal;
@@ -90,13 +91,16 @@ export async function queryIndependentRetailSources(
   const hasData = results.some(result => result.status === "data");
   if (!hasData && results.every(result => result.status === "empty")) return emptyMessage;
   const hasExclusions = (result: RetailSourceAttempt) => Boolean(result.excluded_description_eans?.length
-    || result.excluded_identity_eans?.length || result.barcode_coverage?.excluded_gtin14_rows);
+    || result.excluded_identity_eans?.length || result.barcode_coverage?.excluded_gtin14_rows
+    || result.barcode_coverage?.excluded_invalid_identity_rows);
   const limitedCoverage = results.filter(result => result.status !== "data" || hasExclusions(result)).map(result => {
     const codeCount = result.barcode_coverage?.excluded_gtin14_rows ?? 0;
+    const invalidIdentityCount = result.barcode_coverage?.excluded_invalid_identity_rows ?? 0;
     const identityCount = result.excluded_identity_eans?.length ?? 0;
     const details = [
       ...(result.barcode_coverage ? [`${result.barcode_coverage.candidate_rows} ${result.barcode_coverage.candidate_rows === 1 ? "registro candidato avaliado" : "registros candidatos avaliados"}`] : []),
       ...(codeCount ? [`${codeCount} ${codeCount === 1 ? "registro com código de 14 dígitos excluído" : "registros com códigos de 14 dígitos excluídos"} (possíveis GTIN-14; embalagem ainda não validada)`] : []),
+      ...(invalidIdentityCount ? [`${invalidIdentityCount} ${invalidIdentityCount === 1 ? "registro sem código de barras utilizável excluído" : "registros sem código de barras utilizável excluídos"}`] : []),
       ...(identityCount ? [`${identityCount} ${identityCount === 1 ? "identidade com cadastro ou descrição conflitante não foi incluída" : "identidades com cadastro ou descrição conflitante não foram incluídas"}`] : []),
     ];
     if (result.status === "data") {
@@ -121,7 +125,9 @@ export async function queryIndependentRetailSources(
     || hasExclusions(item));
   const warning = incomplete
     ? `**Resultado parcial. Cobertura limitada: não foi possível listar todos os SKUs/produtos deste recorte.** ${limitedCoverage}\n\n` : "";
-  return `${warning}${render(rows)}\n\n${monthly ? "Ranking exclusivo do mês selecionado, sem somar o consolidado histórico." : "Ranking único dos registros disponíveis, sem somar ou unificar registros de conjuntos diferentes."}${
+  return `${warning}${render(rows)}\n\n${monthly ? "Ranking exclusivo do mês selecionado, sem somar o consolidado histórico."
+    : ytd ? "Ranking exclusivo da fonte acumulada JAN-NOV, sem somar outras bases."
+      : "Ranking único dos registros disponíveis, sem somar ou unificar registros de conjuntos diferentes."}${
     limitedCoverage && !incomplete ? ` Cobertura limitada. ${limitedCoverage}` : ""
   }`;
 }

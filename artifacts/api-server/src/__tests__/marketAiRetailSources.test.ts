@@ -49,6 +49,18 @@ describe("Retail independent source execution, single ranked presentation", () =
     expect(await queryIndependentRetailSources({}, async () => ({ status: "empty" }), "EMPTY", render)).toBe("EMPTY");
     expect(render).not.toHaveBeenCalled();
   });
+  it("runs YTD product searches only against YTD and labels the cumulative period", async () => {
+    const attempts: RetailSourceAttempt[] = [];
+    const query = vi.fn(async (args: Record<string, any>) => ({
+      status: "data" as const, rows: [{ FONTE: args._retailSource, price: 100 }],
+    }));
+    const result = await queryIndependentRetailSources({ _retailYtdRows: [{ FONTE: "YTD" }],
+      _retailSourceAttempts: attempts }, query, "EMPTY", rows => `R$ ${rows[0].price}`);
+    expect(query.mock.calls.map(([args]) => args._retailSource)).toEqual(["YTD"]);
+    expect(result).toContain("fonte acumulada JAN-NOV");
+    expect(result).not.toContain("consolidado");
+    expect(attempts.map(attempt => attempt.label)).toEqual(["YTD JAN-NOV"]);
+  });
   it("hashes the actual single-ranking policy only for Retail, without weakening other modes", () => {
     const plan = createMarketAiExecutionPlan({ tableName: "market_brasil_retail", mode: "retail",
       question: "Top produtos por volume", execution: { required_blocks: ["1:search_retail_products"], tool_args: [{ tool: "search_retail_products" }] } });
@@ -59,5 +71,15 @@ describe("Retail independent source execution, single ranked presentation", () =
     expect(createMarketAiExecutionPlan({ tableName: "market_brasil_retail", mode: "retail", question: "marcas",
       execution: { required_blocks: ["1:get_retail_stats"], tool_args: [{ tool: "get_retail_stats", group_by: "marca" }] } })
       .canonical_payload).not.toContain("product_source_policy");
+  });
+  it("binds a YTD product plan to the YTD-only source policy", () => {
+    const plan = createMarketAiExecutionPlan({ tableName: "market_brasil_retail", mode: "retail",
+      question: "SKUs no acumulado YTD", execution: {
+        retail_data_policy: { preferred: "ytd" },
+        required_blocks: ["1:search_retail_products"], tool_args: [{ tool: "search_retail_products" }],
+      } });
+    expect(plan.execution).toMatchObject({
+      product_source_policy: { sources: ["YTD"], availability: "ytd_only", merge_periods: false },
+    });
   });
 });
