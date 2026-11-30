@@ -63,7 +63,7 @@ vi.mock("../lib/supabase.js", () => ({
         },
         then: (resolve: (result: unknown) => unknown) => {
           state.queries.push(query);
-          let rows = operation === "select" && table === "market_ai_brasil_retail_mensal" ? state.monthlyRows
+          let rows: Array<Record<string, any>> = operation === "select" && table === "market_ai_brasil_retail_mensal" ? state.monthlyRows
             : operation === "select" && table === "market_ai_brasil_retail_ytd" ? ytdFixtureRows()
             : operation === "select" && table === "market_brasil_retail" ? state.rows
             : operation === "select" && table === "market_ai_messages" ? state.messages : [];
@@ -161,7 +161,7 @@ vi.mock("openai", () => ({
 }));
 
 import marketAiRouter, { extractSuggestions, finalizeRetailToolCall } from "../routes/marketAi.js";
-import { isRetailLatestQuestion } from "../lib/marketAiRetailHistory.js";
+import { isRetailHistoryQuestion, isRetailLatestQuestion } from "../lib/marketAiRetailHistory.js";
 import { appendRetailRemainingOffer, isRetailRemainingQuestion, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
 import { selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
 import * as retailScope from "../lib/marketAiRetailScope.js";
@@ -172,9 +172,15 @@ const request = supertest(app);
 const rawAsk = (question: string, extraFilters = {}, receipt = {}, sourceForFixture: "consolidated" | "default" = "consolidated") => {
   state.phase = 0;
   const hasPreviousPlan = Boolean(state.filtros._lastMarketAiExecutionPlan
-    || state.filtros._pendingRetailConfirmation || state.filtros._marketAiValidationReceipts?.length);
-  const explicitSource = /\b(?:CONSOLIDAD[OA]|24\s*(?:MESES|MONTHS)|MENSAL|MONTHLY|YTD|JAN(?:EIRO)?[-/ ]NOV|ACUMULADO|ÚLTIM[OA]S? (?:PREÇOS|PRECIOS|PRECOS)|(?:PREÇO|PRICE|PRECIO|PRIX|PREZZO)S? (?:ATUAL|ATUAIS|CURRENT|LATEST)|ÚLTIMO MÊS|LAST MONTH|(?:20\d{2})-(?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])\/20\d{2})\b/i.test(question);
-  const fixtureQuestion = sourceForFixture === "consolidated" && !hasPreviousPlan && !explicitSource
+    || state.filtros._pendingRetailConfirmation || state.filtros._pendingRetailCatalog
+    || state.filtros._marketAiValidationReceipts?.length);
+  const sourceSelection = selectRetailTemporalSource(question);
+  const explicitYtd = /\b(?:YTD|YEAR TO DATE|ACUMULADO|JAN(?:EIRO)?\s*[-/]\s*NOV(?:EMBRO)?|JANEIRO A NOVEMBRO)\b/i.test(question);
+  const commandOrContinuation = isRetailHistoryQuestion(question) || isRetailLatestQuestion(question)
+    || isRetailRemainingQuestion(question)
+    || /^(?:CONFIRMAR|CANCELAR|ALTERAR PESQUISA|SIM\b|S[IÍ]\b|YES\b|OK\b|REGI[AÃ]O\b|MARCA:)/i.test(question.trim());
+  const fixtureQuestion = sourceForFixture === "consolidated" && !hasPreviousPlan && !commandOrContinuation
+    && sourceSelection.source === "ytd" && !explicitYtd
     ? `${question} na base consolidada de 24 meses` : question;
   return request.post("/market-ai/chat").send({
     session_id: state.sessionId, question: fixtureQuestion, lang: "pt",
@@ -291,14 +297,15 @@ describe("Retail mandatory question check", () => {
     state.proposed = { group_by: "marca", categoria: "ESPUMANTE", tipo: "VINHO OUTROS", tipo_espumante: "BRUT",
       marca: "ZERO ALCOOL", fino_mesa: "Mesa", pais_origem: "Franca", nac_imp: "Nacional",
       tam_garrafa: 1500, preco_min: 100, top_n: 15 };
-    const receipt = await rawAsk(`Quais as principais marcas de zero alcool${monthly ? " no ultimo mes" : ""}?`);
+    const receipt = await rawAsk(`Quais as principais marcas de zero alcool${monthly ? " no ultimo mes" : ""}?`,
+      {}, {}, monthly ? "consolidated" : "default");
     expect(receipt.body.pending_confirmation).toBe(true);
     expect(receipt.body.answer).toContain("sem álcool");
     const call = state.filtros._pendingRetailConfirmation.plan.execution.tool_args[0];
     expect(call).toEqual({ tool: "get_retail_stats", group_by: "marca", result_kind: "ranking",
       rank_by: "value", top_n: 15, sem_alcool: true });
     expect(state.filtros._pendingRetailConfirmation.plan.execution.retail_data_policy.preferred)
-      .toBe(monthly ? "monthly" : "consolidated");
+      .toBe(monthly ? "monthly" : "ytd");
     expect(state.phase).toBe(0); // No model can append an unsolicited filter.
     expect(call.sem_alcool).toBe(true);
     expect(call.tipo).toBeUndefined();
@@ -347,7 +354,7 @@ describe("Retail mandatory question check", () => {
       monthlyRow(1, "ZERO_DO_MES", 40, { "MÊS": "OUTUBRO", "TIPO ESPUMANTE": "ZERO ALCOOL" }),
       monthlyRow(2, "REGULAR_DO_MES", 40, { "MÊS": "OUTUBRO", "TIPO ESPUMANTE": "BRUT / EXTRA-BRUT" }),
     ];
-    const root = "Quais as principais marcas de zero alcool?";
+    const root = "Quais as principais marcas de zero alcool no ultimo mes?";
     const first = await rawAsk(root);
     const legacy = state.filtros._pendingRetailConfirmation;
     const originalCall = legacy.plan.execution.tool_args[0];
@@ -355,14 +362,14 @@ describe("Retail mandatory question check", () => {
     legacy.plan.execution.tool_args = split
       ? [{ ...bad, nac_imp: "Nacional" }, { ...bad, nac_imp: "Importado" }] : [bad];
     if (split) {
-      legacy.plan.question = "ulltimo mes somente sem alcool";
+      legacy.plan.question = "ultimo mes somente sem alcool";
       state.messages.push({ role: "user", content: "Alterar pesquisa" },
-        { role: "user", content: "ulltimo mes somente sem alcool" },
+        { role: "user", content: "ultimo mes somente sem alcool" },
         { role: "assistant", content: "legacy split check" });
     }
     state.proposedCalls = [{ tool: "get_retail_stats", args: { ...bad, nac_imp: "Nacional" } },
       { tool: "get_retail_stats", args: { ...bad, nac_imp: "Importado" } }];
-    const revised = await rawAsk("ulltimo mes somente sem alcool");
+    const revised = await rawAsk("ultimo mes somente sem alcool");
     expect(revised.body.pending_confirmation).toBe(true);
     expect(revised.body.answer).toContain("10/2026");
     expect(state.phase).toBe(0);
@@ -1825,10 +1832,10 @@ describe("Retail SKU inventory contract", () => {
     state.rows.push(row(24, "GARZON", 120, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000023,
       GARRAFAS: "999", "DESCRICAO COMPLETA": "GARZON ESTATE TANNAT B 750ML" }));
     const before = structuredClone(state.rows);
-    const response = await ask("Principais skus de garzon?");
+    const response = await ask("Principais skus de garzon na base consolidada dos últimos 24 meses?");
     // SKU lists start with the top 15; the remaining records are a separate follow-up.
     expect(response.body.answer).toContain("Exibindo 15 de 21 registros validados");
-    const all = await ask("Quais todos os SKUs da GARZON?");
+    const all = await ask("Quais todos os SKUs da GARZON na base consolidada dos últimos 24 meses?");
     expect(all.body.answer.match(/\*\*\d+\. /g)).toHaveLength(15);
     expect(all.body.answer).toContain("1. GARZON — GARZON ESTATE TANNAT B 750ML");
     expect(all.body.answer.match(/EAN 7890000000023/g)).toHaveLength(2);
@@ -2203,7 +2210,7 @@ describe("Retail real HTTP route with isolated database/provider fixtures", () =
     state.rows = bothSources();
     if (mode === "missing") state.missingEvidenceSources = ["VAREJO"];
     else state.truncatedSources = ["VAREJO"];
-    const response = await ask("Quais os produtos?");
+    const response = await ask("Quais os produtos na base consolidada dos últimos 24 meses?");
     expect(response.body.answer).toContain("VINHO TINTO ALFA");
     expect(response.body.answer).not.toMatch(/PACK BETA|FALHA NA CONSULTA|Nenhum crédito/);
     expect(response.body.answer).toContain("identificação inconclusiva");
@@ -2214,13 +2221,13 @@ describe("Retail real HTTP route with isolated database/provider fixtures", () =
     useProducts();
     state.rows = bothSources();
     state.rows[0]["DESCRICAO COMPLETA"] = null;
-    let response = await ask("Quais os produtos?");
+    let response = await ask("Quais os produtos na base consolidada dos últimos 24 meses?");
     expect(response.body.answer).toContain("PACK BETA");
     expect(response.body.answer).toContain("Conjunto A: identificação inconclusiva");
     expect(sourceEvidence()[0].status).toBe("quality_refusal");
     state.rows = bothSources();
     state.rows = state.rows.filter(row => row.FONTE === "VAREJO");
-    response = await ask("Quais os produtos?");
+    response = await ask("Quais os produtos na base consolidada dos últimos 24 meses?");
     expect(response.body.answer).toContain("Conjunto A: sem registros correspondentes");
     expect(sourceEvidence()[0].status).toBe("empty");
     expect(response.body.answer).not.toContain("falha técnica");
@@ -2297,7 +2304,7 @@ describe("Retail real HTTP route with isolated database/provider fixtures", () =
     state.rows = [row(1, "ALFA", 100), row(2, "BETA", 200),
       row(3, "ALFA", 300, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000001 }),
       row(4, "BETA", 400, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000002 })];
-    const response = await ask("Qual o preço médio do vinho ALFA e do vinho BETA?");
+    const response = await ask("Na base consolidada dos últimos 24 meses, qual o preço médio do vinho ALFA e do vinho BETA?");
     expect(response.body.answer).toContain("100.00");
     expect(response.body.answer).toContain("200.00");
     expect(response.body.answer).toContain("300.00");
