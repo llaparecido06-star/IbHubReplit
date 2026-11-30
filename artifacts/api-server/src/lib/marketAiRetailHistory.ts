@@ -45,6 +45,28 @@ const latestLocales: Record<string, HistoryLocale> = {
     note: "È possibile consultare lo stesso perimetro nella base mensile dei prezzi più recente disponibile. È una nuova ricerca: viene utilizzato un altro credito solo se vengono forniti dati.",
   },
 };
+const ytdOfferLocales: Record<string, { monthly: string; consolidated: string }> = {
+  pt: {
+    monthly: "Também é possível consultar este recorte na base mensal mais recente. É uma nova pesquisa: outro crédito só é consumido se houver entrega de dados.",
+    consolidated: "Também é possível consultar este recorte no consolidado histórico de 24 meses. É uma nova pesquisa: outro crédito só é consumido se houver entrega de dados.",
+  },
+  en: {
+    monthly: "You can also query this scope in the latest monthly dataset. This is a new search: another credit is used only if data is delivered.",
+    consolidated: "You can also query this scope in the 24-month historical consolidated dataset. This is a new search: another credit is used only if data is delivered.",
+  },
+  es: {
+    monthly: "También puedes consultar este recorte en la base mensual más reciente. Es una nueva consulta: se consume otro crédito solo si se entregan datos.",
+    consolidated: "También puedes consultar este recorte en el consolidado histórico de 24 meses. Es una nueva consulta: se consume otro crédito solo si se entregan datos.",
+  },
+  fr: {
+    monthly: "Vous pouvez aussi consulter ce périmètre dans la source mensuelle la plus récente. Cette nouvelle recherche ne consomme un autre crédit que si des données sont fournies.",
+    consolidated: "Vous pouvez aussi consulter ce périmètre dans le consolidé historique des 24 mois. Cette nouvelle recherche ne consomme un autre crédit que si des données sont fournies.",
+  },
+  it: {
+    monthly: "Puoi anche consultare questo perimetro nella fonte mensile più recente. È una nuova ricerca: viene utilizzato un altro credito solo se vengono forniti dati.",
+    consolidated: "Puoi anche consultare questo perimetro nel consolidato storico di 24 mesi. È una nuova ricerca: viene utilizzato un altro credito solo se vengono forniti dati.",
+  },
+};
 export function isRetailLatestQuestion(question: string): boolean {
   return Object.values(latestLocales).some(value => norm(value.question) === norm(question));
 }
@@ -57,6 +79,14 @@ export function isRetailHistoryQuestion(question: string): boolean {
 export function appendRetailHistoryOffer(answer: string, language: string): string {
   return appendOffer(answer, language, locales);
 }
+export function appendRetailYtdSourceOffers(answer: string, language: string): string {
+  const key = language.toLowerCase().split(/[-_]/)[0];
+  const messages = ytdOfferLocales[key] ?? ytdOfferLocales.pt;
+  const monthly = latestLocales[key] ?? latestLocales.pt;
+  const consolidated = locales[key] ?? locales.pt;
+  const label = ({pt:"também",en:"also",es:"también",fr:"aussi",it:"anche"} as Record<string,string>)[key] ?? "também";
+  return `${answer}\n\n${messages.monthly}\n\n${messages.consolidated}\n\n💡 Explore ${label}:\n- ${monthly.question}\n- ${consolidated.question}`;
+}
 function appendOffer(answer: string, language: string, choices: Record<string, HistoryLocale>): string {
   const key = language.toLowerCase().split(/[-_]/)[0];
   const locale = choices[key] ?? choices.pt;
@@ -67,6 +97,14 @@ function appendOffer(answer: string, language: string, choices: Record<string, H
 }
 /** Reconstruct the same chip from persisted answers without another provider call. */
 export function retailHistorySuggestions(answer: string): string[] {
+  const ytdLocales = Object.values(ytdOfferLocales);
+  if (ytdLocales.some(locale => answer.includes(locale.monthly))
+    && ytdLocales.some(locale => answer.includes(locale.consolidated))) {
+    const key = Object.keys(ytdOfferLocales).find(locale =>
+      answer.includes(ytdOfferLocales[locale].monthly)
+      && answer.includes(ytdOfferLocales[locale].consolidated)) ?? "pt";
+    return [latestLocales[key].question, locales[key].question];
+  }
   if (answer.includes("Fonte: consolidado de 24 meses")) {
     return Object.values(latestLocales).filter(locale => answer.includes(locale.note)).map(locale => locale.question);
   }

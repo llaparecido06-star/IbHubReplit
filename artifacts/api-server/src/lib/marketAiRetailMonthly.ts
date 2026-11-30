@@ -94,7 +94,8 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
   return {
     source: consolidated ? "consolidated" : explicitYtd || inherited?.preferred === "ytd" ? "ytd"
       : explicitLatest || explicitMonthly || month || numeric || iso || years.length ? "monthly"
-      : inherited?.preferred === "monthly" ? "monthly" : "consolidated",
+      : inherited?.preferred === "monthly" ? "monthly"
+        : inherited?.preferred === "consolidated" ? "consolidated" : "ytd",
     year: numeric ? Number(numeric[2]) : iso ? Number(iso[1]) : years[0]
       ?? inherited?.ytd_period?.year ?? inherited?.period?.year,
     month: numeric ? Number(numeric[1]) : iso ? Number(iso[2]) : month || inherited?.period?.month || undefined,

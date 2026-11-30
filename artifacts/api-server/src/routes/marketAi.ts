@@ -38,7 +38,7 @@ import { RETAIL_NEW_DIMENSIONS, retailDimensionText, retailDimensionCoverage, re
 import { RetailConfirmationNeeded, newRetailConfirmation, parseRetailConfirmation,
   formatRetailConfirmation, retailConfirmationAction, retailConfirmationPolicyMatches, retailCommitConfirmation,
   type RetailConfirmation } from "../lib/marketAiRetailConfirmation.js";
-import { appendRetailLatestOffer, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
+import { appendRetailLatestOffer, appendRetailYtdSourceOffers, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 import { isRetailRemainingQuestion, retailRemainingCalls, appendRetailRemainingOffer, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
 import { isRankingMoreQuestion, nextRankingPage, selectRankingPage, validRankingCursor } from "../lib/marketAiRankingPagination.js";
@@ -11104,6 +11104,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
       && retailToolArgs.length === 1 && retailToolArgs[0].tool === "search_retail_products") {
       aiAnswer = appendRetailRemainingOffer(aiAnswer, userLang);
+    }
+    if (retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
+      && retailMonthlyContext.selection.source === "ytd") {
+      aiAnswer = appendRetailYtdSourceOffers(aiAnswer, userLang);
     }
 
     const retailTurn = createMarketAiPaidTurnArtifacts({

@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   failedSources: [] as string[], missingEvidenceSources: [] as string[], truncatedSources: [] as string[],
   rows: [] as Array<Record<string, any>>,
   monthlyRows: [] as Array<Record<string, any>>, monthlyFail: false,
+  ytdRows: null as null | Array<Record<string, any>>,
   messages: [] as Array<Record<string, any>>,
   commits: [] as Array<Record<string, any>>,
   queries: [] as Array<{ table: string; columns: string; eq: Record<string, unknown> }>,
@@ -63,9 +64,11 @@ vi.mock("../lib/supabase.js", () => ({
         then: (resolve: (result: unknown) => unknown) => {
           state.queries.push(query);
           let rows = operation === "select" && table === "market_ai_brasil_retail_mensal" ? state.monthlyRows
+            : operation === "select" && table === "market_ai_brasil_retail_ytd" ? ytdFixtureRows()
             : operation === "select" && table === "market_brasil_retail" ? state.rows
             : operation === "select" && table === "market_ai_messages" ? state.messages : [];
-          if (table === "market_brasil_retail" || table === "market_ai_brasil_retail_mensal") {
+          if (table === "market_brasil_retail" || table === "market_ai_brasil_retail_mensal"
+            || table === "market_ai_brasil_retail_ytd") {
             rows = rows.filter(row => Object.entries(query.eq).every(([key, value]) => Array.isArray(value)
               ? value.some(item => String(item) === String(row[key])) : String(row[key]) === String(value))
               && likes.every(([key, value]) => {
@@ -73,7 +76,7 @@ vi.mock("../lib/supabase.js", () => ({
                 return new RegExp(`^${escaped}$`, "i").test(String(row[key] ?? ""));
               }));
           }
-          if (table === "market_ai_brasil_retail_mensal") rows = [...rows].sort((a,b) => {
+          if (table === "market_ai_brasil_retail_mensal" || table === "market_ai_brasil_retail_ytd") rows = [...rows].sort((a,b) => {
             for (const [key,asc] of orders) {
               const cmp=String(a[key]).localeCompare(String(b[key]),"en",{numeric:true});
               if(cmp)return asc?cmp:-cmp;
@@ -166,17 +169,22 @@ const app = express();
 app.use(express.json());
 app.use(marketAiRouter);
 const request = supertest(app);
-const rawAsk = (question: string, extraFilters = {}, receipt = {}) => {
+const rawAsk = (question: string, extraFilters = {}, receipt = {}, sourceForFixture: "consolidated" | "default" = "consolidated") => {
   state.phase = 0;
+  const hasPreviousPlan = Boolean(state.filtros._lastMarketAiExecutionPlan
+    || state.filtros._pendingRetailConfirmation || state.filtros._marketAiValidationReceipts?.length);
+  const explicitSource = /\b(?:CONSOLIDAD[OA]|24\s*(?:MESES|MONTHS)|MENSAL|MONTHLY|YTD|JAN(?:EIRO)?[-/ ]NOV|ACUMULADO|ÚLTIM[OA]S? (?:PREÇOS|PRECIOS|PRECOS)|(?:PREÇO|PRICE|PRECIO|PRIX|PREZZO)S? (?:ATUAL|ATUAIS|CURRENT|LATEST)|ÚLTIMO MÊS|LAST MONTH|(?:20\d{2})-(?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])\/20\d{2})\b/i.test(question);
+  const fixtureQuestion = sourceForFixture === "consolidated" && !hasPreviousPlan && !explicitSource
+    ? `${question} na base consolidada de 24 meses` : question;
   return request.post("/market-ai/chat").send({
-    session_id: state.sessionId, question, lang: "pt",
+    session_id: state.sessionId, question: fixtureQuestion, lang: "pt",
     filtros: { pais: "Brasil", direcao: "retail", produtos: ["VINHOS"], ...extraFilters }, ...receipt,
   });
 };
 // Existing scope fixtures exercise the delivered answer, through the same
 // mandatory approval step. Confirmation-specific fixtures use rawAsk.
-const ask = async (question: string, extraFilters = {}) => {
-  const receipt = await rawAsk(question, extraFilters);
+const ask = async (question: string, extraFilters = {}, sourceForFixture: "consolidated" | "default" = "consolidated") => {
+  const receipt = await rawAsk(question, extraFilters, {}, sourceForFixture);
   return receipt.body.pending_confirmation
     ? rawAsk(receipt.body.suggestions[0], extraFilters,
       { turn_id: receipt.body.turn_id, plan_hash: receipt.body.plan_hash }) : receipt;
@@ -188,6 +196,26 @@ const row = (id: number, marca: string, price: number, extra: Record<string, any
   GARRAFAS: "100", "TAM. EMBALAGEM": "750", "FINO / MESA": "Vinho Fino",
   "NAC / IMP": "Nacional", "PAIS DE ORIGEM": "BRASIL", "SEG PRECO RETAIL": "J", ...extra,
 });
+function ytdFixtureRows() {
+  if (state.ytdRows) return state.ytdRows;
+  return state.rows.map((item, index) => {
+    const size = item["TAM. EMBALAGEM"], price = item["PRECO RETAIL"], bottles = item.GARRAFAS;
+    const litres = item["LITROS TOTAIS"] ?? (Number(bottles) * Number(size) / 1000);
+    return {
+      ANO: 2026, "MÊS": "JAN-NOV", DATA: "2026-11-01",
+      "Código Barras SKU": String(item["CODIGO BARRA"] ?? 7890000000000 + index + 1),
+      "Nome SKU": item["DESCRICAO COMPLETA"], "Marca SKU": item.MARCA, EMPRESA: item.FABRICANTE,
+      CATEGORIA: item.CATEGORIA, TIPO: item.TIPO, REGIAO: item.REGIAO, DOC: item.DOC, UVA: item.UVA,
+      "TIPO ESPUMANTE": item["TIPO ESPUMANTE"], FORMATO_EMBALAGEM: item["FORMATO EMBALAGEM"],
+      "NACIONAL / IMPORTADO": item["NAC / IMP"] === "Nacional" ? "NACIONAL" : "IMPORTADO",
+      ORIGEM: item["PAIS DE ORIGEM"], "FINO / MESA / SIDRA": item["FINO / MESA"],
+      "SEG PRECO RETAIL": item["SEG PRECO RETAIL"], "TAM. EMBALAGEM (ML)": size,
+      "PREÇO": price, GARRAFAS: bottles, LITROS: litres,
+      CX9L: item.CX9L ?? Number(litres) / 9,
+      FATURAMENTO: item["FATURAMENTO TOTAL"] ?? Number(price) * Number(bottles),
+    };
+  });
+}
 const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_args[0];
 
 const remainingQuestion = "Mostrar os demais SKUs deste mesmo recorte.";
@@ -1206,7 +1234,7 @@ describe("Retail color HTTP regression and pre-delivery double check", () => {
 
 beforeEach(() => {
   state.proposedCalls = null;
-  state.monthlyRows = []; state.monthlyFail = false;
+  state.monthlyRows = []; state.monthlyFail = false; state.ytdRows = null;
   state.filtros = {};
   state.credits = 20; state.phase = 0; state.sourceFail = false; state.commitFail = false;
   state.proposedTool = "get_retail_stats"; state.evidenceFail = false;
@@ -1672,6 +1700,39 @@ describe("Retail consolidated default and optional latest monthly prices", () =>
     expect(response.body.answer).toContain(code);
     expect(state.commits).toHaveLength(1);
     if(code.length===11)expect(response.body.answer).toContain("Código da fonte");
+  });
+});
+
+describe("Retail YTD primary source and alternatives", () => {
+  it("answers from YTD by default and offers monthly and historical sources as separate searches", async () => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { marca: "ALFA" };
+    state.rows = [row(1, "ALFA", 120)];
+    state.monthlyRows = [monthlyRow(1, "ALFA", 80)];
+
+    const ytd = await ask("Quais os SKUs da ALFA?", {}, "default");
+    expect(ytd.body.answer).toContain("Fonte: Retail YTD · JAN-NOV/2026");
+    expect(ytd.body.suggestions).toEqual([
+      "Consultar este mesmo recorte na última base mensal de preços disponível.",
+      "Consultar este mesmo recorte no consolidado dos últimos 24 meses.",
+    ]);
+    expect(state.commits[0].p_execution_plan.execution.retail_data_policy.preferred).toBe("ytd");
+    expect(state.queries.some(query => query.table === "market_ai_brasil_retail_ytd")).toBe(true);
+    expect(state.queries.some(query => query.table === "market_ai_brasil_retail_mensal"
+      || query.table === "market_brasil_retail")).toBe(false);
+
+    const monthly = await ask(ytd.body.suggestions[0]);
+    expect(monthly.body.answer).toContain("Retail mensal · 09/2026");
+    expect(monthly.body.answer).toContain("R$ 80,00");
+    expect(monthly.body.answer).not.toContain("R$ 120,00");
+    expect(state.commits[1].p_execution_plan.execution.retail_data_policy.preferred).toBe("monthly");
+
+    const consolidated = await ask(ytd.body.suggestions[1]);
+    expect(consolidated.body.answer).toContain("consolidado de 24 meses");
+    expect(consolidated.body.answer).toContain("R$ 120,00");
+    expect(consolidated.body.answer).not.toContain("R$ 80,00");
+    expect(state.commits[2].p_execution_plan.execution.retail_data_policy.preferred).toBe("consolidated");
+    expect(state.credits).toBe(17);
   });
 });
 

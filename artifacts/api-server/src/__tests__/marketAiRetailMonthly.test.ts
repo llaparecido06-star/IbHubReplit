@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { complementMonthlyMetadata, createRetailMonthlyContext, monthlyNumber, normalizeMonthlyRetailRows,
   normalizeRetailYtdRows, retailMonth, selectRetailTemporalSource, isRetailLatestPriceRevision } from "../lib/marketAiRetailMonthly.js";
 import { RetailRowQuery } from "../lib/retailRowQuery.js";
-import { appendRetailHistoryOffer, isRetailHistoryQuestion, appendRetailLatestOffer, isRetailLatestQuestion, retailHistoryCalls,
+import { appendRetailHistoryOffer, appendRetailYtdSourceOffers, isRetailHistoryQuestion, appendRetailLatestOffer, isRetailLatestQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 
 describe("Monthly Retail read model",()=>{
@@ -30,6 +30,16 @@ describe("Monthly Retail read model",()=>{
     expect(answer).toContain(`\n- ${suggestions[0]}`);
     expect(retailHistorySuggestions("**Fonte: consolidado de 24 meses.**")).toEqual([]);
   });
+  it.each(["pt","en","es","fr","it"])("offers the two other Retail sources after YTD results in %s",lang=>{
+    const answer=appendRetailYtdSourceOffers("**Fonte: Retail YTD · JAN-NOV/2026.**\nR$ 120,00",lang);
+    const suggestions=retailHistorySuggestions(answer);
+    expect(suggestions).toHaveLength(2);
+    expect(isRetailLatestQuestion(suggestions[0])).toBe(true);
+    expect(isRetailHistoryQuestion(suggestions[1])).toBe(true);
+    expect(answer).toContain(`\n- ${suggestions[0]}`);
+    expect(answer).toContain(`\n- ${suggestions[1]}`);
+    expect(answer).toContain("💡 Explore");
+  });
   it("copies only supported calls from the owned Retail plan without runtime source overrides",()=>{
     const original={mode:"retail",table_name:"market_brasil_retail",execution:{
       tool_args:[{tool:"search_retail_products",marca:"ALFA",order_by:"volume_desc",_retailMonthlyRows:["not replayable"]}]}};
@@ -41,9 +51,9 @@ describe("Monthly Retail read model",()=>{
   it.each([["SETEMBRO",9],["março",3],["09",9],["DEZEMBRO",12],["13",0]])("parses %s", (s,n)=>{
     expect(retailMonth(s)).toBe(n);
   });
-  it("defaults to consolidated and distinguishes monthly requests and explicit periods",()=>{
-    expect(selectRetailTemporalSource("Preço dos SKUs")).toMatchObject({source:"consolidated"});
-    expect(selectRetailTemporalSource("Quais SKUs da Garzon?")).toMatchObject({source:"consolidated"});
+  it("defaults to YTD and distinguishes explicit monthly and consolidated requests",()=>{
+    expect(selectRetailTemporalSource("Preço dos SKUs")).toMatchObject({source:"ytd"});
+    expect(selectRetailTemporalSource("Quais SKUs da Garzon?")).toMatchObject({source:"ytd"});
     expect(selectRetailTemporalSource("preços atuais")).toMatchObject({source:"monthly"});
     expect(selectRetailTemporalSource("consolidado de 24 meses")).toMatchObject({source:"consolidated",comparison:false});
     expect(selectRetailTemporalSource("principais marcas nos últimos 24 meses")).toMatchObject({source:"consolidated",comparison:false});
@@ -53,7 +63,7 @@ describe("Monthly Retail read model",()=>{
     expect(selectRetailTemporalSource("preços 2026-10")).toMatchObject({year:2026,month:10});
     expect(selectRetailTemporalSource("Compare setembro e outubro")).toMatchObject({comparison:true});
     expect(selectRetailTemporalSource("SKUs de Julio Bouchon safra 2023")).toMatchObject({
-      source:"consolidated",month:undefined,year:undefined,comparison:false,
+      source:"ytd",month:undefined,year:undefined,comparison:false,
     });
     expect(selectRetailTemporalSource("SKUs da marca Marco 2023")).toMatchObject({month:undefined,year:undefined});
   });
