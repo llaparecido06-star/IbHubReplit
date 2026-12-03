@@ -85,6 +85,7 @@
 - [Supabase CSV numeric locale](supabase-csv-locale-numbers.md) — importações numéricas exigem ponto decimal (`1194.42`), não o formato brasileiro (`1.194,42`).
 - [Retail CSV replacement loads](retail-csv-replacement-loads.md) — `market_brasil_retail.id` não é autogerado; insira com IDs explícitos antes de remover o recorte antigo.
 - [Periodicidade Retail](retail-update-cadence.md) — Brasil > Varejo usa apenas Retail YTD por enquanto; mensal e consolidado ficam desativados até nova autorização.
+- [Atualização das bases por país](country-trade-update-policy.md) — preservar 2024–2025, complementar 2026 sem duplicar meses, bloquear consultas anteriores a 2024 sem excluir registros.
 - [Cobertura cadastral Retail](retail-dimension-coverage.md) — geografia ausente não prova ausência de produtos; estilos agrupados variam entre fontes e não podem ser separados.
 - [IA de Mercado — períodos móveis](market-ai-rolling-periods.md) — qualquer quantidade explícita de meses deve ancorar no último mês disponível e ser preservada nos follow-ups.
 - [Auditoria de créditos por sessão](market-ai-session-credit-audit.md) — consumo por pesquisa exige vínculo explícito no log; históricos antigos sem vínculo nunca devem ser estimados.

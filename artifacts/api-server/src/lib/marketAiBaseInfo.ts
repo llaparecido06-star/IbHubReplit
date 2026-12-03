@@ -12,6 +12,10 @@
 import { createSupabaseClient as createClient } from "./supabase.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
+import {
+  COUNTRY_TRADE_MIN_YEAR,
+  isCountryTradePeriodRestricted,
+} from "./marketAiPeriodAvailability.js";
 
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
@@ -423,6 +427,11 @@ function buildUpdateLine(tableName: string, cov: BaseCoverage): string {
     return "**📅 Atualização:** espumantes cobrem os últimos 12 meses; as demais categorias cobrem os últimos 24 meses. A tabela não expõe mês e ano de referência.";
   }
 
+  if (isCountryTradePeriodRestricted(tableName) && cov.anoMax) {
+    const mesTxt = cov.ultimoMesNome ? `${cov.ultimoMesNome} de ${cov.anoMax}` : `${cov.anoMax}`;
+    return `**📅 Atualizada até:** ${mesTxt} (período consultável desde ${COUNTRY_TRADE_MIN_YEAR}).`;
+  }
+
   if (cov.anoMax) {
     const mesTxt = cov.ultimoMesNome ? `${cov.ultimoMesNome} de ${cov.anoMax}` : `${cov.anoMax}`;
     const inicio = cov.anoMin && cov.anoMin !== cov.anoMax ? ` (histórico desde ${cov.anoMin})` : "";
@@ -698,9 +707,15 @@ export function detectLangFromText(text: string): string {
 export function buildCoverageNote(tableName: string, cov: BaseCoverage): string {
   const p = BASE_PROFILE[tableName];
   const linhas: string[] = ["", "COBERTURA DA BASE (fatos verificados — NUNCA contradiga isto):"];
+  if (isCountryTradePeriodRestricted(tableName)) {
+    linhas.push(`• Período consultável: ${COUNTRY_TRADE_MIN_YEAR} em diante. Dados anteriores não estão disponíveis para resposta; não estime nem cite dados de 2014–2023.`);
+  }
   if (cov.anoMax) {
     const mesTxt = cov.ultimoMesNome ? `${cov.ultimoMesNome}/${cov.anoMax}` : String(cov.anoMax);
-    linhas.push(`• Dados carregados até ${mesTxt}${cov.anoMin ? ` (início: ${cov.anoMin})` : ""}. Se perguntarem por período posterior, diga claramente que a base ainda não tem esses dados — não estime.`);
+    const visibleMinYear = isCountryTradePeriodRestricted(tableName)
+      ? COUNTRY_TRADE_MIN_YEAR
+      : cov.anoMin;
+    linhas.push(`• Dados carregados até ${mesTxt}${visibleMinYear ? ` (início consultável: ${visibleMinYear})` : ""}. Se perguntarem por período posterior, diga claramente que a base ainda não tem esses dados — não estime.`);
     if (cov.ultimoMes) linhas.push(`• O último ano (${cov.anoMax}) é PARCIAL (até o mês ${cov.ultimoMes}); avise isso ao comparar anos.`);
   }
   if (p) {

@@ -81,6 +81,15 @@ import {
   normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
+import {
+  COUNTRY_TRADE_MIN_YEAR,
+  applyCountryTradePeriodToIntent,
+  constrainCountryTradePeriod,
+  countryTradePeriodUnavailable,
+  findUnavailableCountryTradeYears,
+  isCountryTradePeriodRestricted,
+  unavailableCountryTradePeriodMessage,
+} from "../lib/marketAiPeriodAvailability.js";
 import { isMarketBaseCapabilitiesQuestion, buildArgentinaExportCapabilitiesReply } from "../lib/marketAiCapabilities.js";
 import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion, type RecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
 import { enforceRequestedCommercialDimension, requestedAnswerLimitation, requestedCommercialDimension, requestedLabelDimension } from "../lib/marketAiRequestedAnswer.js";
@@ -11581,6 +11590,62 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
+    const rejectUnavailableCountryTradePeriod = async (): Promise<void> => {
+      const answer = unavailableCountryTradePeriodMessage(userLang);
+      if (session_id) {
+        try {
+          await clearPendingMarketIntentConfirmation(session_id, userId);
+          await clearPendingProgressiveMarketIntent(session_id, userId);
+        } catch (error) {
+          logger.warn({ error, sessionId: session_id }, "could not clear stale market AI intent after unavailable period request");
+        }
+      }
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      await saveMessages(finalSessionId, persistedQuestion, answer);
+      res.json({
+        answer,
+        suggestions: [],
+        session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+    };
+    if (isCountryTradePeriodRestricted(tableName)) {
+      const unavailableYears = findUnavailableCountryTradeYears(tableName, persistedQuestion);
+      if (unavailableYears.length) {
+        await rejectUnavailableCountryTradePeriod();
+        return;
+      }
+
+      const selectedPeriod = buildPeriodFilter(filtros);
+      const existingPeriodConfig = filtros.periodoConfig;
+      const comparisonYears = existingPeriodConfig?.comparar
+        ? [existingPeriodConfig.anoInicioB, existingPeriodConfig.anoFimB]
+        : [];
+      if (countryTradePeriodUnavailable(tableName, selectedPeriod, comparisonYears)) {
+        await rejectUnavailableCountryTradePeriod();
+        return;
+      }
+
+      const effectivePeriod = constrainCountryTradePeriod(tableName, selectedPeriod);
+      const periodStart = effectivePeriod.anoMin ?? COUNTRY_TRADE_MIN_YEAR;
+      const periodEnd = effectivePeriod.anoMax ?? null;
+      const wasClamped = selectedPeriod.anoMin != null && selectedPeriod.anoMin < COUNTRY_TRADE_MIN_YEAR;
+      const generatedLabel = periodEnd == null
+        ? `Desde ${periodStart}`
+        : periodStart === periodEnd ? String(periodStart) : `${periodStart}–${periodEnd}`;
+      filtros.periodoConfig = {
+        ...(existingPeriodConfig ?? {}),
+        label: wasClamped || !existingPeriodConfig?.label
+          ? generatedLabel
+          : existingPeriodConfig.label,
+        anoInicio: periodStart,
+        anoFim: periodEnd,
+        mesMin: effectivePeriod.mesMin ?? null,
+        mesMax: effectivePeriod.mesMax ?? null,
+        comparar: existingPeriodConfig?.comparar ?? false,
+      };
+    }
     const answerLimitation = requestedAnswerLimitation(persistedQuestion, tableName, userLang);
     if (answerLimitation) {
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -12062,6 +12127,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       : typeof headerPlanHash === "string" && /^[a-f0-9]{64}$/i.test(headerPlanHash)
         ? headerPlanHash
       : pendingConfirmation?.plan_hash ?? null;
+    if (isCountryTradePeriodRestricted(tableName) && confirmationAction === "confirm") {
+      const lastUserMessage = [...history].reverse().find(message =>
+        message.role === "user" && typeof message.content === "string",
+      );
+      const lastUserQuestion = typeof lastUserMessage?.content === "string"
+        ? lastUserMessage.content
+        : "";
+      const confirmationIntent = pendingConfirmation?.intent;
+      const confirmationQuestion = typeof pendingConfirmation?.question === "string"
+        ? pendingConfirmation.question
+        : lastUserQuestion;
+      if (findUnavailableCountryTradeYears(tableName, confirmationQuestion, confirmationIntent).length) {
+        await rejectUnavailableCountryTradePeriod();
+        return;
+      }
+    }
     if (session_id && requestedTurnId && requestedPlanHash) {
       const committed = await findCommittedMarketAiTurn({
         userId,
@@ -12828,6 +12909,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         question,
         tableName,
       );
+      if (findUnavailableCountryTradeYears(tableName, persistedQuestion, mergedIntent).length) {
+        await rejectUnavailableCountryTradePeriod();
+        return;
+      }
       if (
         tableName === "market_brasil_imports"
         && isGlobalEvolutionQuestion(question)
@@ -13046,6 +13131,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           && isBrasilImportsRollingYearQuestion(question)
           ? { ...validation.intent, rolling_months: getBrasilImportsRollingMonths(question) ?? 12 }
           : validation.intent;
+        if (isCountryTradePeriodRestricted(tableName)) {
+          validatedRankingIntent = applyCountryTradePeriodToIntent(
+            tableName,
+            validatedRankingIntent,
+            buildPeriodFilter(filtros),
+          );
+        }
         if (tableName === "market_brasil_imports") {
           validatedRankingIntent = preserveBrasilImportsFollowUpRankingMetrics(
             validatedRankingIntent,

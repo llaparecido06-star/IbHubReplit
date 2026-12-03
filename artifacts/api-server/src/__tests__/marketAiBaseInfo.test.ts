@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BASE_PROFILE,
   buildBaseIntro,
+  buildCoverageNote,
   extractIdeal360ReportReference,
 } from "../lib/marketAiBaseInfo.js";
 import { listPaisesComDirecoes, resolveTable } from "../lib/marketAiRouter.js";
@@ -86,7 +87,7 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(exportacao).toContain("• Produto: Tipo");
     expect(exportacao).toContain("• Métricas: FOB US$");
     expect(exportacao).toContain("Quais os principais destinos das exportações brasileiras?");
-    expect(exportacao).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
+    expect(exportacao).toContain("Atualizada até:** maio de 2026 (período consultável desde 2024)");
     expect(exportacao).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
     expect(global).toContain("**GLOBAL**");
     expect(global).toContain("mercado de importação Global. Fonte: Ideal.BI");
@@ -110,7 +111,13 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(argentina).toContain("• Geografia: país de destino");
     expect(argentina).toContain("**Modelo de Pergunta objetiva:**");
     expect(argentina).toContain("Quais os principais exportadores argentinos por market share?");
+    expect(argentina).toContain("período consultável desde 2024");
+    expect(argentina).not.toContain("histórico desde 2020");
     expect(argentina).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
+    const argentinaCoverage = buildCoverageNote("EXP_ARGENTINA", coberturaTemporal);
+    expect(argentinaCoverage).toContain("Dados anteriores não estão disponíveis para resposta");
+    expect(argentinaCoverage).toContain("(início consultável: 2024)");
+    expect(argentinaCoverage).not.toContain("(início consultável: 2020)");
 
     expect(colombia).toContain("mercado de importação de Colômbia. Fonte: Ideal.BI");
     expect(colombia).toContain("• Geografia: país de origem, país de procedência");
