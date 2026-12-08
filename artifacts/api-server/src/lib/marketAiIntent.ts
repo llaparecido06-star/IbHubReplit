@@ -66,6 +66,10 @@ export interface RawMarketQueryIntent {
   missing_fields?: Array<"analysis_type" | "dimension" | "period" | "metric" | "geography">;
 }
 
+export function marketAiRankingMaxLimit(tableName: string): number {
+  return tableName === "market_brasil_imports" ? 100 : 50;
+}
+
 /**
  * Combines a persisted conversational draft with the latest structured turn.
  * The latest turn replaces scalar choices and filters of the same dimension;
@@ -2121,7 +2125,7 @@ export function inferBrasilImportsMultipleDistributorRankingIntent(
   }
 
   const yearMatch = question.match(/\b(20\d{2})\b/);
-  const topMatch = normalized.match(/\btop\s*(\d{1,2})\b/);
+  const topMatch = normalized.match(/\btop\s*(\d{1,3})\b/);
   return {
     action: "ranking",
     dimension: "produtor",
@@ -2801,6 +2805,7 @@ export function inferBrasilImportsNamedImporterActivityIntent(
 function inferRankingListExpansionFollowUp(
   previous: ValidatedRankingIntent,
   question: string,
+  tableName: string,
 ): RawMarketQueryIntent | null {
   const normalized = question
     .normalize("NFD")
@@ -2811,11 +2816,12 @@ function inferRankingListExpansionFollowUp(
   const expansionCue = /\b(?:abrir\s+mais|mostrar\s+mais|ver\s+mais|aumentar\s+(?:a\s+)?lista|ampliar\s+(?:a\s+)?lista|lista\s+(?:das?\s+)?\d+\s+maiores?|top\s*\d+)\b/.test(normalized);
   if (!expansionCue) return null;
 
-  const requested = normalized.match(/\b(?:lista\s+(?:das?\s+)?|top\s*)(\d{1,2})\b/)?.[1]
-    ?? normalized.match(/\b(\d{1,2})\s+maiores?\b/)?.[1];
+  const maxLimit = marketAiRankingMaxLimit(tableName);
+  const requested = normalized.match(/\b(?:lista\s+(?:das?\s+)?|top\s*)(\d{1,3})\b/)?.[1]
+    ?? normalized.match(/\b(\d{1,3})\s+maiores?\b/)?.[1];
   const topN = requested
-    ? Math.min(Math.max(Number(requested), 1), 50)
-    : Math.min(Math.max(previous.top_n + 5, 15), 50);
+    ? Math.min(Math.max(Number(requested), 1), maxLimit)
+    : Math.min(Math.max(previous.top_n + 5, 15), maxLimit);
 
   return {
     action: "ranking",
@@ -3344,7 +3350,7 @@ export function mergeMarketQueryIntentWithPrevious(
     question,
     tableName,
   );
-  const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question);
+  const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question, tableName);
   const sameScopeDimensionFollowUp = inferBrasilImportsSameScopeDimensionFollowUp(
     previous,
     question,
@@ -5394,8 +5400,8 @@ export function inferBrasilImportsCompanyRankingIntent(question: string): RawMar
       ? "produtor"
       : "distribuidor";
   const requestedTop = Number(
-    normalized.match(/\btop\s*(\d{1,2})\b/)?.[1]
-      ?? normalized.match(/\b(\d{1,2})\s+(?:principais?|maiores?)\b/)?.[1],
+    normalized.match(/\btop\s*(\d{1,3})\b/)?.[1]
+      ?? normalized.match(/\b(\d{1,3})\s+(?:principais?|maiores?)\b/)?.[1],
   );
   const year = Number(normalized.match(/\b(20\d{2})\b/)?.[1]);
   const filters: MarketIntentFilter[] = [];
@@ -5586,10 +5592,10 @@ export function inferBrasilImportsMultipleRankingIntent(
     filters.push({ dim: "tipo", val: "TINTO" });
   }
   const isContinuation = Boolean(previous) || inferredContinuationQuestion(question);
-  const requestedTop = Number(normalized.match(/\b(?:top\s*)?(\d{1,2})\b/)?.[1])
-    || Number(normalized.match(/\b(\d{1,2})\s+maiores?\b/)?.[1]);
+  const requestedTop = Number(normalized.match(/\b(?:top\s*)?(\d{1,3})\b/)?.[1])
+    || Number(normalized.match(/\b(\d{1,3})\s+maiores?\b/)?.[1]);
   const topN = Number.isInteger(requestedTop) && requestedTop > 0
-    ? Math.min(requestedTop, 50)
+    ? Math.min(requestedTop, 100)
     : 15;
 
   return {
@@ -5900,7 +5906,7 @@ export function validateMarketQueryIntent(
       ano_fim: validInt(raw.ano_fim, 2000, 2100),
       mes,
       mes_fim: mesFim,
-      top_n: validInt(raw.top_n, 1, 50) ?? 15,
+      top_n: validInt(raw.top_n, 1, marketAiRankingMaxLimit(tableName)) ?? 15,
       preco_min_usd: precoMin,
       preco_max_usd: precoMax,
       unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,
@@ -6028,7 +6034,7 @@ export function parseStoredValidatedRankingIntent(
     || (candidate.rank_by !== "value" && candidate.rank_by !== "volume")
     || !Number.isInteger(candidate.top_n)
     || candidate.top_n! < 1
-    || candidate.top_n! > 50
+    || candidate.top_n! > marketAiRankingMaxLimit(tableName)
     || (candidate.rank_metrics != null && (
       !Array.isArray(candidate.rank_metrics)
       || candidate.rank_metrics.length === 0

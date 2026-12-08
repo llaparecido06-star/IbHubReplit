@@ -172,6 +172,7 @@ import {
   normalizeMarketProductSelection,
   normalizeMarketQuestionTypos,
   parseStoredValidatedRankingIntent,
+  marketAiRankingMaxLimit,
   normalizeBrasilImportsTypeFilterValue,
   shouldInheritValidatedScopeForTemporalQuery,
   validateMarketQueryIntent,
@@ -743,15 +744,19 @@ function buildPeriodFilter(filtros: SessionFiltros): { anoMin?: number; anoMax?:
   return {};
 }
 
-export function requestedRankingLimit(question: string | undefined, fallback: unknown): number {
+export function requestedRankingLimit(
+  question: string | undefined,
+  fallback: unknown,
+  maxLimit = 50,
+): number {
   const explicit = question?.match(
-    /\b(?:top\s*)?(\d{1,2})\s+(?:principais?\s+|maiores?\s+)?(?:produtores?|exportadores?|importadores?|distribuidores?|empresas?|marcas?|r[oó]tulos?|vinhos?|pa[ií]ses?|regi[oõ]es?|docs?|tipos?|uvas?)\b/i,
+    /\b(?:top\s*)?(\d{1,3})\s+(?:principais?\s+|maiores?\s+)?(?:produtores?|exportadores?|importadores?|distribuidores?|empresas?|marcas?|r[oó]tulos?|vinhos?|pa[ií]ses?|regi[oõ]es?|docs?|tipos?|uvas?)\b/i,
   )?.[1];
   const parsedFallback = Number(fallback);
   const value = explicit == null
     ? Number.isInteger(parsedFallback) && parsedFallback > 0 ? parsedFallback : 15
     : Number(explicit);
-  return Math.min(Math.max(Number.isInteger(value) && value > 0 ? value : 15, 1), 50);
+  return Math.min(Math.max(Number.isInteger(value) && value > 0 ? value : 15, 1), maxLimit);
 }
 
 export function preserveBrasilImportsFollowUpRankingMetrics(
@@ -1401,10 +1406,11 @@ export function inferBrasilImportsFourNamedBordeauxIntent(question: string): Raw
   };
 }
 
-/** The service supports only 50 rows per ranking: don't silently deliver 50 as 100. */
+/** Do not silently deliver a capped ranking as larger than this base supports. */
 export function inferBrasilImportsOversizedBordeauxRanking(question: string): string | null {
-  if (!/\branking\s+dos?\s+100\s+bordeaux\b/i.test(question)) return null;
-  return "O ranking desta base permite no máximo 50 posições por pesquisa. Você pediu 100; não vou apresentar 50 como se fossem 100. Posso mostrar o Top 50 de rótulos de Bordeaux importados no Brasil, mantendo o período informado. Nenhum crédito foi descontado.";
+  const requested = question.match(/\b(?:ranking\s+dos?\s+|top\s*)(\d{3,})\s+bordeaux\b/i)?.[1];
+  if (!requested || Number(requested) <= 100) return null;
+  return `Brasil > Importação permite no máximo 100 posições por pesquisa. Você pediu ${requested}; reformule para Top 100 ou menos. Nenhum crédito foi descontado.`;
 }
 
 export function inferBrasilImportsNamedWineAbsoluteRefusal(question: string): string | null {
@@ -3830,7 +3836,9 @@ async function dispatchTool(
         (toolArgs.dimension as string | undefined) ?? "rotulo",
         tableName,
       );
-      toolArgs.top_n = requestedRankingLimit(sourceQuestion, toolArgs.top_n);
+      toolArgs.top_n = requestedRankingLimit(
+        sourceQuestion, toolArgs.top_n, marketAiRankingMaxLimit(tableName),
+      );
         if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, []);
         }
@@ -3896,6 +3904,7 @@ async function dispatchTool(
           ? mergeCountryRows(data as any[]) : (data as any[]);
         return formatGenericResult(rows0, requestedDim, "value", {
           limit: Number(toolArgs.top_n) || 15,
+          maxLimit: marketAiRankingMaxLimit(tableName),
           showMoreLabelsHint: !hasExplicitRankingLimit(sourceQuestion),
         });
       }
@@ -3931,7 +3940,9 @@ async function dispatchTool(
           };
         });
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
-      toolArgs.top_n = requestedRankingLimit(sourceQuestion, toolArgs.top_n);
+      toolArgs.top_n = requestedRankingLimit(
+        sourceQuestion, toolArgs.top_n, marketAiRankingMaxLimit(tableName),
+      );
       const rollingMonths = tableName === "market_brasil_imports"
         ? getBrasilImportsRollingMonths(sourceQuestion)
         : null;
@@ -4052,6 +4063,7 @@ async function dispatchTool(
           ? mergeCountryRows(data as any[]) : (data as any[]);
         return formatGenericResult(rows0, resolvedDim, toolArgs.rank_by, {
           limit: Number(toolArgs.top_n) || 15,
+          maxLimit: marketAiRankingMaxLimit(tableName),
           showMoreLabelsHint: !hasExplicitRankingLimit(sourceQuestion),
         });
       }
@@ -5422,7 +5434,7 @@ async function queryBrasilImportsSplitChablisRanking(
     }))
     .filter(row => row.metric > 0)
     .sort((a, b) => b.metric - a.metric)
-    .slice(0, Math.max(1, Math.min(Number(args.top_n) || 15, 50)))
+    .slice(0, Math.max(1, Math.min(Number(args.top_n) || 15, 100)))
     .map((row, index) => ({
       rank: index + 1,
       entity: row.entity,
@@ -5431,7 +5443,10 @@ async function queryBrasilImportsSplitChablisRanking(
       volume_cx9l: Number(row.c9l.toFixed(1)),
     }));
 
-  return formatGenericResult(rows, dimension, args.rank_by);
+  return formatGenericResult(rows, dimension, args.rank_by, {
+    limit: Number(args.top_n) || 15,
+    maxLimit: 100,
+  });
 }
 
 async function queryFilteredData(tableName: string, args: any, filtros: SessionFiltros): Promise<string> {
@@ -5458,7 +5473,10 @@ async function queryFilteredData(tableName: string, args: any, filtros: SessionF
   const { data, error } = await q;
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return emptyResultMsg();
-  return formatGenericResult(data as any[], args.dimension ?? "resultado");
+  return formatGenericResult(data as any[], args.dimension ?? "resultado", args.rank_by, {
+    limit: Number(args.top_n) || 15,
+    maxLimit: marketAiRankingMaxLimit(tableName),
+  });
 }
 
 /**
@@ -5619,7 +5637,10 @@ async function queryBrasilImportsRollingYearRanking(
   const displayDimension = dimension === "marca" ? "produtor" : dimension;
   const formatted = dimension === "segmento" && !rankByVolume
     ? formatBrasilImportsPriceSegmentationRows(rows)
-    : formatGenericResult(rows, displayDimension, args.rank_by);
+    : formatGenericResult(rows, displayDimension, args.rank_by, {
+      limit: topN,
+      maxLimit: 100,
+    });
   return `**Período: ${periodLabel} — ${rollingMonths} meses disponíveis mais recentes.**\n\n${formatted}`;
 }
 
@@ -6457,7 +6478,10 @@ async function queryExactTradePriceRange(
 
   const label = info.metric === "CIF" ? "CIF" : "FOB";
   const dimension = String(args.dimension ?? "resultado");
-  return `**Faixa exata de preço ${label}: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(data as any[], dimension, args.rank_by)}`;
+  return `**Faixa exata de preço ${label}: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(data as any[], dimension, args.rank_by, {
+    limit: Number(args.top_n) || 15,
+    maxLimit: marketAiRankingMaxLimit(tableName),
+  })}`;
 }
 
 /**
@@ -6545,7 +6569,10 @@ async function queryBrasilImportsPriceRangeFallback(
     .sort((a, b) => b.share_pct - a.share_pct)
     .slice(0, Number(args.top_n) || 15);
 
-  return `**Faixa exata de preço FOB: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(rows, dimension)}`;
+  return `**Faixa exata de preço FOB: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(rows, dimension, args.rank_by, {
+    limit: Number(args.top_n) || 15,
+    maxLimit: 100,
+  })}`;
 }
 
 // Parser de número brasileiro ("9690,3" e "1.234,56") — mesma semântica da
@@ -8415,7 +8442,8 @@ export function formatGenericResult(
     return emptyResultMsg();
   }
 
-  const limit = Math.min(Math.max(Number(options.limit) || 50, 1), 50);
+  const maxLimit = Math.min(Math.max(Number(options.maxLimit ?? 50), 1), 100);
+  const limit = Math.min(Math.max(Number(options.limit) || 50, 1), maxLimit);
   const lines = validRows.slice(0, limit).map((r: any, i: number) => {
     // Nome da entidade: coluna "entity" quando existir; senão a primeira coluna
     // que não é métrica/rank (RPCs dedicadas retornam rank primeiro!).
