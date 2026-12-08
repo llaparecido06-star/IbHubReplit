@@ -22,6 +22,8 @@ export interface RawMarketQueryIntent {
   /** Ordered ranking dimensions requested in one shared scope. */
   dimensions?: string[];
   filters?: MarketIntentFilter[];
+  /** Exclusions over an entity cohort, not row-level NOT filters. */
+  exclude_filters?: MarketIntentFilter[];
   /** Alternative values for one filter dimension; each value is queried separately. */
   or_filters?: MarketIntentFilter[];
   /** Server-owned: compare explicitly named labels against one shared public scope. */
@@ -187,6 +189,7 @@ export interface ValidatedRankingIntent {
   dimensions?: string[];
   dimension: string;
   filters: MarketIntentFilter[];
+  exclude_filters?: MarketIntentFilter[];
   /** Alternative values for one filter dimension, executed as separate OR blocks. */
   or_filters?: MarketIntentFilter[];
   rank_by: "value" | "volume";
@@ -617,6 +620,7 @@ export interface BrasilImportsExplicitIntentConstraints {
   dimension?: string;
   dimensions?: string[];
   filters: MarketIntentFilter[];
+  exclude_filters?: MarketIntentFilter[];
   or_filters?: MarketIntentFilter[];
   protected_filter_dimensions: string[];
   rank_by?: "value" | "volume";
@@ -645,6 +649,16 @@ function sameIntentValue(left: unknown, right: unknown): boolean {
   return left === right;
 }
 
+export function inferBrasilImportsExcludedOriginFilter(question: string): MarketIntentFilter | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!/\b(?:importador(?:es|as)?|distribuidor(?:es|as)?)\b/.test(normalized)) return null;
+  const negatedImport = /\b(?:nao\s+(?:import\w*|possui\w*|tem\b|compra\w*|traz\w*)|sem\s+(?:import\w*|compra\w*)|do\s+not\s+import\w*|without\s+import\w*)\b/.test(normalized);
+  const notNegatedExclude = normalized.replace(/\b(?:nao|not)\s+(?:exclua|excluir|exclude)\b/g, " ");
+  const exclusionPhrase = /\b(?:sem|exceto|exclua|excluir|exclude|excluding|menos)\s+(?:(?:importador(?:es|as)?|distribuidor(?:es|as)?|vinho(?:s)?|produto(?:s)?)\s+)*(?:(?:de|do|da)\s+)?(?:chile|chilen[oa]s?)\b/.test(notNegatedExclude);
+  if ((!negatedImport && !exclusionPhrase) || !/\b(?:chile|chilen[oa]s?)\b/.test(normalized)) return null;
+  return { dim: "pais_origem", val: "CHILE" };
+}
+
 /**
  * Captures only constraints stated in the current turn. Values already passed
  * through the first catalog pass may be used for spelling, but their role and
@@ -666,6 +680,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
     };
   }
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const excludedOrigin = inferBrasilImportsExcludedOriginFilter(question);
   const explicitlyAsksRelationship = /\b(?:qual|quais|quem|listar|liste|mostrar|mostre|importador(?:a|es|as)?|distribuidor(?:a|es|as)?|exportador(?:a|es|as)?|produtor(?:a|es|as)?)\b/
     .test(normalized);
   const relationship = explicitlyAsksRelationship
@@ -761,7 +776,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
   ) {
     explicitlyRankedDimensions.push("rotulo");
   }
-  const countryFilter = receiptEntities
+  const countryFilter = excludedOrigin ? undefined : receiptEntities
     .filter(entity =>
       entity.dim === "pais_origem"
       && !exactBrasilImportsContinentFilterValue(entity.val)
@@ -994,6 +1009,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
         ? explicitlyRankedDimensions
         : relationship?.dimensions,
     filters: [...protectedFilters.values()],
+    exclude_filters: excludedOrigin ? [excludedOrigin] : undefined,
     or_filters: explicitOrFilters.length ? explicitOrFilters : undefined,
     protected_filter_dimensions: [...protectedFilterDimensions],
     rank_by: asksVolume && !asksValue ? "volume" : asksValue || asksAveragePrice ? "value" : undefined,
@@ -1149,6 +1165,16 @@ export function enforceBrasilImportsExplicitIntentConstraints(
     if (!next.or_filters.length) next.or_filters = undefined;
   }
   enforceField("rank_by", constraints.rank_by);
+  if (constraints.exclude_filters?.length) {
+    enforceField("exclude_filters", constraints.exclude_filters);
+    next.filters = (next.filters ?? []).filter(filter => filter.dim !== "pais_origem");
+    next.remove_filter_dimensions = [
+      ...new Set([...(next.remove_filter_dimensions ?? []), "pais_origem"]),
+    ];
+  } else {
+    if (candidate.exclude_filters?.length) conflicts.push("explicit_constraint_changed:exclude_filters");
+    next.exclude_filters = undefined;
+  }
   enforceField("rank_metrics", constraints.rank_metrics);
   enforceField("metric", constraints.metric);
   enforceField("mes", constraints.mes);
@@ -1191,7 +1217,10 @@ export function enforceBrasilImportsExplicitIntentConstraints(
       }
     }
     next.filters = [
-      ...(candidate.filters ?? []).filter(filter => !protectedDimensions.has(filter.dim)),
+      ...(candidate.filters ?? []).filter(filter =>
+        !protectedDimensions.has(filter.dim)
+        && !(constraints.exclude_filters?.length && filter.dim === "pais_origem")
+      ),
       ...constraints.filters,
     ];
   }
@@ -2828,6 +2857,7 @@ function inferRankingListExpansionFollowUp(
     dimension: previous.dimension,
     dimensions: previousDimensions(previous),
     filters: [],
+    exclude_filters: previous.exclude_filters ? [...previous.exclude_filters] : undefined,
     rank_by: previous.rank_by,
     ano: previous.ano ?? null,
     mes: previous.mes ?? null,
@@ -3474,6 +3504,10 @@ export function mergeMarketQueryIntentWithPrevious(
     dimension: nextDimensions[0] ?? previous.dimension,
     dimensions: nextDimensions,
     filters: [...merged.values()],
+    exclude_filters: effectiveRaw.exclude_filters?.map(normalizeOrFilter)
+      ?? (clearFilters || incomingFilterDimensions.has("pais_origem") || removed.has("pais_origem")
+        ? undefined
+        : previous.exclude_filters?.map(normalizeOrFilter)),
     or_filters: nextOrFilters?.length ? nextOrFilters : undefined,
     rank_by: effectiveRaw.rank_by ?? previous.rank_by,
     ano: effectiveRaw.clear_period
@@ -3549,6 +3583,7 @@ export function revisePendingMarketIntent(
     rank_by: requestedMetric ?? pending.rank_by,
     rank_metrics: explicit?.rank_metrics ?? (requestedMetric ? [requestedMetric] : pending.rank_metrics),
     metric: requestedMetric ? (asksValue && asksVolume ? "both" : requestedMetric) : pending.metric,
+    exclude_filters: explicit?.exclude_filters ?? raw.exclude_filters,
     top_n: explicit?.top_n ?? pending.top_n,
     confidence: 1,
     ambiguities: mentionedCountries.length > 1
@@ -5108,10 +5143,13 @@ export function inferBrasilImportsImporterRankingIntent(question: string): RawMa
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
   if (!/\b(?:importador(?:es|as)?|distribuidor(?:es|as)?)\b/.test(normalized)) return null;
-  if (!/\b(?:qual(?:is)?|principais?|maiores?|ranking|top|liste|listar|mostre|mostrar|como\s+ficou|por)\b/.test(normalized)) {
+  if (!/\b(?:quais?|principais?|maiores?|ranking|top|liste|listar|mostre|mostrar|como\s+ficou|por)\b/.test(normalized)) {
     return null;
   }
 
+  const excludedOrigin = inferBrasilImportsExcludedOriginFilter(question);
+  const explicitTop = normalized.match(/\btop\s*(\d{1,3})\b/)?.[1]
+    ?? normalized.match(/\b(\d{1,3})\s+(?:principais?|maiores?)\b/)?.[1];
   return {
     action: "ranking",
     dimension: "distribuidor",
@@ -5120,7 +5158,10 @@ export function inferBrasilImportsImporterRankingIntent(question: string): RawMa
     rank_by: "value",
     mes: null,
     mes_fim: null,
-    top_n: 15,
+    top_n: explicitTop ? Math.min(Number(explicitTop), 100) : undefined,
+    ...(excludedOrigin ? {
+      exclude_filters: [excludedOrigin],
+    } : {}),
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
@@ -5128,7 +5169,9 @@ export function inferBrasilImportsImporterRankingIntent(question: string): RawMa
     follow_up: true,
     clear_filters: false,
     clear_period: false,
-    remove_filter_dimensions: ["distribuidor"],
+    remove_filter_dimensions: excludedOrigin
+      ? ["distribuidor", "pais_origem"]
+      : ["distribuidor"],
   };
 }
 
@@ -5835,6 +5878,39 @@ export function validateMarketQueryIntent(
   }
 
   const rankBy = raw.rank_by === "volume" ? "volume" : "value";
+  const excludeFilters = Array.isArray(raw.exclude_filters)
+    ? raw.exclude_filters.filter(filter =>
+      filter && filter.dim === "pais_origem" && typeof filter.val === "string" && filter.val.trim()
+    ).map(filter => ({
+      dim: "pais_origem",
+      val: normalizeMarketFilterForTable(tableName, "pais_origem", filter.val).val,
+    }))
+    : [];
+  if (raw.exclude_filters != null && !Array.isArray(raw.exclude_filters)) {
+    return {
+      status: "clarify",
+      message: `${copy.unsupported}: exclusão de origem inválida.`,
+    };
+  }
+  if (Array.isArray(raw.exclude_filters) && raw.exclude_filters.length > 0 && (
+    tableName !== "market_brasil_imports"
+    || excludeFilters.length !== raw.exclude_filters.length
+    || excludeFilters.length !== 1
+    || excludeFilters.some(filter => filter.val.trim().toUpperCase() !== "CHILE")
+    || !["distribuidor", "importador"].includes(dimensions[0])
+    || dimensions.length !== 1
+    || raw.comparison_years?.length
+    || raw.rolling_months != null
+    || raw.ytd === true
+    || raw.ano_inicio != null
+    || raw.ano_fim != null
+    || filters.some(filter => filter.dim === "pais_origem")
+  )) {
+    return {
+      status: "clarify",
+      message: `${copy.unsupported}: exclusão de origem para ranking de importadores nesta combinação.`,
+    };
+  }
 
   if ((raw.mes != null || raw.mes_fim != null) && !FILTERED_RPC_MONTH_TABLES.has(tableName)) {
     return { status: "clarify", message: unsupportedMessage(lang, ["mês nesta base"]) };
@@ -5907,6 +5983,7 @@ export function validateMarketQueryIntent(
       mes,
       mes_fim: mesFim,
       top_n: validInt(raw.top_n, 1, marketAiRankingMaxLimit(tableName)) ?? 15,
+      exclude_filters: excludeFilters.length ? excludeFilters : undefined,
       preco_min_usd: precoMin,
       preco_max_usd: precoMax,
       unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,
@@ -5947,6 +6024,7 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     // dispatchTool already normalizes the ranked dimension (not the filters).
     dimension: intent.dimension,
     filters: intent.filters.map(filter => ({ ...filter })),
+    exclude_filters: intent.exclude_filters?.map(filter => ({ ...filter })),
     rank_by: intent.rank_by,
     ano: intent.ano,
     ano_inicio: intent.ano_inicio,
@@ -6035,6 +6113,22 @@ export function parseStoredValidatedRankingIntent(
     || !Number.isInteger(candidate.top_n)
     || candidate.top_n! < 1
     || candidate.top_n! > marketAiRankingMaxLimit(tableName)
+    || (candidate.exclude_filters != null && !Array.isArray(candidate.exclude_filters))
+    || (Array.isArray(candidate.exclude_filters) && candidate.exclude_filters.length > 0 && (
+      tableName !== "market_brasil_imports"
+      || candidate.exclude_filters.length !== 1
+      || candidate.exclude_filters.some(filter =>
+        !filter || filter.dim !== "pais_origem" || filter.val?.trim().toUpperCase() !== "CHILE"
+      )
+      || !["distribuidor", "importador"].includes(candidate.dimension)
+      || (storedDimensions.length !== 1)
+      || candidate.comparison_years?.length
+      || candidate.rolling_months != null
+      || candidate.ano_inicio != null
+      || candidate.ano_fim != null
+      || candidate.ytd === true
+      || candidate.filters.some(filter => filter.dim === "pais_origem")
+    ))
     || (candidate.rank_metrics != null && (
       !Array.isArray(candidate.rank_metrics)
       || candidate.rank_metrics.length === 0
@@ -6086,6 +6180,8 @@ export function parseStoredValidatedRankingIntent(
     && JSON.stringify(storedDimensions) === JSON.stringify(restored.dimensions)
     && JSON.stringify(candidate.filters) === JSON.stringify(restored.filters)
     && JSON.stringify(candidate.or_filters ?? undefined) === JSON.stringify(restored.or_filters ?? undefined)
+    && JSON.stringify(candidate.exclude_filters?.length ? candidate.exclude_filters : undefined)
+      === JSON.stringify(restored.exclude_filters ?? undefined)
     && candidate.rank_by === restored.rank_by
     && JSON.stringify(candidate.rank_metrics ?? undefined) === JSON.stringify(restored.rank_metrics ?? undefined)
     && candidate.top_n === restored.top_n
@@ -6181,6 +6277,9 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
   const globalCountryRoleRule = tableName === "market_global"
     ? '18. Global — papéis de país são distintos: “quais países importam mais?” → dimension="pais_base"; “quais países exportam mais?” → dimension="pais_origem"; “quais países importam vinhos franceses/da França?” → dimension="pais_base", filters=[{dim:"pais_origem",val:"FRANÇA"}]. Um follow-up como “somente da França” mantém dimension="pais_base" e aplica/substitui o filtro pais_origem. O share desse ranking deve ser recalculado somente entre os países importadores que passam pelo filtro de origem, nunca reutilizado do ranking mundial sem filtro.'
     : "";
+  const rankingLimitRule = tableName === "market_brasil_imports"
+    ? '19. Brasil > Importação aceita rankings até Top 100. Preserve o número explicitamente pedido. Para “quais importadores não importaram vinho chileno”, use dimension="distribuidor", filters sem pais_origem e exclude_filters=[{dim:"pais_origem",val:"CHILE"}]; isso exclui o importador inteiro se houver ao menos uma linha chilena no período, não apenas as linhas chilenas. Não aplique como filtro positivo de Chile.'
+    : "19. Rankings nesta base aceitam no máximo Top 50.";
   return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
 Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.
 
@@ -6211,7 +6310,8 @@ ${volumeUnitRule}
  ${priceRangeRule}
  ${argentinaTypeRule}
  ${brasilImportsVocabularyRule}
- ${globalCountryRoleRule}`;
+  ${globalCountryRoleRule}
+  ${rankingLimitRule}`;
 }
 
 function previousDimensions(intent: ValidatedRankingIntent): string[] {

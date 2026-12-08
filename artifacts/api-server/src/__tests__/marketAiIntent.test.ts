@@ -58,6 +58,7 @@ import {
   inferBrasilImportsBottleSizeRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
   inferBrasilImportsImporterRankingIntent,
+  marketAiRankingMaxLimit,
   buildValidatedToolArgs,
   discardUnrequestedModelYear,
   extractBrasilImportsDistributorNames,
@@ -501,7 +502,7 @@ describe("aggregate metric intent routing", () => {
     )?.action).toBe("clarify");
     expect(inferBrasilImportsOversizedBordeauxRanking(
       "ranking dos 100 bordeaux mais importado ao brasil em 2025",
-    )).toContain("Top 50");
+    )).toBeNull();
   });
 
   it("understands a pending plan's 2024 / 2025 / 2026 edit as all three years", () => {
@@ -5072,6 +5073,65 @@ describe("deterministic follow-up merging", () => {
         ano: 2024,
       },
     });
+  });
+
+  it("excludes whole importer cohorts when the follow-up negates Chilean origin", () => {
+    const question = "E quais importadores não importaram chileno?";
+    const inferred = inferBrasilImportsImporterRankingIntent(question);
+    expect(inferBrasilImportsImporterRankingIntent("Quais importadores, exclua Chile?")?.exclude_filters)
+      .toEqual([{ dim: "pais_origem", val: "CHILE" }]);
+    expect(inferBrasilImportsImporterRankingIntent("Quais importadores, não exclua Chile?")?.exclude_filters)
+      .toBeUndefined();
+    expect(inferred).toMatchObject({
+      dimension: "distribuidor",
+      exclude_filters: [{ dim: "pais_origem", val: "CHILE" }],
+      remove_filter_dimensions: ["distribuidor", "pais_origem"],
+    });
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      question,
+      "market_brasil_imports",
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, inferred!, previous);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(merged, constraints);
+    const validation = validateMarketQueryIntent(enforced.intent, "market_brasil_imports");
+    if (validation.status !== "ready") throw new Error(JSON.stringify({
+      validation,
+      merged,
+      constraints,
+      enforced: enforced.intent,
+    }));
+    expect(validation).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "distribuidor",
+        filters: [
+          { dim: "produtor", val: "Catena Zapata" },
+          { dim: "tipo", val: "TINTO" },
+        ],
+        exclude_filters: [{ dim: "pais_origem", val: "CHILE" }],
+        ano: 2024,
+      },
+    });
+    expect(buildValidatedToolArgs(validation.intent, "market_brasil_imports").exclude_filters)
+      .toEqual([{ dim: "pais_origem", val: "CHILE" }]);
+    expect(parseStoredValidatedRankingIntent(validation.intent, "market_brasil_imports"))
+      .toMatchObject({ exclude_filters: [{ dim: "pais_origem", val: "CHILE" }] });
+    expect(formatMarketIntentConfirmation(validation.intent, "pt-BR").answer)
+      .toContain("Excluir importadores com compras de origem: CHILE no período");
+  });
+
+  it("allows Top 100 only for Brasil Importação rankings", () => {
+    const imports = validateMarketQueryIntent(ranking({
+      dimension: "distribuidor",
+      top_n: 100,
+    }), "market_brasil_imports");
+    expect(imports).toMatchObject({ status: "ready", intent: { top_n: 100 } });
+
+    expect(marketAiRankingMaxLimit("market_brasil_imports")).toBe(100);
+    expect(marketAiRankingMaxLimit("market_brasil_retail")).toBe(50);
   });
 
   it("moves model-returned year and month filters into period fields", () => {

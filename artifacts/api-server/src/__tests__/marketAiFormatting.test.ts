@@ -37,6 +37,7 @@ import {
   classifyMarketAnalysisType,
   buildRetailResultTitle,
   enforceRetailSkuVolumeOrder,
+  applyBrasilImportsOriginExclusion,
 } from "../routes/marketAi.js";
 
 describe("Market AI Stage 2 semantic output guards", () => {
@@ -698,6 +699,22 @@ describe("market AI ranking metric labels", () => {
     expect(result).toContain("30. Produtor 30");
   });
 
+  it("formats Top 100 only when the caller explicitly raises the base limit", () => {
+    const rows = Array.from({ length: 100 }, (_, index) => ({
+      entity: `Importador ${index + 1}`,
+      share_pct: 100 - index,
+    }));
+    const importsResult = formatGenericResult(rows, "distribuidor", "value", {
+      limit: 100,
+      maxLimit: 100,
+    });
+    const defaultResult = formatGenericResult(rows, "distribuidor", "value", { limit: 100 });
+
+    expect(importsResult).toContain("100. Importador 100");
+    expect(defaultResult).toContain("50. Importador 50");
+    expect(defaultResult).not.toContain("51. Importador 51");
+  });
+
   it("limits an unspecified label ranking to 15 and offers more labels", () => {
     const result = formatGenericResult(
       Array.from({ length: 20 }, (_, index) => ({
@@ -798,5 +815,23 @@ describe("market AI ranking metric labels", () => {
     expect(result).toContain("Denominador: total do faturamento (valor FOB) no recorte consultado");
     expect(result).toContain("Outros (sem especificação na base)");
     expect(result).toContain("Rótulo confirmado");
+  });
+});
+
+describe("Brasil Importação importer exclusions", () => {
+  it("passes only a validated Chile exclusion to the dedicated RPC", () => {
+    const params: Record<string, unknown> = {};
+    applyBrasilImportsOriginExclusion(params, {
+      dimension: "distribuidor",
+      exclude_filters: [{ dim: "pais_origem", val: "CHILE" }],
+    }, "market_brasil_imports");
+    expect(params).toEqual({ p_exclude_origin: "CHILE" });
+
+    const ignored: Record<string, unknown> = {};
+    applyBrasilImportsOriginExclusion(ignored, {
+      dimension: "rotulo",
+      exclude_filters: [{ dim: "pais_origem", val: "CHILE" }],
+    }, "market_brasil_imports");
+    expect(ignored).toEqual({});
   });
 });

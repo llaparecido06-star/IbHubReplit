@@ -25,6 +25,10 @@ const brasilSql = readFileSync(
   new URL("../../../../supabase/migrations/v163_brasil_imports_ten_filters.sql", import.meta.url),
   "utf8",
 ).replace('"subregiao":"SUBREGIAO"', '"doc":"DOC"');
+const brasilImporterExclusionSql = readFileSync(
+  new URL("../../../../supabase/migrations/v223_market_brasil_imports_importer_origin_exclusion.sql", import.meta.url),
+  "utf8",
+);
 const globalBaseSql = readFileSync(
   new URL("../../../../supabase/migrations/v161_market_ai_global_shares_and_direction.sql", import.meta.url),
   "utf8",
@@ -138,6 +142,16 @@ describe("filtered RPC executable-dimension contract", () => {
     for (const key of payloadKeys) {
       expect(brasilSql).toMatch(new RegExp(`\\b${key}\\b`));
     }
+  });
+
+  it("adds a whole-importer origin exclusion to the canonical Brasil Importação RPC", () => {
+    expect(brasilImporterExclusionSql).toContain("p_exclude_origin text DEFAULT NULL");
+    expect(brasilImporterExclusionSql).toContain("NOT EXISTS");
+    expect(brasilImporterExclusionSql).toContain('excluded."PAIS ORIGEM"');
+    expect(brasilImporterExclusionSql).toContain('excluded."PROVÁVEL DISTRIBUIDOR"');
+    expect(brasilImporterExclusionSql).toContain("_market_ai_fold_text(trim($8))");
+    expect(brasilImporterExclusionSql).toContain("REVOKE ALL ON FUNCTION public.market_brasil_imports_filtered");
+    expect(brasilImporterExclusionSql).toContain("GRANT EXECUTE ON FUNCTION public.market_brasil_imports_filtered");
   });
 
   it("raises the price-range path to the same ten-filter limit", () => {

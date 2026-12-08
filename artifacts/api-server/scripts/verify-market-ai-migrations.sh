@@ -630,12 +630,24 @@ INSERT INTO market_global VALUES
   ('68634.12', '9714666.67', '2025', '6', 'IMP', 'Brazil', 'Paraguai', 'Vinhos', '2204');
 CREATE TABLE market_brasil_imports (
   "FOB US$" text, "C9L" text, "ANO" text, "MÊS" text,
-  "MARCA RELATORIO" text, "DESCRICAO_NCM" text, "TIPO" text
+  "MARCA RELATORIO" text, "DESCRICAO_NCM" text, "TIPO" text,
+  "PAIS ORIGEM" text, "PROVÁVEL DISTRIBUIDOR" text
 );
-INSERT INTO market_brasil_imports VALUES
+INSERT INTO market_brasil_imports (
+  "FOB US$", "C9L", "ANO", "MÊS", "MARCA RELATORIO", "DESCRICAO_NCM", "TIPO"
+) VALUES
   ('500', '10', '2025', '5', 'Marca Tinto', 'VINHOS', 'TINTO'),
   ('600', '10', '2025', '5', 'Marca Espumante', 'ESPUMANTES', 'TINTO'),
   ('700', '10', '2025', '5', 'Marca Branco', 'VINHOS', 'BRANCO');
+INSERT INTO market_brasil_imports (
+  "FOB US$", "C9L", "ANO", "MÊS", "MARCA RELATORIO", "DESCRICAO_NCM",
+  "TIPO", "PAIS ORIGEM", "PROVÁVEL DISTRIBUIDOR"
+) VALUES
+  ('100', '1', '2026', '1', 'Marca A Chile', 'VINHOS', 'TINTO', 'CHILE', 'Importador A'),
+  ('200', '2', '2026', '1', 'Marca A Argentina', 'VINHOS', 'TINTO', 'ARGENTINA', 'Importador A'),
+  ('300', '3', '2026', '1', 'Marca B Argentina', 'VINHOS', 'TINTO', 'ARGENTINA', 'Importador B'),
+  ('400', '4', '2026', '1', 'Marca D Espumante', 'ESPUMANTES', 'TINTO', 'CHILE', 'Importador D'),
+  ('500', '5', '2025', '1', 'Marca C Chile', 'VINHOS', 'TINTO', 'CHILE', 'Importador C');
 CREATE TABLE "EXP_ARGENTINA" (
   "U$S FOB" text, "C9L" text, "ANO" text, "Data" text, "TIPO" text,
   "Exportador" text, "País de Destino" text, "SEG PRECO" text, "Marca ou Descricao" text
@@ -649,8 +661,16 @@ INSERT INTO "EXP_ARGENTINA" VALUES
   ('800', '8', '2025', 'G - JUL', 'VINOS', 'Bodega Teste', 'BRASIL', 'A', 'Teste');
 SQL
 
+"${PSQL[@]}" <<'SQL' >/dev/null
+CREATE OR REPLACE FUNCTION _market_ai_fold_text(p_value text)
+RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT lower(coalesce(p_value, ''))
+$$;
+SQL
+
 "${PSQL[@]}" -f "$ROOT_DIR/supabase/migrations/v166_market_ai_global_country_and_cx9l_normalization.sql" >/dev/null
 "${PSQL[@]}" -f "$ROOT_DIR/supabase/migrations/v186_market_ai_exact_totals_rolling.sql" >/dev/null
+"${PSQL[@]}" -f "$ROOT_DIR/supabase/migrations/v223_market_brasil_imports_importer_origin_exclusion.sql" >/dev/null
 
 "${PSQL[@]}" -Atc "SELECT count(*) FROM pg_proc WHERE proname='market_ai_exact_trade_totals';" | grep -qx '1' || {
   echo "v186 must leave exactly one canonical exact-total RPC." >&2; exit 1;
@@ -706,6 +726,12 @@ brasil_totals="$("${PSQL[@]}" -Atc "SELECT total_fob || '|' || total_cx9l FROM m
 brasil_price_range="$("${PSQL[@]}" -Atc "SELECT entity || '|' || avg_price_c9l || '|' || volume_cx9l FROM market_ai_exact_trade_price_range('market_brasil_imports', 'marca', 2025, 2025, 5, 5, 5, 'value', '$brasil_filters', 40, 80, NULL);")"
 [[ "$brasil_price_range" == "Marca Tinto|50.00|10.0" ]] || {
   echo "Unexpected Brasil exact price-range result: $brasil_price_range" >&2
+  exit 1
+}
+
+brasil_importer_exclusion="$("${PSQL[@]}" -Atc "SELECT entity || '|' || share_pct FROM market_brasil_imports_filtered(p_dimension => 'distribuidor', p_ano_corte => 2026, p_ano_fim => 2026, p_mes_min => 1, p_mes_max => 1, p_top_n => 100, p_rank_by => 'fob', p_produtos => ARRAY['VINHOS'], p_filter1_dim => 'tipo', p_filter1_val => 'TINTO', p_exclude_origin => 'CHILE');")"
+[[ "$brasil_importer_exclusion" == "Importador B|100.0" ]] || {
+  echo "Unexpected whole-importer Chile exclusion result: $brasil_importer_exclusion" >&2
   exit 1
 }
 

@@ -156,6 +156,7 @@ import {
   rejectBrasilImportsDestinationAsDistributor,
   inferBrasilImportsNcmRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
+  inferBrasilImportsExcludedOriginFilter,
   formatIntentConfirmation,
   getMarketQueryFilterLimit,
   getSupportedIntentDimensions,
@@ -759,6 +760,22 @@ export function requestedRankingLimit(
   return Math.min(Math.max(Number.isInteger(value) && value > 0 ? value : 15, 1), maxLimit);
 }
 
+export function applyBrasilImportsOriginExclusion(
+  params: Record<string, unknown>,
+  args: Record<string, unknown>,
+  tableName: string,
+): void {
+  if (tableName !== "market_brasil_imports") return;
+  if (!["distribuidor", "importador"].includes(String(args.dimension ?? ""))) return;
+  const exclusions = args.exclude_filters;
+  if (!Array.isArray(exclusions) || exclusions.length !== 1) return;
+  const filter = exclusions[0] as { dim?: unknown; val?: unknown } | null;
+  if (filter?.dim !== "pais_origem" || typeof filter.val !== "string") return;
+  if (stripAccents(filter.val).trim().toUpperCase() === "CHILE") {
+    params.p_exclude_origin = "CHILE";
+  }
+}
+
 export function preserveBrasilImportsFollowUpRankingMetrics(
   intent: ValidatedRankingIntent,
   previous: ValidatedRankingIntent | null,
@@ -998,6 +1015,17 @@ export function attachExplicitBrasilImportsCountryFilter(
   question: string,
 ): RawMarketQueryIntent {
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const excludedOrigin = inferBrasilImportsExcludedOriginFilter(question);
+  if (excludedOrigin && ["distribuidor", "importador"].includes(String(intent.dimension ?? ""))) {
+    return {
+      ...intent,
+      filters: (intent.filters ?? []).filter(filter => filter.dim !== "pais_origem"),
+      exclude_filters: [excludedOrigin],
+      remove_filter_dimensions: [
+        ...new Set([...(intent.remove_filter_dimensions ?? []), "pais_origem"]),
+      ],
+    };
+  }
   const commercialEntityValues = (intent.filters ?? [])
     .filter(filter => ["rotulo", "marca", "produtor", "distribuidor", "importador"].includes(filter.dim))
     .map(filter => ` ${stripAccents(filter.val).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `);
@@ -2745,6 +2773,18 @@ const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
             required: ["dim", "val"],
           },
         },
+        exclude_filters: {
+          type: "array",
+          description: "Somente para ranking simples de importadores em Brasil > Importação: entidades que tenham ao menos uma linha com essa origem no mesmo período serão excluídas por completo. Não é filtro de linhas negativas.",
+          items: {
+            type: "object",
+            properties: {
+              dim: { type: "string", enum: ["pais_origem"] },
+              val: { type: "string" },
+            },
+            required: ["dim", "val"],
+          },
+        },
         or_filters: {
           type: "array",
           description: "Todos os valores alternativos (OR) de uma única dimensão. Preserve cada nome solicitado; o servidor executará um bloco separado por valor, mantendo os filtros AND, período e métrica.",
@@ -2779,7 +2819,7 @@ const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
         },
       },
       required: [
-        "action", "dimension", "dimensions", "filters", "or_filters", "rank_by", "ano", "mes", "mes_fim",
+        "action", "dimension", "dimensions", "filters", "exclude_filters", "or_filters", "rank_by", "ano", "mes", "mes_fim",
         "top_n", "confidence", "ambiguities", "unsupported_filters", "clarification",
         "follow_up", "clear_filters", "clear_period", "remove_filter_dimensions",
         "preco_min_usd", "preco_max_usd", "missing_fields",
@@ -3767,6 +3807,38 @@ async function dispatchTool(
   finalizedRetailArgs = false,
 ): Promise<string> {
   try {
+    const exclusions = toolArgs.exclude_filters;
+    if (Array.isArray(exclusions) && exclusions.length) {
+      const filter = exclusions[0] as { dim?: unknown; val?: unknown } | null;
+      const validSingleOriginExclusion = tableName === "market_brasil_imports"
+        && exclusions.length === 1
+        && filter?.dim === "pais_origem"
+        && typeof filter.val === "string"
+        && stripAccents(filter.val).trim().toUpperCase() === "CHILE"
+        && ["distribuidor", "importador"].includes(String(toolArgs.dimension ?? ""));
+      if (!validSingleOriginExclusion) {
+        return toolFailureMsg("Exclusão de origem inválida para esta consulta.");
+      }
+      if (
+        toolArgs.rolling_months != null
+        || toolArgs.ytd === true
+        || toolArgs.ano_inicio != null
+        || toolArgs.ano_fim != null
+        || (Array.isArray(toolArgs.comparison_years) && toolArgs.comparison_years.length)
+      ) {
+        return toolFailureMsg("A exclusão por origem exige um período único e fechado.");
+      }
+      if (toolName !== "get_market_data" && toolName !== "get_filtered_data") {
+        return toolFailureMsg("A exclusão por origem está disponível apenas em rankings de importadores.");
+      }
+      if (Array.isArray(toolArgs.filters)
+        && (toolArgs.filters as Array<{ dim?: unknown }>).some(item => item?.dim === "pais_origem")) {
+        return toolFailureMsg("Não é possível combinar exclusão de origem com um filtro positivo de origem.");
+      }
+      if (typeof toolArgs.pais_origem === "string" && toolArgs.pais_origem.trim()) {
+        return toolFailureMsg("Não é possível combinar exclusão de origem com um filtro positivo de origem.");
+      }
+    }
     // Final server-side guard: model/tool payloads can bypass the validated
     // intent path (notably follow-ups and legacy tool calls). Never let an
     // unsupported dimension degrade into a broader ranking.
@@ -3839,7 +3911,8 @@ async function dispatchTool(
       toolArgs.top_n = requestedRankingLimit(
         sourceQuestion, toolArgs.top_n, marketAiRankingMaxLimit(tableName),
       );
-        if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
+        if ((toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null)
+          && !(Array.isArray(toolArgs.exclude_filters) && toolArgs.exclude_filters.length)) {
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, []);
         }
 
@@ -3863,6 +3936,8 @@ async function dispatchTool(
           });
           if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
           if (toolArgs.pais_origem) { params.p_filter1_dim = "pais_origem"; params.p_filter1_val = toolArgs.pais_origem; }
+          if (toolArgs.preco_min_usd != null) params.p_preco_min_usd = toolArgs.preco_min_usd;
+          if (toolArgs.preco_max_usd != null) params.p_preco_max_usd = toolArgs.preco_max_usd;
         } else {
           // Dedicated country tables (EXP_ARGENTINA, IMP_COLOMBIA, …)
           params = {
@@ -3875,9 +3950,13 @@ async function dispatchTool(
           };
           if (toolArgs.pais_origem) { params.p_filter_dim_1 = "pais_origem"; params.p_filter_val_1 = toolArgs.pais_origem; }
         }
+        applyBrasilImportsOriginExclusion(params, toolArgs, tableName);
         const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (error) {
           if (tableName === "market_brasil_imports" && isBrasilImportsFilteredRpcUnavailable(error)) {
+            if (Array.isArray(toolArgs.exclude_filters) && toolArgs.exclude_filters.length) {
+              return toolFailureMsg("A exclusão por origem ainda não está disponível na base.");
+            }
             return await queryBrasilImportsDirectRanking(
               { ...toolArgs, dimension: requestedDim },
               filtros,
@@ -3953,7 +4032,8 @@ async function dispatchTool(
           filters,
         );
       }
-        if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
+        if ((toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null)
+          && !(Array.isArray(toolArgs.exclude_filters) && toolArgs.exclude_filters.length)) {
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, filters);
         }
       if (tableName === "market_brasil_imports" && requestedDim === "doc") {
@@ -3975,6 +4055,7 @@ async function dispatchTool(
       }
       if (
         tableName === "market_brasil_imports"
+        && !(Array.isArray(toolArgs.exclude_filters) && toolArgs.exclude_filters.length)
         && (
           shouldUseBrasilImportsDirectDocRanking(filters)
           || filters.some(filter => (filter as { op?: unknown }).op === "contains")
@@ -4025,12 +4106,14 @@ async function dispatchTool(
           };
           filters.forEach((f, i) => { params[`p_filter_dim_${i+1}`] = f.dim; params[`p_filter_val_${i+1}`] = f.val; });
         }
+        applyBrasilImportsOriginExclusion(params, toolArgs, tableName);
         let { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (
           error &&
           tableName === "market_brasil_imports" &&
           toolArgs.preco_min_usd != null &&
           toolArgs.preco_max_usd != null &&
+          !(Array.isArray(toolArgs.exclude_filters) && toolArgs.exclude_filters.length) &&
           /could not find the function/i.test(error.message)
         ) {
           return await queryBrasilImportsPriceRangeFallback(
@@ -4041,6 +4124,9 @@ async function dispatchTool(
         }
         if (error) {
           if (tableName === "market_brasil_imports" && isBrasilImportsFilteredRpcUnavailable(error)) {
+            if (Array.isArray(toolArgs.exclude_filters) && toolArgs.exclude_filters.length) {
+              return toolFailureMsg("A exclusão por origem ainda não está disponível na base.");
+            }
             return await queryBrasilImportsDirectRanking(
               { ...toolArgs, dimension: requestedDim, filters },
               filtros,
@@ -4161,6 +4247,7 @@ export function mergeValidatedTimeSeriesScope(
       dim: normalizeIntentDimensionForRpc(filter.dim, tableName),
       val: filter.val,
     })),
+    exclude_filters: intent.exclude_filters?.map(filter => ({ ...filter })),
     rank_by: intent.rank_by,
     metric: args.metric ?? intent.metric ?? (intent.rank_by === "volume" ? "volume" : "value"),
     rank_metrics: intent.rank_metrics,
@@ -5571,7 +5658,7 @@ async function queryBrasilImportsRollingYearRanking(
   const startIndex = endIndex - rollingMonths + 1;
   const startYear = Math.floor(startIndex / 12);
   const startMonth = startIndex % 12 + 1;
-  const topN = requestedRankingLimit(undefined, args.top_n);
+  const topN = requestedRankingLimit(undefined, args.top_n, 100);
   const groups = new Map<string, { fob: number; c9l: number }>();
   const PAGE = 1000;
   const MAX_ROWS = 200_000;
@@ -8372,6 +8459,7 @@ export async function queryRankingContinuation(args: Record<string, any>, tableN
     });
     if (args.preco_min_usd != null) params.p_preco_min_usd = args.preco_min_usd;
     if (args.preco_max_usd != null) params.p_preco_max_usd = args.preco_max_usd;
+    applyBrasilImportsOriginExclusion(params, args, tableName);
   } else if (tableName === "market_global") {
     params = { ...buildGlobalRankingRpcParams(args, filtros).params, p_top_n: prefixLimit };
   } else {
@@ -8403,7 +8491,7 @@ export function formatGenericResult(
   rows: any[],
   dimension: string,
   rankBy: unknown = "value",
-  options: { limit?: number; showMoreLabelsHint?: boolean; offset?: number } = {},
+  options: { limit?: number; maxLimit?: number; showMoreLabelsHint?: boolean; offset?: number } = {},
 ): string {
   if (!rows.length) return emptyResultMsg();
   const isVolumeRanking = /^(?:volume|cx9l|vol)$/i.test(String(rankBy));
@@ -8796,6 +8884,13 @@ interface PendingMarketIntentConfirmation {
   turn_id: string;
   created_at: string;
   execution?: ReturnType<typeof buildValidatedIntentExecutionManifest>;
+  filter_snapshot?: Record<string, unknown>;
+}
+
+function snapshotMarketAiPlanFilters(filtros: Record<string, unknown>): Record<string, unknown> {
+  return structuredClone(Object.fromEntries(
+    Object.entries(filtros).filter(([key]) => !key.startsWith("_")),
+  ));
 }
 
 function parsePendingMarketIntentConfirmation(
@@ -8817,11 +8912,14 @@ function parsePendingMarketIntentConfirmation(
     || typeof raw.turn_id !== "string"
     || !/^[0-9a-f-]{36}$/.test(raw.turn_id)
   ) return null;
+  const filterSnapshot = raw.filter_snapshot && typeof raw.filter_snapshot === "object" && !Array.isArray(raw.filter_snapshot)
+    ? raw.filter_snapshot as Record<string, unknown>
+    : filtros ?? {};
   const expectedPlan = createMarketAiExecutionPlan({
     tableName,
     mode: "standard",
     question: raw.question,
-    filtros,
+    filtros: filterSnapshot,
     intent,
     execution: raw.execution && typeof raw.execution === "object"
       ? raw.execution
@@ -8840,6 +8938,7 @@ function parsePendingMarketIntentConfirmation(
     execution: raw.execution && typeof raw.execution === "object"
       ? raw.execution as ReturnType<typeof buildValidatedIntentExecutionManifest>
       : undefined,
+    filter_snapshot: filterSnapshot,
   };
 }
 
@@ -9157,6 +9256,9 @@ export function formatMarketIntentConfirmation(
     ...(scope ? [`- ${lang === "es" ? "Base" : "Base"}: ${scope.base}`] : []),
     ...(scope?.products.length ? [`- ${lang === "es" ? "Productos" : "Produtos"}: ${scope.products.join(", ")}`] : []),
     ...intent.filters.map(filter => `- ${filter.dim}: ${filter.val}`),
+    ...(intent.exclude_filters?.length
+      ? [`- Excluir importadores com compras de origem: ${intent.exclude_filters.map(filter => filter.val).join(", ")} no período`]
+      : []),
     ...(intent.producer_portfolio_country ? [portfolioConfirmation(intent.producer_portfolio_country, lang)] : []),
     ...(intent.or_filters?.length
       ? [`- ${intent.or_filters[0].dim} (alternativas): ${intent.or_filters.map(filter => filter.val).join(" ou ")}`]
@@ -12143,6 +12245,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
     const pendingConfirmation = await loadPendingMarketIntentConfirmation(session_id, userId, tableName);
+    if (confirmationAction === "confirm" && pendingConfirmation?.filter_snapshot) {
+      for (const key of Object.keys(filtros)) delete (filtros as Record<string, unknown>)[key];
+      Object.assign(filtros, structuredClone(pendingConfirmation.filter_snapshot));
+    }
     const headerTurnId = req.header("x-market-ai-turn-id");
     const headerPlanHash = req.header("x-market-ai-plan-hash");
     const requestedTurnId = typeof turn_id === "string" && /^[0-9a-f-]{36}$/i.test(turn_id)
@@ -12362,12 +12468,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       if (tableName === "market_brasil_imports" || requiresMarketIntentConfirmation(next, question, previous)) {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         const manifest = buildValidatedIntentExecutionManifest(next, tableName, question);
-        const plan = createMarketAiExecutionPlan({ tableName, mode: "standard", question, filtros, intent: next, execution: manifest });
+        const filterSnapshot = snapshotMarketAiPlanFilters(filtros);
+        const plan = createMarketAiExecutionPlan({ tableName, mode: "standard", question, filtros: filterSnapshot, intent: next, execution: manifest });
         const nextTurnId = randomUUID();
         await savePendingMarketIntentConfirmation(finalSessionId, userId, {
           kind: "market_intent_confirmation", question, table_name: tableName, intent: next,
           plan_version: plan.version, plan_hash: plan.plan_hash, turn_id: nextTurnId,
           created_at: new Date().toISOString(),
+          execution: manifest,
+          filter_snapshot: filterSnapshot,
         });
         const confirmation = formatMarketIntentConfirmation(next, userLang);
         const answer = `${confirmation.answer}\n\nContinuação: posições ${next.ranking_page!.offset + 1} a ${next.ranking_page!.offset + next.top_n}, sem repetir as opções já apresentadas.`;
@@ -13094,10 +13203,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         // such as "Top 20 produtores" remain authoritative.
         if (mergedIntent.action === "ranking") {
           mergedIntent.top_n = pendingIntentForRevision
-            ? requestedRankingLimit(question, mergedIntent.top_n)
+            ? requestedRankingLimit(question, mergedIntent.top_n, marketAiRankingMaxLimit(tableName))
             : requestedRankingLimit(
               question,
               completeCountryAnalysisIntent ? completeCountryAnalysisIntent.top_n : 15,
+              marketAiRankingMaxLimit(tableName),
             );
         }
       }
@@ -13222,14 +13332,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const displayedConfirmation = pendingTemporalPlan
             ? formatMarketIntentConfirmation(pendingTemporalPlan.effectiveIntent, userLang, receiptScope)
             : confirmation;
+          const pendingExecution = pendingTemporalPlan?.manifest
+            ?? buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName, question);
+          const filterSnapshot = snapshotMarketAiPlanFilters(filtros);
           const pendingPlan = createMarketAiExecutionPlan({
             tableName,
             mode: "standard",
             question,
-            filtros,
+            filtros: filterSnapshot,
             intent: pendingTemporalPlan?.effectiveIntent ?? validatedRankingIntent,
-            execution: pendingTemporalPlan?.manifest
-              ?? buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName, question),
+            execution: pendingExecution,
           });
           const pendingTurnId = randomUUID();
           await savePendingMarketIntentConfirmation(finalSessionId, userId, {
@@ -13241,7 +13353,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             plan_hash: pendingPlan.plan_hash,
             turn_id: pendingTurnId,
             created_at: new Date().toISOString(),
-            ...(pendingTemporalPlan ? { execution: pendingTemporalPlan.manifest } : {}),
+            execution: pendingExecution,
+            filter_snapshot: filterSnapshot,
           });
           await saveMessages(finalSessionId, persistedQuestion, displayedConfirmation.answer);
           res.json({
@@ -13322,9 +13435,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && confirmedMarketIntent
       && validatedRankingIntent?.filters.some(filter => filter.dim === "produtor")
       && validatedRankingIntent.filters.some(filter => filter.dim === "distribuidor");
-    // The confirmed crossing executes its immutable aggregate directly.
-    // An unfiltered whole-market Pareto is neither used nor part of that plan.
-    const paretoCtx = confirmedCommercialCrossing ? "" : await buildParetoContext(tableName, filtros);
+    // A validated ranking already has a precise server-owned scope and will
+    // either show a confirmation or execute its immutable plan. Never run an
+    // unfiltered Pareto query before confirmation or add it to that plan.
+    const paretoCtx = confirmedCommercialCrossing || validatedRankingIntent
+      ? ""
+      : await buildParetoContext(tableName, filtros);
 
     // Determine mode
     const isDedicatedTable = tableName.startsWith("IMP_") || tableName.startsWith("EXP_");

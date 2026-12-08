@@ -2266,6 +2266,8 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
   it("keeps the server-owned compact limit unless the user states another Top N", () => {
     expect(requestedRankingLimit("Faça uma análise completa da França", 5)).toBe(5);
     expect(requestedRankingLimit("Faça uma análise completa Top 8 produtores da França", 5)).toBe(8);
+    expect(requestedRankingLimit("Top 100 importadores", 15, 100)).toBe(100);
+    expect(requestedRankingLimit("Top 100 importadores", 15)).toBe(50);
   });
   it.each([
     "E por região e DOC?",

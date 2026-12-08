@@ -968,6 +968,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
       dimension: "pais_destino", filters, ano: 2025,
     });
     expect(state.credits).toBe(3);
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "market_ai_filtered_exp_argentina")).toHaveLength(0);
     const confirmed = await request.post("/market-ai/chat").send({
       session_id: state.sessionId, question: "Confirmar e consultar", lang: "pt", filtros: state.filtros,
     });
