@@ -468,7 +468,7 @@ export default function AssinarPage() {
             <p className="py-20 text-center" style={{ color: "var(--ivory-dim)" }}>Carregando planos…</p>
           ) : (
             <>
-              <div className="as-plans">
+              <div className="as-plans" data-n={displayedPaidPlans.length}>
                 {displayedPaidPlans.map((plan) => {
                   const isCurrent  = plan.id === currentPlan && hasActiveSub;
                   const isLoading  = loading === plan.id;
@@ -505,7 +505,7 @@ export default function AssinarPage() {
 
                       <h3 className="as-name">{plan.name}</h3>
                       {copy?.tagline && <p className="as-tagline">{copy.tagline}</p>}
-                      <p className="as-credits"><b>{plan.ai_search_credits ?? 0}</b> créditos de IA por mês</p>
+                      <p className="as-credits">{(plan.ai_search_credits ?? 0) > 0 ? <><b>{plan.ai_search_credits}</b> créditos de IA por mês</> : "Sem créditos de IA"}</p>
 
                       <div className="as-price">
                         {displayOrigPrice && <div className="orig">De {displayOrigPrice}/mês</div>}

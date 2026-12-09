@@ -1743,6 +1743,7 @@ export const enPages: Record<string, string> = {
   landing_who_4_t: "Companies in the sector",
   landing_who_4_d: "Get a company page, post jobs and use data to decide.",
   landing_plans_credits: "{{n}} AI credits per month",
+  landing_plans_no_credits: "No AI credits",
   landing_plans_cta: "View plan",
   landing_plans_free: "Prefer to start at no cost?",
   landing_plans_rec: "Recommended",

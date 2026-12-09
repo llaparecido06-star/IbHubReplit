@@ -1743,6 +1743,7 @@ export const itPages: Record<string, string> = {
   landing_who_4_t: "Aziende del settore",
   landing_who_4_d: "Ottieni una pagina aziendale, pubblica offerte e usa i dati per decidere.",
   landing_plans_credits: "{{n}} crediti IA al mese",
+  landing_plans_no_credits: "Senza crediti IA",
   landing_plans_cta: "Vedi il piano",
   landing_plans_free: "Preferisci iniziare senza costi?",
   landing_plans_rec: "Consigliato",

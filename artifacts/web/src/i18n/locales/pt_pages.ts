@@ -1223,6 +1223,7 @@ export const ptPages: Record<string, string> = {
   landing_who_4_t: "Empresas do setor",
   landing_who_4_d: "Tenha uma página corporativa, publique vagas e use dados para decidir.",
   landing_plans_credits: "{{n}} créditos de IA por mês",
+  landing_plans_no_credits: "Sem créditos de IA",
   landing_plans_cta: "Ver plano",
   landing_plans_free: "Prefere começar sem custo?",
   landing_plans_rec: "Recomendado",
