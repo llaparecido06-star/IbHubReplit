@@ -15,6 +15,7 @@ import {
   ConnectionProfile,
   ProfilePerson,
 } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -224,7 +225,7 @@ export default function ConexoesPage() {
             {tab === "conexoes" && (
               connected.length === 0 ? (
                 <div style={{ textAlign: "center", padding: 48, backgroundColor: "#fff", borderRadius: 12, border: `1px solid ${BORDER}` }}>
-                  <div style={{ fontSize: 40, marginBottom: 12 }}>👥</div>
+                  <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="users" size={40} /></div>
                   <p style={{ color: MUTED, fontWeight: 600 }}>{emptyMsg.conexoes}</p>
                 </div>
               ) : (
@@ -240,7 +241,7 @@ export default function ConexoesPage() {
             {tab === "seguidores" && (
               followers.length === 0 ? (
                 <div style={{ textAlign: "center", padding: 48, backgroundColor: "#fff", borderRadius: 12, border: `1px solid ${BORDER}` }}>
-                  <div style={{ fontSize: 40, marginBottom: 12 }}>👥</div>
+                  <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="users" size={40} /></div>
                   <p style={{ color: MUTED, fontWeight: 600 }}>{emptyMsg.seguidores}</p>
                 </div>
               ) : (
@@ -256,7 +257,7 @@ export default function ConexoesPage() {
             {tab === "seguindo" && (
               following.length === 0 ? (
                 <div style={{ textAlign: "center", padding: 48, backgroundColor: "#fff", borderRadius: 12, border: `1px solid ${BORDER}` }}>
-                  <div style={{ fontSize: 40, marginBottom: 12 }}>👥</div>
+                  <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="users" size={40} /></div>
                   <p style={{ color: MUTED, fontWeight: 600 }}>{emptyMsg.seguindo}</p>
                 </div>
               ) : (

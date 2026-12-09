@@ -8,6 +8,7 @@ import {
 } from "@/lib/articlesApi";
 import i18nSingleton from "@/i18n";
 import { fmtDate as fmtDateLocale } from "@/lib/formatLocale";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -74,7 +75,7 @@ function ArticleCard({ article }: { article: ArticleListItem }) {
       {article.cover_url ? (
         <img src={article.cover_url} alt={article.title} style={{ width: "100%", height: 168, objectFit: "cover" }} />
       ) : (
-        <div style={{ width: "100%", height: 168, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}>📰</div>
+        <div style={{ width: "100%", height: 168, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}><Icon name="news" size={40} /></div>
       )}
       <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
         <TagChips tags={article.tags} />
@@ -190,7 +191,7 @@ export default function ArticlesPage() {
               {featured.cover_url ? (
                 <img src={featured.cover_url} alt={featured.title} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
               ) : (
-                <div style={{ width: "100%", height: "100%", minHeight: 220, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 56 }}>📰</div>
+                <div style={{ width: "100%", height: "100%", minHeight: 220, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 56 }}><Icon name="news" size={48} /></div>
               )}
             </div>
             <div style={{ flex: "1 1 340px", padding: 28, display: "flex", flexDirection: "column", gap: 12, justifyContent: "center" }}>
@@ -211,14 +212,14 @@ export default function ArticlesPage() {
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("article_loading_dots")}</div>
         ) : loadError ? (
           <div style={{ textAlign: "center", padding: "60px 24px", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 16 }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
+            <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="alert" size={40} /></div>
             <div style={{ fontSize: 15, fontWeight: 700, color: "#dc2626", marginBottom: 10 }}>{t("article_error_title")}</div>
             <div style={{ fontSize: 14, color: "#dc2626", marginBottom: 16 }}>{t("article_error_desc")}</div>
             <button onClick={() => void load(search, activeTag)} style={{ padding: "9px 20px", borderRadius: 10, border: "none", background: "#dc2626", color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t("article_retry_btn")}</button>
           </div>
         ) : articles.length === 0 ? (
           <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>📰</div>
+            <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="news" size={40} /></div>
             <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 6 }}>{t("article_empty_feed")}</div>
             <div style={{ fontSize: 14 }}>{isFiltering ? t("article_empty_filter_msg") : t("article_empty_no_articles")}</div>
           </div>

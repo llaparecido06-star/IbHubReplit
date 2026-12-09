@@ -6,6 +6,7 @@ import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallPage } from "@/components/PaywallPage";
 import { AppShell } from "@/components/layout/AppShell";
 import { createCompanyPage, uploadCompanyLogoWeb } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -312,7 +313,7 @@ export default function CriarEmpresaPage() {
             backgroundColor: "#fef2f2", border: "1px solid #fca5a5",
             borderRadius: 10, padding: "12px 16px", fontSize: 13, color: "#dc2626",
           }}>
-            ⚠️ {error}
+            <Icon name="alert" size={16} style={{ marginRight: 6 }} />{error}
           </div>
         )}
 
@@ -321,7 +322,7 @@ export default function CriarEmpresaPage() {
           backgroundColor: GOLD + "10", border: `1px solid ${GOLD}30`,
           borderRadius: 12, padding: "14px 16px", display: "flex", gap: 12, alignItems: "flex-start",
         }}>
-          <span style={{ fontSize: 20, flexShrink: 0 }}>💡</span>
+          <span style={{ fontSize: 20, flexShrink: 0 }}><Icon name="bulb" size={20} /></span>
           <div>
             <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 3 }}>{t("criar_empresa_info_title")}</div>
             <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.5 }}>

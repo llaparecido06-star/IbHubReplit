@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
+import { Icon } from "@/components/ui/Icon";
 
 const NAVY = "#0d1b2a";
 const GOLD = "#c9a84c";
@@ -37,7 +38,7 @@ export default function AssinarCanceladoPage() {
         textAlign: "center",
         border: "1px solid #e8eaed",
       }}>
-        <div style={{ fontSize: 56, marginBottom: 16 }}>😕</div>
+        <div style={{ fontSize: 56, marginBottom: 16 }}><Icon name="frown" size={48} /></div>
         <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, marginBottom: 10 }}>
           {t("assinar_cancel_title")}
         </h1>

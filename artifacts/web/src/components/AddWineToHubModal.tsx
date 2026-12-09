@@ -13,6 +13,7 @@ import { useLocation } from "wouter";
 import { createWine, lookupWineByEan, submitWineReview, Wine } from "@/services/wineHub";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { Icon } from "@/components/ui/Icon";
 
 /** True when the viewport is narrow (mobile web). */
 function useIsMobile() {
@@ -718,7 +719,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                                 {selected.avatar_url ? (
                                   <img src={selected.avatar_url} alt="" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
                                 ) : (
-                                  <div style={{ width: 32, height: 32, borderRadius: 8, background: GOLD + "33", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>🏢</div>
+                                  <div style={{ width: 32, height: 32, borderRadius: 8, background: GOLD + "33", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}><Icon name="building" size={16} /></div>
                                 )}
                                 <div>
                                   <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: NAVY }}>{selected.name}</p>

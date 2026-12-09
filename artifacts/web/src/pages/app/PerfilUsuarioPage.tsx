@@ -40,6 +40,7 @@ import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PollDisplay } from "@/pages/AppFeedPage";
 import ImageLightbox from "@/components/ImageLightbox";
 import { fetchArticlesByAuthor, type ArticleListItem } from "@/lib/articlesApi";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -325,7 +326,7 @@ function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, 
                       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}12`; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                     >
-                      <span>✏️</span> Editar publicação
+                      <span><Icon name="pencil" size={18} /></span> Editar publicação
                     </button>
                     <button
                       onClick={() => { setShowMenu(false); if (window.confirm("Tem certeza que deseja apagar esta publicação?")) onDelete?.(post.id); }}
@@ -333,7 +334,7 @@ function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, 
                       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "#fef2f2"; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                     >
-                      <span>🗑️</span> Apagar publicação
+                      <span><Icon name="trash" size={18} /></span> Apagar publicação
                     </button>
                   </>
                 ) : (
@@ -344,7 +345,7 @@ function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, 
                       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}12`; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                     >
-                      <span>🚩</span> Denunciar
+                      <span><Icon name="flag" size={18} /></span> Denunciar
                     </button>
                     {post.author?.id && (
                       <button
@@ -353,7 +354,7 @@ function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, 
                         onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "#fef2f2"; }}
                         onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                       >
-                        <span>🚫</span> Bloquear {authorName.split(" ")[0]}
+                        <span><Icon name="ban" size={18} /></span> Bloquear {authorName.split(" ")[0]}
                       </button>
                     )}
                   </>
@@ -868,7 +869,7 @@ export default function PerfilUsuarioPage() {
     return (
       <AppShell>
         <div style={{ textAlign: "center", padding: 80, color: MUTED }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>😕</div>
+          <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="frown" size={40} /></div>
           <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>Perfil não encontrado</h2>
           <p style={{ fontSize: 14, color: MUTED }}>Este usuário não existe ou foi removido.</p>
           <button onClick={() => setLocation("/app")} style={{ marginTop: 16, padding: "10px 24px", backgroundColor: GOLD, color: WHITE, border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
@@ -1073,7 +1074,7 @@ export default function PerfilUsuarioPage() {
 
               {userProfile.location && (
                 <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 4, fontSize: 13, color: MUTED }}>
-                  <span>📍</span> {userProfile.location}
+                  <span><Icon name="pin" size={18} /></span> {userProfile.location}
                 </div>
               )}
             </div>
@@ -1157,7 +1158,7 @@ export default function PerfilUsuarioPage() {
         {tab === "publicacoes" && (
           posts.length === 0 ? (
             <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "56px 24px", textAlign: "center" }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>📝</div>
+              <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="pencil" size={40} /></div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhuma publicação ainda</h3>
               <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Este usuário ainda não publicou nada.</p>
             </div>
@@ -1184,7 +1185,7 @@ export default function PerfilUsuarioPage() {
         {tab === "anuncios" && (
           anuncios.length === 0 ? (
             <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "56px 24px", textAlign: "center" }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>🏷️</div>
+              <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="tag" size={40} /></div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhum anúncio</h3>
               <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Este usuário ainda não publicou anúncios no Mercado.</p>
             </div>
@@ -1239,7 +1240,7 @@ export default function PerfilUsuarioPage() {
                 {a.cover_url ? (
                   <img src={a.cover_url} alt={a.title} style={{ width: 88, height: 66, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />
                 ) : (
-                  <div style={{ width: 88, height: 66, borderRadius: 10, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 24 }}>📰</div>
+                  <div style={{ width: 88, height: 66, borderRadius: 10, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 24 }}><Icon name="news" size={24} /></div>
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>{a.title}</div>
@@ -1265,7 +1266,7 @@ export default function PerfilUsuarioPage() {
               {(userProfile.position || userProfile.company) && (
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <span style={{ fontSize: 16 }}>🏢</span>
+                    <span style={{ fontSize: 16 }}><Icon name="building" size={16} /></span>
                   </div>
                   <div>
                     {userProfile.position && <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{userProfile.position}</div>}
@@ -1276,7 +1277,7 @@ export default function PerfilUsuarioPage() {
               {userProfile.location && (
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <span style={{ fontSize: 16 }}>📍</span>
+                    <span style={{ fontSize: 16 }}><Icon name="pin" size={16} /></span>
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{userProfile.location}</div>
                 </div>

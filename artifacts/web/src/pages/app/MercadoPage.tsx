@@ -49,6 +49,8 @@ import ImportTaxCalculator from "@/components/market/ImportTaxCalculator";
 import CalculatorAccessPreview from "@/components/market/CalculatorAccessPreview";
 import { CALCULATOR_FEATURE } from "@workspace/import-tax";
 import ImageLightbox from "@/components/ImageLightbox";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -260,7 +262,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
     setPresentations(prev => prev.filter(x => x.id !== p.id));
   };
 
-  if (loading) return <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ {t("market_presentations_loading")}</div>;
+  if (loading) return <div style={{ textAlign: "center", padding: 60, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("market_presentations_loading")}</div>;
 
   return (
     <div>
@@ -330,7 +332,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
       {/* Empty state */}
       {presentations.length === 0 && (
         <div style={{ textAlign: "center", padding: 60 }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>📋</div>
+          <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="clipboard" size={40} /></div>
            <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, marginBottom: 8 }}>{t("market_presentations_empty")}</h3>
            <p style={{ fontSize: 14, color: MUTED }}>{t("market_presentations_empty_desc")}</p>
         </div>
@@ -342,11 +344,11 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
           <div key={p.id} style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden", opacity: !p.published ? 0.65 : 1 }}>
             {p.cover_url ? (
               <div style={{ width: "100%", height: 140, background: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                <span aria-hidden="true" style={{ position: "absolute", fontSize: 40 }}>📊</span>
+                <span aria-hidden="true" style={{ position: "absolute", fontSize: 40 }}><Icon name="chart" size={40} /></span>
                 <img src={p.cover_url} alt={p.title} onError={e => { e.currentTarget.style.opacity = "0"; }} style={{ position: "relative", width: "100%", height: "100%", objectFit: "cover" }} />
               </div>
             ) : (
-              <div style={{ width: "100%", height: 140, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}>📊</div>
+              <div style={{ width: "100%", height: 140, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}><Icon name="chart" size={40} /></div>
             )}
             <div style={{ padding: "14px 16px 16px" }}>
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
@@ -363,7 +365,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                   {isAdmin && (
                     <>
                       <button onClick={() => openEdit(p)} style={{ fontSize: 12, fontWeight: 600, color: GOLD, background: "none", border: `1px solid ${GOLD}40`, borderRadius: 7, padding: "5px 10px", cursor: "pointer", fontFamily: "inherit" }}>
-                        ✏️ Editar
+                        <Icon name="pencil" size={16} style={{ marginRight: 6 }} />Editar
                       </button>
                       <button onClick={() => handleDelete(p)} style={{ fontSize: 12, fontWeight: 600, color: "#dc2626", background: "none", border: "1px solid #fca5a540", borderRadius: 7, padding: "5px 10px", cursor: "pointer", fontFamily: "inherit" }}>
                         🗑️
@@ -377,7 +379,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                         style={{ fontSize: 11, fontWeight: 700, color: "#dc2626", background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 7, padding: "5px 10px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}
                         title="Clique para fechar"
                       >
-                        🔒 Plano necessário
+                        <Icon name="lock" size={16} style={{ marginRight: 6 }} />Plano necessário
                       </span>
                     ) : (
                       <button
@@ -441,7 +443,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                 </div>
               ) : viewError ? (
                 <div role="alert" style={{ textAlign: "center", padding: "40px 0", color: MUTED }}>
-                  <div style={{ fontSize: 32, marginBottom: 10 }}>⚠️</div>
+                  <div style={{ fontSize: 32, marginBottom: 10 }}><Icon name="alert" size={32} /></div>
                   <p style={{ fontSize: 14 }}>{viewError}</p>
               <button onClick={async () => {
                     if (!viewingPresentation) return;
@@ -454,7 +456,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                 </div>
               ) : viewSlides.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "40px 0", color: MUTED }}>
-                  <div style={{ fontSize: 40, marginBottom: 12 }}>📭</div>
+                  <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="inbox" size={40} /></div>
                   <p style={{ fontSize: 14 }}>Nenhum slide disponível nesta apresentação.</p>
                 </div>
               ) : (
@@ -467,7 +469,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                       >
                         {slide.locked ? (
                           <div style={{ width: "100%", aspectRatio: "16/9", backgroundColor: "#f3f4f6", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                            <span style={{ fontSize: 28 }}>🔒</span>
+                            <span style={{ fontSize: 28 }}><Icon name="lock" size={28} /></span>
                             <span style={{ fontSize: 11, fontWeight: 700, color: MUTED }}>Slide {slide.sequence_order}</span>
                             <span style={{ fontSize: 10, color: "#b0b8c4" }}>Desbloqueado em breve</span>
                           </div>
@@ -546,7 +548,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
           {/* Main image */}
           {imageError ? (
             <div style={{ color: WHITE, textAlign: "center", padding: 60 }}>
-              <div style={{ fontSize: 30 }}>⚠️</div><p>Não foi possível carregar este slide.</p>
+              <div style={{ fontSize: 30 }}><Icon name="alert" size={30} /></div><p>Não foi possível carregar este slide.</p>
               <button onClick={e => { e.stopPropagation(); setImageError(false); setImageRetry(n => n + 1); }} style={{ padding: "8px 14px", borderRadius: 7, border: "none", cursor: "pointer" }}>Tentar novamente</button>
             </div>
           ) : <img
@@ -673,7 +675,7 @@ function BiLoadingSkeleton() {
 function BiEmptyState({ q, label }: { q: string; label: string }) {
   return (
     <div style={{ textAlign: "center", padding: 40, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14 }}>
-      <div style={{ fontSize: 32, marginBottom: 8 }}>🔍</div>
+      <div style={{ fontSize: 32, marginBottom: 8 }}><Icon name="search" size={32} /></div>
       <div style={{ fontSize: 14, color: MUTED }}>
         {q ? `Nenhum ${label} encontrado para "${q}"` : `Nenhum ${label} encontrado`}
       </div>
@@ -685,7 +687,7 @@ function BiErrorState({ kind }: { kind: "paywall" | "credits" | "error" }) {
   if (kind === "paywall") {
     return (
       <div style={{ padding: "20px 16px", backgroundColor: `${GOLD}08`, border: `1px solid ${GOLD}40`, borderRadius: 14, textAlign: "center" }}>
-        <div style={{ fontSize: 28, marginBottom: 8 }}>🔒</div>
+        <div style={{ fontSize: 28, marginBottom: 8 }}><Icon name="lock" size={28} /></div>
         <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Acesso Ideal.BI necessário</div>
         <div style={{ fontSize: 13, color: MUTED, marginBottom: 12 }}>
           Esta busca está disponível apenas para assinantes com acesso Ideal.BI.
@@ -697,7 +699,7 @@ function BiErrorState({ kind }: { kind: "paywall" | "credits" | "error" }) {
   if (kind === "credits") {
     return (
       <div style={{ padding: "20px 16px", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 14, textAlign: "center" }}>
-        <div style={{ fontSize: 28, marginBottom: 8 }}>🔑</div>
+        <div style={{ fontSize: 28, marginBottom: 8 }}><Icon name="key" size={28} /></div>
         <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Consultas esgotadas</div>
         <div style={{ fontSize: 13, color: MUTED }}>
           Seus créditos de consulta acabaram. Novos créditos são liberados diariamente.
@@ -707,7 +709,7 @@ function BiErrorState({ kind }: { kind: "paywall" | "credits" | "error" }) {
   }
   return (
     <div style={{ padding: "20px 16px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, textAlign: "center" }}>
-      <div style={{ fontSize: 28, marginBottom: 8 }}>⚠️</div>
+      <div style={{ fontSize: 28, marginBottom: 8 }}><Icon name="alert" size={28} /></div>
       <div style={{ fontSize: 14, color: MUTED }}>Não foi possível carregar os dados. Tente novamente.</div>
     </div>
   );
@@ -735,7 +737,7 @@ function CarregarMaisBtn({ onClick, loading }: { onClick: () => void; loading: b
 function BiSearchBar({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
     <div style={{ backgroundColor: WHITE, border: `1.5px solid ${BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8 }}>
-      <span style={{ fontSize: 16, flexShrink: 0 }}>🔍</span>
+      <span style={{ fontSize: 16, flexShrink: 0 }}><Icon name="search" size={16} /></span>
       <input
         value={value}
         onChange={e => onChange(e.target.value)}
@@ -1002,7 +1004,7 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
       <div ref={containerRef} style={{ position: "relative" }}>
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8, transition: "border-color 0.15s" }}>
-            <span style={{ fontSize: 16 }}>📦</span>
+            <span style={{ fontSize: 16 }}><Icon name="package" size={16} /></span>
             <input
               value={q}
               onChange={e => { setQ(e.target.value); }}
@@ -1041,7 +1043,7 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = `${GOLD}12`; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "transparent"; }}
               >
-                <span style={{ fontSize: 15, flexShrink: 0 }}>📦</span>
+                <span style={{ fontSize: 15, flexShrink: 0 }}><Icon name="package" size={15} /></span>
                 <span style={{ flex: 1 }}>{s}</span>
               </button>
             ))}
@@ -1055,14 +1057,14 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
           onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#e8eeff"; }}
           onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#f0f4ff"; }}
         >
-          <span style={{ fontSize: 13 }}>✏️</span>
+          <span style={{ fontSize: 13 }}><Icon name="pencil" size={14} /></span>
           <span style={{ flex: 1, fontSize: 13, color: NAVY }}>Você quis dizer: <strong>{suggestion}</strong>?</span>
           <span style={{ fontSize: 13, color: MUTED }}>→</span>
         </div>
       )}
       {!searched && !loading && (
         <div style={{ backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}30`, borderRadius: 12, padding: "12px 16px", fontSize: 13, color: MUTED }}>
-          🔍 Digite o nome de um importador e clique em <strong>Buscar</strong> — a busca é gratuita. Clique em <strong>Ver dados</strong> para ver de quem o importador compra (1 crédito por clique).
+          <Icon name="search" size={16} style={{ marginRight: 6 }} />Digite o nome de um importador e clique em <strong>Buscar</strong> — a busca é gratuita. Clique em <strong>Ver dados</strong> para ver de quem o importador compra (1 crédito por clique).
         </div>
       )}
       {loading ? <BiLoadingSkeleton /> : error ? (
@@ -1085,7 +1087,7 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
                 const isRevealing = revealingId === m.id;
                 return (<>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginBottom: 14 }}>
-                    <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>📦</div>
+                    <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><Icon name="package" size={22} /></div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 6 }}>{m.name}</div>
                       {m.segmentos && (
@@ -1105,7 +1107,7 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
                           <div style={{ fontSize: 13, color: MUTED }}>Sem dados disponíveis.</div>
                         ) : revealed.map((e, i) => (
                           <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-                            <span style={{ fontSize: 15 }}>🌍</span>
+                            <span style={{ fontSize: 15 }}><Icon name="globe" size={15} /></span>
                             <span style={{ fontWeight: 700, color: NAVY }}>{e.exportador}</span>
                             <span style={{ width: 3, height: 3, borderRadius: "50%", backgroundColor: MUTED, flexShrink: 0, display: "inline-block" }} />
                             <span style={{ color: MUTED, fontSize: 12 }}>{e.pais}</span>
@@ -1118,7 +1120,7 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
                         disabled={isRevealing || exhausted}
                         style={{ padding: "7px 16px", borderRadius: 10, border: `1.5px solid ${exhausted ? "#fca5a5" : GOLD}`, backgroundColor: "transparent", color: exhausted ? "#dc2626" : GOLD, fontSize: 12, fontWeight: 700, cursor: isRevealing || exhausted ? "default" : "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 6 }}
                       >
-                        {isRevealing ? "…" : exhausted ? "Sem créditos" : <><span>🔑</span> Ver dados</>}
+                        {isRevealing ? "…" : exhausted ? "Sem créditos" : <><span><Icon name="key" size={18} /></span> Ver dados</>}
                       </button>
                     )}
                   </div>
@@ -1311,7 +1313,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
       <div ref={containerRef} style={{ position: "relative" }}>
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8, transition: "border-color 0.15s" }}>
-            <span style={{ fontSize: 16 }}>🌐</span>
+            <span style={{ fontSize: 16 }}><Icon name="globe" size={16} /></span>
             <input
               value={q}
               onChange={e => setQ(e.target.value)}
@@ -1347,7 +1349,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = `${GOLD}12`; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "transparent"; }}
               >
-                <span style={{ fontSize: 15, flexShrink: 0 }}>🌐</span>
+                <span style={{ fontSize: 15, flexShrink: 0 }}><Icon name="globe" size={15} /></span>
                 <span style={{ flex: 1 }}>{s}</span>
               </button>
             ))}
@@ -1362,14 +1364,14 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
           onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#e8eeff"; }}
           onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#f0f4ff"; }}
         >
-          <span style={{ fontSize: 13 }}>✏️</span>
+          <span style={{ fontSize: 13 }}><Icon name="pencil" size={14} /></span>
           <span style={{ flex: 1, fontSize: 13, color: NAVY }}>Você quis dizer: <strong>{suggestion}</strong>?</span>
           <span style={{ fontSize: 13, color: MUTED }}>→</span>
         </div>
       )}
       {!searched && !loading && (
         <div style={{ backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}30`, borderRadius: 12, padding: "12px 16px", fontSize: 13, color: MUTED }}>
-          🌐 Busque por nome do exportador ou país de origem. Clique em <strong>Ver dados</strong> para ver os importadores no Brasil (1 crédito de consulta). Os dados financeiros ficam mascarados — clique em <strong>Revelar dados financeiros</strong> para desbloqueá-los (1 crédito de revelação).
+          <Icon name="globe" size={16} style={{ marginRight: 6 }} />Busque por nome do exportador ou país de origem. Clique em <strong>Ver dados</strong> para ver os importadores no Brasil (1 crédito de consulta). Os dados financeiros ficam mascarados — clique em <strong>Revelar dados financeiros</strong> para desbloqueá-los (1 crédito de revelação).
         </div>
       )}
 
@@ -1382,7 +1384,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
           </div>
           {revealError && (
             <div style={{ fontSize: 12, color: "#dc2626", backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 8, padding: "8px 12px" }}>
-              ⚠️ {revealError}
+              <Icon name="alert" size={16} style={{ marginRight: 6 }} />{revealError}
             </div>
           )}
           {items.map(m => {
@@ -1394,7 +1396,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
             return (
               <div key={m.id} style={{ backgroundColor: WHITE, border: `1.5px solid ${isOpen ? GOLD : BORDER}`, borderRadius: 16, overflow: "hidden", transition: "border-color 0.15s, box-shadow 0.15s", boxShadow: isOpen ? `0 4px 18px rgba(201,168,76,0.10)` : "0 2px 10px rgba(0,0,0,0.04)" }}>
                 <div style={{ padding: "16px 18px", display: "flex", alignItems: "flex-start", gap: 14 }}>
-                  <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>🌐</div>
+                  <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><Icon name="globe" size={22} /></div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5, flexWrap: "wrap" }}>
                       <span style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{m.name}</span>
@@ -1402,7 +1404,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
                     </div>
                     {m.origem_exportador && (
                       <div style={{ fontSize: 12, color: MUTED, display: "flex", alignItems: "center", gap: 5 }}>
-                        <span style={{ fontSize: 14 }}>🌍</span> {m.origem_exportador}
+                        <span style={{ fontSize: 14 }}><Icon name="globe" size={14} /></span> {m.origem_exportador}
                       </div>
                     )}
                   </div>
@@ -1428,7 +1430,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
 
                 {showHint && (
                   <div style={{ margin: "0 16px 14px", padding: "12px 14px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}40`, borderRadius: 10 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 4 }}>🔒 Requer Acesso Ideal.BI</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 4 }}><Icon name="lock" size={16} style={{ marginRight: 6 }} />Requer Acesso Ideal.BI</div>
                     <div style={{ fontSize: 12, color: MUTED, marginBottom: 8 }}>Assine um plano com acesso Ideal.BI para ver dados comerciais e importadores.</div>
                     <a href="/assinar" style={{ fontSize: 12, fontWeight: 700, color: GOLD, textDecoration: "none" }}>Ver planos →</a>
                   </div>
@@ -1451,7 +1453,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
                               {d.name} <span style={{ fontSize: 11 }}>↗</span>
                             </Link>
                           ) : (
-                            <span key={i} style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>📦 {d.name}</span>
+                            <span key={i} style={{ fontSize: 14, fontWeight: 700, color: NAVY }}><Icon name="package" size={16} style={{ marginRight: 6 }} />{d.name}</span>
                           )
                         ))}
                       </div>
@@ -1459,7 +1461,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
 
                     {/* ── Dados financeiros — requer crédito de revelação ── */}
                     <div style={{ borderTop: `1px solid ${BORDER}`, marginTop: 16, paddingTop: 14 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase" as const, letterSpacing: 0.7, marginBottom: 10 }}>📊 Dados Financeiros</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase" as const, letterSpacing: 0.7, marginBottom: 10 }}><Icon name="chart" size={16} style={{ marginRight: 6 }} />Dados Financeiros</div>
 
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: revealed ? 0 : 12 }}>
                         {([
@@ -1468,7 +1470,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
                           { label: "US$ / CX9L", value: revealed ? fmtUsdCx(revealed.usd_por_cx9l) : null, icon: "📈" },
                         ]).map(kpi => (
                           <div key={kpi.label} style={{ textAlign: "center", padding: "10px 6px", backgroundColor: WHITE, borderRadius: 10, border: `1px solid ${BORDER}` }}>
-                            <div style={{ fontSize: 18, marginBottom: 3 }}>{kpi.icon}</div>
+                            <div style={{ fontSize: 18, marginBottom: 3 }}><EmojiIcon emoji={kpi.icon} size={18} /></div>
                             {kpi.value != null ? (
                               <div style={{ fontSize: 13, fontWeight: 900, color: NAVY }}>{kpi.value}</div>
                             ) : (
@@ -1638,7 +1640,7 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div ref={containerRef} style={{ position: "relative" }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", transition: "border-color 0.15s" }}>
-          <span style={{ fontSize: 16, flexShrink: 0 }}>🔍</span>
+          <span style={{ fontSize: 16, flexShrink: 0 }}><Icon name="search" size={16} /></span>
           <input
             value={query}
             onChange={e => { setQuery(e.target.value); setResult(null); }}
@@ -1695,14 +1697,14 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
           onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#e8eeff"; }}
           onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#f0f4ff"; }}
         >
-          <span style={{ fontSize: 13 }}>✏️</span>
+          <span style={{ fontSize: 13 }}><Icon name="pencil" size={14} /></span>
           <span style={{ flex: 1, fontSize: 13, color: NAVY }}>Você quis dizer: <strong>{suggestion}</strong>?</span>
           <span style={{ fontSize: 13, color: MUTED }}>→</span>
         </div>
       )}
       {!result && !searching && (
         <div style={{ backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}30`, borderRadius: 12, padding: "12px 16px" }}>
-          <div style={{ fontSize: 13, color: NAVY, fontWeight: 600, marginBottom: 4 }}>🔍 Busca por Rótulo</div>
+          <div style={{ fontSize: 13, color: NAVY, fontWeight: 600, marginBottom: 4 }}><Icon name="search" size={16} style={{ marginRight: 6 }} />Busca por Rótulo</div>
           <div style={{ fontSize: 13, color: MUTED, lineHeight: 1.6 }}>
             Digite o nome de um rótulo para ver sugestões. Selecione ou pressione Enter para consultar o exportador e o importador no Brasil — cada consulta consome 1 crédito.
           </div>
@@ -1718,7 +1720,7 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
 
       {!searching && result === "out_of_scope" && (
         <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 24, textAlign: "center" }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🔍</div>
+          <div style={{ fontSize: 32, marginBottom: 12 }}><Icon name="search" size={32} /></div>
           <div style={{ fontSize: 16, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Consulta fora do escopo</div>
           <div style={{ fontSize: 14, color: MUTED }}>Por favor, pesquise pelo nome de uma marca específica de vinho.</div>
         </div>
@@ -1726,7 +1728,7 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
 
       {!searching && result === "not_found" && (
         <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 24, textAlign: "center" }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>📭</div>
+          <div style={{ fontSize: 32, marginBottom: 12 }}><Icon name="inbox" size={32} /></div>
           <div style={{ fontSize: 16, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Marca não encontrada</div>
           <div style={{ fontSize: 14, color: MUTED, lineHeight: 1.6 }}>
             {brandExtracted ? `A IA identificou "${brandExtracted}", mas ela ainda não está na base de dados.` : "Não encontramos esse vinho. Tente outro nome ou variação."}
@@ -1769,7 +1771,7 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
             ...(result.paisDeOrigem ? [{ icon: "🌍", label: "País de Origem", value: result.paisDeOrigem }] : []),
           ] as { icon: string; label: string; value: string }[]).map(row => (
             <div key={row.label} style={{ backgroundColor: WHITE, border: `1.5px solid ${BORDER}`, borderRadius: 16, padding: "14px 18px", display: "flex", alignItems: "center", gap: 14, boxShadow: "0 2px 10px rgba(0,0,0,0.04)" }}>
-              <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>{row.icon}</div>
+              <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><EmojiIcon emoji={row.icon} size={22} /></div>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase" as const, letterSpacing: 0.6, marginBottom: 3 }}>{row.label}</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{row.value}</div>
@@ -1780,7 +1782,7 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
           {/* ── Importadores / distribuidores ── */}
           {result.distribuidores.length > 0 && (
             <div style={{ backgroundColor: WHITE, border: `1.5px solid ${BORDER}`, borderRadius: 16, padding: "14px 18px", display: "flex", alignItems: "flex-start", gap: 14, boxShadow: "0 2px 10px rgba(0,0,0,0.04)" }}>
-              <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>📦</div>
+              <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}14`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><Icon name="package" size={22} /></div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase" as const, letterSpacing: 0.6, marginBottom: 8 }}>
                   {result.distribuidores.length > 1 ? `Importadores no Brasil (${result.distribuidores.length})` : "Importador no Brasil"}
@@ -1910,7 +1912,7 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
       <div ref={containerRef} style={{ position: "relative" }}>
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8, transition: "border-color 0.15s" }}>
-            <span style={{ fontSize: 16 }}>🍇</span>
+            <span style={{ fontSize: 16 }}><Icon name="grape" size={16} /></span>
             <input
               value={q}
               onChange={e => setQ(e.target.value)}
@@ -1947,7 +1949,7 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = `${GOLD}12`; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "transparent"; }}
               >
-                <span style={{ fontSize: 15, flexShrink: 0 }}>🍇</span>
+                <span style={{ fontSize: 15, flexShrink: 0 }}><Icon name="grape" size={15} /></span>
                 <span style={{ flex: 1 }}>{s}</span>
               </button>
             ))}
@@ -1961,14 +1963,14 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
           onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#e8eeff"; }}
           onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#f0f4ff"; }}
         >
-          <span style={{ fontSize: 13 }}>✏️</span>
+          <span style={{ fontSize: 13 }}><Icon name="pencil" size={14} /></span>
           <span style={{ flex: 1, fontSize: 13, color: NAVY }}>Você quis dizer: <strong>{suggestion}</strong>?</span>
           <span style={{ fontSize: 13, color: MUTED }}>→</span>
         </div>
       )}
       {!searched && !loading && (
         <div style={{ backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}30`, borderRadius: 12, padding: "12px 16px", fontSize: 13, color: MUTED }}>
-          🍇 Busque vinícolas e produtores nacionais por nome, região, município ou estado. Cada consulta consome 1 crédito.
+          <Icon name="grape" size={16} style={{ marginRight: 6 }} />Busque vinícolas e produtores nacionais por nome, região, município ou estado. Cada consulta consome 1 crédito.
         </div>
       )}
       {loading ? <BiLoadingSkeleton /> : error ? (
@@ -1986,7 +1988,7 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
               style={{ backgroundColor: WHITE, border: `1.5px solid ${BORDER}`, borderRadius: 16, padding: "16px 18px", display: "flex", alignItems: "flex-start", gap: 14, transition: "border-color 0.15s, box-shadow 0.15s", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" }}
             >
               <div style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${WINE}12`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>
-                🍇
+                <Icon name="grape" size={22} />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 2 }}>{m.name}</div>
@@ -1994,7 +1996,7 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {m.regiao && (
                     <span style={{ fontSize: 11, fontWeight: 600, color: NAVY, backgroundColor: `${GOLD}12`, border: `1px solid ${GOLD}35`, borderRadius: 20, padding: "3px 12px" }}>
-                      📍 {m.regiao}
+                      <Icon name="pin" size={16} style={{ marginRight: 6 }} />{m.regiao}
                     </span>
                   )}
                   {m.estado && (
@@ -2108,7 +2110,7 @@ function PrecosRotuloSearch({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ padding: "12px 16px", backgroundColor: `${GOLD}08`, border: `1px solid ${GOLD}30`, borderRadius: 12 }}>
-        <div style={{ fontSize: 13, color: NAVY, fontWeight: 600, marginBottom: 2 }}>🏷️ Preços Retail</div>
+        <div style={{ fontSize: 13, color: NAVY, fontWeight: 600, marginBottom: 2 }}><Icon name="tag" size={16} style={{ marginRight: 6 }} />Preços Retail</div>
         <div style={{ fontSize: 12, color: MUTED }}>Busque por nome, marca ou código de barras. Clique em <strong>Ver dados</strong> para revelar o preço (1 crédito de revelação).</div>
       </div>
 
@@ -2822,7 +2824,7 @@ function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idea
                   onMouseEnter={e => (e.currentTarget.style.background = BG)}
                   onMouseLeave={e => (e.currentTarget.style.background = "none")}
                 >
-                  <span style={{ fontSize: 15 }}>✏️</span> Editar publicação
+                  <span style={{ fontSize: 15 }}><Icon name="pencil" size={15} /></span> Editar publicação
                 </button>
                 <div style={{ height: 1, backgroundColor: BORDER, margin: "0 10px" }} />
                 <button
@@ -2835,7 +2837,7 @@ function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idea
                   onMouseEnter={e => (e.currentTarget.style.background = "#fff5f5")}
                   onMouseLeave={e => (e.currentTarget.style.background = "none")}
                 >
-                  <span style={{ fontSize: 15 }}>🗑️</span> Excluir publicação
+                  <span style={{ fontSize: 15 }}><Icon name="trash" size={15} /></span> Excluir publicação
                 </button>
               </div>
             )}
@@ -2988,7 +2990,7 @@ function LockedBlock({ title }: { title: string }) {
       backgroundColor: WHITE, border: "1px solid #e8eaed", borderRadius: 14,
       padding: "32px 24px", textAlign: "center",
     }}>
-      <div style={{ fontSize: 36, marginBottom: 12 }}>🔒</div>
+      <div style={{ fontSize: 36, marginBottom: 12 }}><Icon name="lock" size={36} /></div>
       <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 6 }}>{title}</div>
       <p style={{ fontSize: 13, color: MUTED, maxWidth: 380, margin: "0 auto 20px", lineHeight: 1.6 }}>
         Esta seção não está incluída no seu plano atual. Faça upgrade para acessar dados e análises completos.
@@ -3001,7 +3003,7 @@ function LockedBlock({ title }: { title: string }) {
           fontSize: 14, fontWeight: 800, color: NAVY, textDecoration: "none",
         }}
       >
-        ⚡ Ver Planos e Assinar
+        <Icon name="zap" size={16} style={{ marginRight: 6 }} />Ver Planos e Assinar
       </a>
     </div>
   );
@@ -3035,18 +3037,18 @@ function LowCreditsCard({
   return (
     <div style={{ backgroundColor: `${GOLD}09`, border: `1px solid ${GOLD}40`, borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: `${GOLD}18`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>⚡</div>
+        <div style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: `${GOLD}18`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}><Icon name="zap" size={16} /></div>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 4 }}>Créditos baixos</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {aiLow && credits !== null && (
               <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 8px", borderRadius: 20, backgroundColor: credits === 0 ? "#fef2f2" : "#fef9ee", color: credits === 0 ? "#dc2626" : "#d97706" }}>
-                ⚡ {credits === 0 ? "Sem créditos IA" : `${credits} crédito${credits === 1 ? "" : "s"} IA restante${credits === 1 ? "" : "s"}`}
+                <Icon name="zap" size={16} style={{ marginRight: 6 }} />{credits === 0 ? "Sem créditos IA" : `${credits} crédito${credits === 1 ? "" : "s"} IA restante${credits === 1 ? "" : "s"}`}
               </span>
             )}
             {revealLow && revealCredits !== null && (
               <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 8px", borderRadius: 20, backgroundColor: revealCredits === 0 ? "#fef2f2" : "#fef9ee", color: revealCredits === 0 ? "#dc2626" : "#d97706" }}>
-                🔓 {revealCredits === 0 ? "Sem revelações" : `${revealCredits} revelação${revealCredits === 1 ? "" : "ões"} restante${revealCredits === 1 ? "" : "s"}`}
+                <Icon name="unlock" size={16} style={{ marginRight: 6 }} />{revealCredits === 0 ? "Sem revelações" : `${revealCredits} revelação${revealCredits === 1 ? "" : "ões"} restante${revealCredits === 1 ? "" : "s"}`}
               </span>
             )}
           </div>
@@ -3316,7 +3318,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
                 position: "relative",
               }}
             >
-              <span>{t.icon}</span>
+              <span><EmojiIcon emoji={t.icon} size={16} /></span>
               <span>{t.label}</span>
               {t.key === "feed" && hasNewPost && subTab !== "feed" && (
                 <span style={{
@@ -3355,7 +3357,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
           <BiErrorState kind="paywall" />
         ) : !creditsLoading && creditsTotal === 0 ? (
           <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "40px 24px", textAlign: "center" }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>🔒</div>
+            <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="lock" size={40} /></div>
             <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Busca por IA</h3>
             <p style={{ fontSize: 14, color: MUTED, maxWidth: 380, margin: "0 auto 20px", lineHeight: 1.6 }}>
               Seu plano atual não inclui créditos de Busca por IA. Faça upgrade para pesquisar exportadores,
@@ -3402,7 +3404,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
                       transition: "all 0.15s",
                     }}
                   >
-                    <span>{s.icon}</span>
+                    <span><EmojiIcon emoji={s.icon} size={16} /></span>
                     <span>{s.label}</span>
                   </button>
                 );
@@ -3421,7 +3423,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
       {/* Feed — paywall if no plan access */}
       {subTab === "feed" && (!hasAccess ? (
         <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16, padding: 40, textAlign: "center" }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>📡</div>
+          <div style={{ fontSize: 48, marginBottom: 16 }}><Icon name="radio" size={48} /></div>
           <h3 style={{ fontSize: 20, fontWeight: 900, color: NAVY, marginBottom: 8 }}>Feed Exclusivo Ideal.BI</h3>
           <p style={{ fontSize: 14, color: MUTED, lineHeight: 1.7, maxWidth: 420, margin: "0 auto 24px" }}>
             Acesse análises exclusivas, informações privilegiadas de mercado e insights estratégicos do setor vitivinícola, publicados pela equipe Ideal.BI.
@@ -3435,7 +3437,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
               { icon: "💡", label: "Insights estratégicos" },
             ].map(f => (
               <div key={f.label} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", backgroundColor: `${GOLD}12`, borderRadius: 20, fontSize: 13, color: NAVY, fontWeight: 600 }}>
-                {f.icon} {f.label}
+                <EmojiIcon emoji={f.icon} size={16} /> {f.label}
               </div>
             ))}
           </div>
@@ -3457,7 +3459,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
               onClick={() => setCreating(true)}
               style={{ width: "100%", textAlign: "left", padding: "12px 16px", border: `1px dashed ${GOLD}60`, borderRadius: 10, backgroundColor: `${GOLD}08`, color: MUTED, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}
             >
-              ✏️ {isAdmin ? "Publicar informação de mercado (admin)…" : `Publicar como ${userCompany?.name ?? "sua empresa"}…`}
+              <Icon name="pencil" size={16} style={{ marginRight: 6 }} />{isAdmin ? "Publicar informação de mercado (admin)…" : `Publicar como ${userCompany?.name ?? "sua empresa"}…`}
             </button>
           ) : (
             <div>
@@ -3470,7 +3472,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
                   />
                 )}
                 <span style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase", letterSpacing: 0.5 }}>
-                  📡 {userCompany ? `Publicação — ${userCompany.name}` : "Publicação Exclusiva"}
+                  <Icon name="radio" size={16} style={{ marginRight: 6 }} />{userCompany ? `Publicação — ${userCompany.name}` : "Publicação Exclusiva"}
                 </span>
               </div>
               <textarea
@@ -3500,7 +3502,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
               {/* Poll builder */}
               {pollMode && (
                 <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 2 }}>📊 Opções da enquete</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 2 }}><Icon name="chart" size={16} style={{ marginRight: 6 }} />Opções da enquete</div>
                   {pollOptions.map((opt, i) => (
                     <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
                       <div style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: GOLD, flexShrink: 0 }}>{i + 1}</div>
@@ -3577,7 +3579,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
                   onClick={() => setPollMode(v => !v)}
                   style={{ padding: "7px 14px", border: `1px solid ${pollMode ? GOLD : BORDER}`, borderRadius: 8, backgroundColor: pollMode ? `${GOLD}15` : "transparent", color: pollMode ? GOLD : MUTED, fontSize: 13, cursor: "pointer", fontFamily: "inherit", fontWeight: pollMode ? 700 : 400 }}
                 >
-                  📊 Enquete
+                  <Icon name="chart" size={16} style={{ marginRight: 6 }} />Enquete
                 </button>
                 <div style={{ flex: 1 }} />
                 <button onClick={resetForm} style={{ padding: "7px 16px", border: `1px solid ${BORDER}`, borderRadius: 8, backgroundColor: "transparent", color: MUTED, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>
@@ -3598,10 +3600,10 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
 
       {/* Feed */}
       {loading ? (
-        <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando feed…</div>
+        <div style={{ textAlign: "center", padding: 60, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />Carregando feed…</div>
       ) : posts.length === 0 ? (
         <div style={{ textAlign: "center", padding: 60, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14 }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>📡</div>
+          <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="radio" size={40} /></div>
           <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Nenhuma publicação ainda</h3>
           <p style={{ fontSize: 14, color: MUTED }}>As informações exclusivas de mercado aparecerão aqui.</p>
         </div>
@@ -3726,7 +3728,7 @@ export default function MercadoPage() {
       );
       if (!hasFeature("mercado:apresentacoes") && !(profile?.is_admin)) return (
         <div style={{ textAlign: "center", padding: "60px 20px" }}>
-          <div style={{ fontSize: 44, marginBottom: 16 }}>🔒</div>
+          <div style={{ fontSize: 44, marginBottom: 16 }}><Icon name="lock" size={44} /></div>
           <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Apresentações de Mercado</h3>
           <p style={{ fontSize: 14, color: MUTED, maxWidth: 400, margin: "0 auto 20px" }}>
             Acesse relatórios e apresentações exclusivos do mercado vitivinícola. Disponível nos planos com acesso ao mercado de dados.
@@ -3744,7 +3746,7 @@ export default function MercadoPage() {
     if (loading) return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: isMobile ? "14px 14px 80px" : 0 }}>
         {taxCalculator}
-        <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>⏳ Carregando dados...</div>
+        <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />Carregando dados...</div>
       </div>
     );
     const cardStyle = (extra?: React.CSSProperties): React.CSSProperties => ({
@@ -3783,7 +3785,7 @@ export default function MercadoPage() {
                       backgroundColor: `${GOLD}1a`, borderRadius: 10,
                       display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17,
                     }}>
-                      {icon}
+                      <EmojiIcon emoji={icon} size={16} />
                     </div>
                     <span style={{
                       fontSize: 11, fontWeight: 700,
@@ -3820,14 +3822,14 @@ export default function MercadoPage() {
           <>
             <div className="mercado-card" style={cardStyle()}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-                <span style={{ fontSize: 15 }}>📈</span>
+                <span style={{ fontSize: 15 }}><Icon name="trend" size={15} /></span>
                 <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>{data.chart_area?.title || "Exportações × Importações"}</h3>
               </div>
               <AreaChart data={data.chart_area} />
             </div>
             <div className="mercado-card" style={cardStyle()}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-                <span style={{ fontSize: 15 }}>📊</span>
+                <span style={{ fontSize: 15 }}><Icon name="chart" size={15} /></span>
                 <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>{data.chart_bar?.title || "Produção Nacional (Índice)"}</h3>
               </div>
               <BarChart data={data.chart_bar} />
@@ -3841,7 +3843,7 @@ export default function MercadoPage() {
         {canMarket("tendencias") ? (
           <div className="mercado-card" style={cardStyle()}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-              <span style={{ fontSize: 15 }}>🔥</span>
+              <span style={{ fontSize: 15 }}><Icon name="flame" size={15} /></span>
               <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Tendências do Período</h3>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -3886,7 +3888,7 @@ export default function MercadoPage() {
           return canMarket("regioes") ? (
             <div className="mercado-card" style={cardStyle()}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-                <span style={{ fontSize: 15 }}>🍇</span>
+                <span style={{ fontSize: 15 }}><Icon name="grape" size={15} /></span>
                 <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Regiões Produtoras</h3>
               </div>
               <div style={{ display: "flex", flexDirection: "column" }}>
@@ -4026,7 +4028,7 @@ export default function MercadoPage() {
                   transition: "color 0.15s", position: "relative",
                 }}>
                   <span style={{ fontSize: 16, position: "relative" }}>
-                    {t.icon}
+                    <EmojiIcon emoji={t.icon} size={16} />
                     {showDot && (
                       <span style={{ position: "absolute", top: -2, right: -4, width: 7, height: 7, borderRadius: "50%", backgroundColor: "#dc2626", display: "inline-block" }} />
                     )}
@@ -4100,7 +4102,7 @@ export default function MercadoPage() {
                   fontSize: 14, cursor: "pointer", marginBottom: -2, transition: "all 0.15s",
                   display: "flex", alignItems: "center", gap: 6, position: "relative",
                 }}>
-                  {t.icon} {t.label}
+                  <EmojiIcon emoji={t.icon} size={16} /> {t.label}
                   {showDot && (
                     <span style={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: "#dc2626", flexShrink: 0 }} />
                   )}

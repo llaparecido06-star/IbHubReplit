@@ -12,6 +12,7 @@ import {
   unregisterFromEvent,
 } from "@/services/api";
 import { fmtDate } from "@/lib/formatLocale";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -60,7 +61,7 @@ export default function EventoDetalhe() {
     return (
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
-          <div style={{ fontSize: 32 }}>⏳</div>
+          <div style={{ fontSize: 32 }}><Icon name="hourglass" size={32} /></div>
           <p style={{ color: "#aaa" }}>{t("evento_det_loading")}</p>
         </div>
       </AppShell>
@@ -71,7 +72,7 @@ export default function EventoDetalhe() {
     return (
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
-          <div style={{ fontSize: 48 }}>😕</div>
+          <div style={{ fontSize: 48 }}><Icon name="frown" size={48} /></div>
           <h2 style={{ color: NAVY }}>{t("evento_det_not_found")}</h2>
           <button
             onClick={() => setLocation("/app/oportunidades")}
@@ -124,18 +125,18 @@ export default function EventoDetalhe() {
 
           <div style={{ display: "grid", gap: 10, marginBottom: 20 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#555" }}>
-              <span>📅</span> {fmtDate(event.start_date, { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }, lang)}
+              <span><Icon name="calendar" size={18} /></span> {fmtDate(event.start_date, { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }, lang)}
               {event.end_date && event.end_date !== event.start_date && (
                 <span style={{ color: "#aaa" }}> — {fmtDate(event.end_date, { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }, lang)}</span>
               )}
             </div>
             {event.location && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#555" }}>
-                <span>📍</span> {event.location}
+                <span><Icon name="pin" size={18} /></span> {event.location}
               </div>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#555" }}>
-              <span>👥</span> {event.attendees_count ?? 0} {t("evento_det_attendees")}
+              <span><Icon name="users" size={18} /></span> {event.attendees_count ?? 0} {t("evento_det_attendees")}
               {event.max_attendees && (
                 <span style={{ color: isFull ? "#dc2626" : "#aaa" }}>
                   {isFull ? ` — ${t("evento_det_full")}` : ` / ${event.max_attendees} ${t("evento_det_slots")}`}
@@ -203,7 +204,7 @@ export default function EventoDetalhe() {
         {participants.length > 0 && (
           <div style={{ backgroundColor: "#fff", borderRadius: 16, border: "1px solid #e8eaed", padding: 24 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, margin: "0 0 16px" }}>
-              👥 {t("evento_det_participants")} ({participants.length})
+              <Icon name="users" size={16} style={{ marginRight: 6 }} />{t("evento_det_participants")} ({participants.length})
             </h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {participants.map((p) => (

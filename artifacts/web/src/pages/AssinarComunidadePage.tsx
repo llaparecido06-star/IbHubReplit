@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const NAVY = "#0d1b2a";
 const DEEP = "#0d1f35";
@@ -177,7 +179,7 @@ export default function AssinarComunidadePage() {
           </button>
 
           {error && (
-            <div style={{ marginTop: 20, color: "#f87171", fontSize: 13 }}>⚠ {error}</div>
+            <div style={{ marginTop: 20, color: "#f87171", fontSize: 13 }}><Icon name="alert" size={16} style={{ marginRight: 6 }} />{error}</div>
           )}
         </div>
       </section>
@@ -236,7 +238,7 @@ export default function AssinarComunidadePage() {
                     borderRadius: 12,
                   }}
                 >
-                  <span style={{ color: GOLD, fontSize: 16, marginTop: 1, flexShrink: 0 }}>{f.icon}</span>
+                  <span style={{ color: GOLD, fontSize: 16, marginTop: 1, flexShrink: 0 }}><EmojiIcon emoji={f.icon} size={16} /></span>
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: "#fff", marginBottom: 3 }}>{f.label}</div>
                     <div style={{ fontSize: 12, color: "rgba(255,255,255,0.38)", lineHeight: 1.6 }}>{f.desc}</div>
@@ -267,7 +269,7 @@ export default function AssinarComunidadePage() {
             </button>
 
             {error && (
-              <div style={{ marginTop: 14, color: "#f87171", fontSize: 13, textAlign: "center" }}>⚠ {error}</div>
+              <div style={{ marginTop: 14, color: "#f87171", fontSize: 13, textAlign: "center" }}><Icon name="alert" size={16} style={{ marginRight: 6 }} />{error}</div>
             )}
 
             <p style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,0.25)", marginTop: 20 }}>

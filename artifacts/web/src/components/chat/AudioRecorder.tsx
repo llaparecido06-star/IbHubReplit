@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_AUDIO_DURATION_MS } from "@/constants/chatUploads";
+import { Icon } from "@/components/ui/Icon";
 
 const NAVY   = "#0d1b2a";
 const WHITE  = "#ffffff";
@@ -311,7 +312,7 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
         padding: "8px 12px", borderRadius: 22, backgroundColor: "#fff5f5",
         border: "1px solid #fecaca", color: RED, fontSize: 12, flex: 1, minWidth: 0,
       }} role="alert">
-        <span aria-hidden>⚠️</span>
+        <span aria-hidden><Icon name="alert" size={18} /></span>
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
           {error ?? t("audio_rec_error_fallback")}
         </span>

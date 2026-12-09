@@ -15,6 +15,7 @@ import {
   getOrCreateWebConversation,
   sendWebMessage,
 } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -143,7 +144,7 @@ export default function OportunidadeDetalhe() {
     return (
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
-          <div style={{ fontSize: 32 }}>⏳</div>
+          <div style={{ fontSize: 32 }}><Icon name="hourglass" size={32} /></div>
           <p style={{ color: "#aaa" }}>{t("opp_loading")}</p>
         </div>
       </AppShell>
@@ -154,7 +155,7 @@ export default function OportunidadeDetalhe() {
     return (
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
-          <div style={{ fontSize: 48 }}>😕</div>
+          <div style={{ fontSize: 48 }}><Icon name="frown" size={48} /></div>
           <h2 style={{ color: NAVY }}>{t("opor_det_not_found")}</h2>
           <button
             onClick={() => setLocation("/app/oportunidades")}
@@ -205,7 +206,7 @@ export default function OportunidadeDetalhe() {
           <div style={{ display: "grid", gap: 10, marginBottom: 20 }}>
             {opp.location && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#555" }}>
-                <span>📍</span> {opp.location}
+                <span><Icon name="pin" size={18} /></span> {opp.location}
               </div>
             )}
             {isVaga && opp.salary && (
@@ -215,23 +216,23 @@ export default function OportunidadeDetalhe() {
             )}
             {!isVaga && opp.price && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: GOLD, fontWeight: 700 }}>
-                <span>🏷️</span> {opp.price}
+                <span><Icon name="tag" size={18} /></span> {opp.price}
               </div>
             )}
             {opp.contact_email && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
-                <span>✉️</span>
+                <span><Icon name="mail" size={18} /></span>
                 <a href={`mailto:${opp.contact_email}`} style={{ color: GOLD }}>
                   {opp.contact_email}
                 </a>
               </div>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#aaa" }}>
-              <span>📅</span> {t("opor_det_published")} {fmtDate(opp.created_at, {}, lang)}
+              <span><Icon name="calendar" size={18} /></span> {t("opor_det_published")} {fmtDate(opp.created_at, {}, lang)}
             </div>
             {isVaga && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#aaa" }}>
-                <span>👥</span> {opp.applications_count ?? 0} {t("opor_det_applications")}
+                <span><Icon name="users" size={18} /></span> {opp.applications_count ?? 0} {t("opor_det_applications")}
               </div>
             )}
           </div>
@@ -246,7 +247,7 @@ export default function OportunidadeDetalhe() {
 
           {opp.expires_at && (
             <div style={{ marginTop: 16, padding: 12, backgroundColor: "#fff7ed", borderRadius: 10, border: "1px solid #fed7aa", display: "flex", alignItems: "center", gap: 8 }}>
-              <span>⚠️</span>
+              <span><Icon name="alert" size={18} /></span>
               <span style={{ fontSize: 13, color: "#92400e" }}>{t("opor_det_expires")} {fmtDate(opp.expires_at, {}, lang)}</span>
             </div>
           )}
@@ -259,7 +260,7 @@ export default function OportunidadeDetalhe() {
               opp.is_applied ? (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: 16 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span style={{ fontSize: 20 }}>✅</span>
+                    <span style={{ fontSize: 20 }}><Icon name="check" size={20} /></span>
                     <span style={{ fontSize: 15, fontWeight: 700, color: "#16a34a" }}>{t("opor_det_applied")}</span>
                   </div>
                   {myCvSignedUrl && (
@@ -268,7 +269,7 @@ export default function OportunidadeDetalhe() {
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ fontSize: 13, color: GOLD, fontWeight: 600, textDecoration: "none" }}
-                    >📄 {t("opor_det_view_cv")}</a>
+                    ><Icon name="file" size={16} style={{ marginRight: 6 }} />{t("opor_det_view_cv")}</a>
                   )}
                 </div>
               ) : (
@@ -290,7 +291,7 @@ export default function OportunidadeDetalhe() {
             ) : (
               isInterested ? (
                 <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "center", padding: 16 }}>
-                  <span style={{ fontSize: 20 }}>✅</span>
+                  <span style={{ fontSize: 20 }}><Icon name="check" size={20} /></span>
                   <span style={{ fontSize: 15, fontWeight: 700, color: GOLD }}>{t("opor_det_interested")}</span>
                 </div>
               ) : (

@@ -7,6 +7,8 @@ import { PaywallPage } from "@/components/PaywallPage";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchUserAnalytics, UserAnalytics, DailyEngagement } from "@/services/api";
 import { fmtNumber } from "@/lib/formatLocale";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -20,7 +22,7 @@ function StatCard({ label, value, icon, color, lang }: { label: string; value: n
       backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`,
       padding: "20px 24px", display: "flex", alignItems: "center", gap: 16, flex: 1, minWidth: 140,
     }}>
-      <div style={{ fontSize: 32 }}>{icon}</div>
+      <div style={{ fontSize: 32 }}><EmojiIcon emoji={icon} size={32} /></div>
       <div>
         <div style={{ fontSize: 28, fontWeight: 800, color: color ?? NAVY }}>{fmtNumber(value, {}, lang)}</div>
         <div style={{ fontSize: 13, color: MUTED, fontWeight: 500 }}>{label}</div>
@@ -209,8 +211,8 @@ export default function AnalyticsPage() {
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: 14, alignItems: "center", flexShrink: 0 }}>
-                        <span style={{ fontSize: 12, color: "#e74c3c", fontWeight: 700 }}>❤️ {post.likes_count}</span>
-                        <span style={{ fontSize: 12, color: "#3498db", fontWeight: 700 }}>💬 {post.comments_count}</span>
+                        <span style={{ fontSize: 12, color: "#e74c3c", fontWeight: 700 }}><Icon name="heart" size={16} style={{ marginRight: 6 }} />{post.likes_count}</span>
+                        <span style={{ fontSize: 12, color: "#3498db", fontWeight: 700 }}><Icon name="message" size={16} style={{ marginRight: 6 }} />{post.comments_count}</span>
                       </div>
                     </div>
                   ))}
@@ -220,7 +222,7 @@ export default function AnalyticsPage() {
 
             <div style={{ padding: 16, backgroundColor: "#fff8e7", borderRadius: 12, border: "1px solid #f0d080" }}>
               <p style={{ fontSize: 13, color: "#7a5c00", margin: 0 }}>
-                <strong>💡 Dica:</strong> Publique conteúdo sobre vinhos, eventos e novidades do mercado para aumentar seu engajamento. Utilize hashtags relevantes e marque pessoas para expandir seu alcance.
+                <strong><Icon name="bulb" size={16} style={{ marginRight: 6 }} />Dica:</strong> Publique conteúdo sobre vinhos, eventos e novidades do mercado para aumentar seu engajamento. Utilize hashtags relevantes e marque pessoas para expandir seu alcance.
               </p>
             </div>
           </>

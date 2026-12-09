@@ -13,6 +13,8 @@ import {
   requestGroupJoinWeb,
 } from "@/services/api";
 import { fmtNumber } from "@/lib/formatLocale";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -102,7 +104,7 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
         )}
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: 12, color: MUTED }}>👥 {t(group.member_count === 1 ? "group_member_count_one" : "group_member_count_other", { count: fmtNumber(group.member_count ?? 0, {}, i18n.language) })}</span>
+          <span style={{ fontSize: 12, color: MUTED }}><Icon name="users" size={16} style={{ marginRight: 6 }} />{t(group.member_count === 1 ? "group_member_count_one" : "group_member_count_other", { count: fmtNumber(group.member_count ?? 0, {}, i18n.language) })}</span>
 
           {group.is_member ? (
             <div style={{ display: "flex", gap: 6 }}>
@@ -115,7 +117,7 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
                 onClick={() => setLocation(`/app/mensagens?conv=${group.id}`)}
                 style={{ fontSize: 12, fontWeight: 700, padding: "5px 12px", borderRadius: 8, border: "none", backgroundColor: NAVY, color: "#fff", cursor: "pointer" }}
               >
-                💬 Chat
+                <Icon name="message" size={16} style={{ marginRight: 6 }} />Chat
               </button>
               <button onClick={handleLeave} disabled={busy} style={{
                 fontSize: 11, fontWeight: 700, padding: "5px 12px", borderRadius: 8,
@@ -233,7 +235,7 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
                 backgroundColor: WHITE, fontFamily: "inherit", textAlign: "left",
               }}>
                 <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: access === opt.value ? `${GOLD}20` : "#f5f5f0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>
-                  {opt.icon}
+                  <EmojiIcon emoji={opt.icon} size={16} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{opt.label}</div>
@@ -426,7 +428,7 @@ export function GruposContent() {
 
           {filteredMine.length === 0 && filteredExplore.length === 0 && !dbError && (
             <div style={{ textAlign: "center", padding: "60px 0", color: MUTED }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>🔍</div>
+              <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="search" size={40} /></div>
               <p style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>
                 {search || activeCategory !== "Todos" ? t("group_empty") : t("group_no_groups_yet")}
               </p>
@@ -458,7 +460,7 @@ export function GruposContent() {
           onClick={() => setLockedCreate(false)}>
           <div style={{ backgroundColor: "#fff", borderRadius: 18, padding: 40, maxWidth: 380, width: "90%", textAlign: "center" }}
             onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 44, marginBottom: 16 }}>🔒</div>
+            <div style={{ fontSize: 44, marginBottom: 16 }}><Icon name="lock" size={44} /></div>
             <h3 style={{ fontSize: 18, fontWeight: 800, color: "#0d1b2a", marginBottom: 8 }}>{t("group_locked_title")}</h3>
             <p style={{ fontSize: 14, color: "#7a8494", marginBottom: 24, lineHeight: 1.6 }}>
               {t("group_locked_desc")}

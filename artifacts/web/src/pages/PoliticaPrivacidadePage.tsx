@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
+import { Icon } from "@/components/ui/Icon";
 
 const navy = "#0d1b2a";
 const gold = "#c9a84c";
@@ -78,7 +79,7 @@ export default function PoliticaPrivacidadePage() {
           backgroundColor: gold + "18", borderRadius: 14, border: `1px solid ${gold}40`,
           padding: 20, display: "flex", alignItems: "flex-start", gap: 12, marginTop: 8,
         }}>
-          <span style={{ fontSize: 18, flexShrink: 0 }}>🛡️</span>
+          <span style={{ fontSize: 18, flexShrink: 0 }}><Icon name="shield" size={18} /></span>
           <p style={{ fontSize: 14, lineHeight: 1.7, color: navy, margin: 0 }}>
             {t("politica_commitment")}
           </p>

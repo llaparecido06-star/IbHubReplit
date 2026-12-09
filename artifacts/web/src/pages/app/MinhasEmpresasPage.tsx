@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { fetchWebCompanyPages, type WebCompanyPage } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -106,7 +107,7 @@ export default function MinhasEmpresasPage() {
             backgroundColor: WHITE, borderRadius: 16, border: `1px solid ${BORDER}`,
             padding: "48px 24px", textAlign: "center",
           }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>🏢</div>
+            <div style={{ fontSize: 48, marginBottom: 16 }}><Icon name="building" size={48} /></div>
             <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>
               {t("minhas_empresas_empty_title")}
             </h2>
@@ -142,7 +143,7 @@ export default function MinhasEmpresasPage() {
                 onMouseEnter={e => (e.currentTarget.style.backgroundColor = GOLD + "12")}
                 onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
               >
-                🔒 {t("minhas_empresas_upgrade_btn")}
+                <Icon name="lock" size={16} style={{ marginRight: 6 }} />{t("minhas_empresas_upgrade_btn")}
               </button>
             )}
           </div>

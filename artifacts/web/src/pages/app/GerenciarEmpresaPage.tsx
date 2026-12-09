@@ -24,6 +24,8 @@ import {
   WebCompanyMember,
   WebSearchProfile,
 } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -216,7 +218,7 @@ function MembrosTab({ companyId, ownerId, currentUserId }: { companyId: string; 
         {/* Role description hint */}
         {(() => {
           const opt = ROLE_OPTIONS.find(r => r.value === newRole);
-          return opt ? <p style={{ fontSize: 12, color: MUTED, margin: "0 0 12px" }}>💡 {opt.desc}</p> : null;
+          return opt ? <p style={{ fontSize: 12, color: MUTED, margin: "0 0 12px" }}><Icon name="bulb" size={16} style={{ marginRight: 6 }} />{opt.desc}</p> : null;
         })()}
 
         {/* Search results */}
@@ -263,7 +265,7 @@ function MembrosTab({ companyId, ownerId, currentUserId }: { companyId: string; 
       {/* Current members list */}
       <div style={{ backgroundColor: WHITE, borderRadius: 14, border: `1px solid ${BORDER}`, padding: 20 }}>
         <h3 style={{ fontSize: 14, fontWeight: 800, color: NAVY, margin: "0 0 14px" }}>
-          👥 Equipe atual
+          <Icon name="users" size={16} style={{ marginRight: 6 }} />Equipe atual
           <span style={{ fontWeight: 500, color: MUTED, marginLeft: 8, fontSize: 13 }}>({members.length + 1} membro{members.length + 1 !== 1 ? "s" : ""})</span>
         </h3>
 
@@ -401,7 +403,7 @@ function MembrosTab({ companyId, ownerId, currentUserId }: { companyId: string; 
               </div>
             </div>
             <p style={{ fontSize: 13, color: RED, fontWeight: 600, margin: "0 0 16px" }}>
-              ⚠️ Você perderá o papel de Proprietário e se tornará Editor. Esta ação não pode ser desfeita por aqui.
+              <Icon name="alert" size={16} style={{ marginRight: 6 }} />Você perderá o papel de Proprietário e se tornará Editor. Esta ação não pode ser desfeita por aqui.
             </p>
             {transferError && <p style={{ color: RED, fontSize: 13, margin: "0 0 12px" }}>{transferError}</p>}
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
@@ -572,7 +574,7 @@ export default function GerenciarEmpresaPage() {
     return (
       <AppShell>
         <div style={{ maxWidth: 600, margin: "0 auto", padding: 48, textAlign: "center" }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>🔒</div>
+          <div style={{ fontSize: 48, marginBottom: 12 }}><Icon name="lock" size={48} /></div>
           <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>Acesso restrito</h2>
           <p style={{ color: MUTED }}>
             {userRole
@@ -670,7 +672,7 @@ export default function GerenciarEmpresaPage() {
             ← Voltar
           </button>
           <div style={{ flex: 1 }}>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 2 }}>✏️ Editar Página de Empresa</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 2 }}><Icon name="pencil" size={16} style={{ marginRight: 6 }} />Editar Página de Empresa</h1>
             {company && <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{company.name}</p>}
           </div>
           {userRole && (
@@ -773,7 +775,7 @@ export default function GerenciarEmpresaPage() {
                     position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
                     backgroundColor: "rgba(13,27,42,0.45)", color: WHITE, fontSize: 13, fontWeight: 700, gap: 6,
                   }}>
-                    📷 {uploadingCover ? "Enviando..." : (coverPreview ? "Trocar capa" : "Adicionar capa")}
+                    <Icon name="camera" size={16} style={{ marginRight: 6 }} />{uploadingCover ? "Enviando..." : (coverPreview ? "Trocar capa" : "Adicionar capa")}
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -899,14 +901,14 @@ export default function GerenciarEmpresaPage() {
                       onClick={() => setLocation(`/app/empresa/${companyId}?tab=${s.key}`)}
                       style={{ padding: "9px 14px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, color: NAVY, fontWeight: 700, cursor: "pointer", fontSize: 13, display: "inline-flex", alignItems: "center", gap: 8 }}
                     >
-                      <span aria-hidden>{s.icon}</span> {s.label} →
+                      <span aria-hidden><EmojiIcon emoji={s.icon} size={16} /></span> {s.label} →
                     </button>
                   ))}
                 </div>
               </div>
 
               {error && <p style={{ color: RED, fontSize: 13, fontWeight: 600, margin: 0 }}>{error}</p>}
-              {saved && <p style={{ color: "#28a745", fontSize: 13, fontWeight: 700, margin: 0 }}>✅ Alterações salvas com sucesso!</p>}
+              {saved && <p style={{ color: "#28a745", fontSize: 13, fontWeight: 700, margin: 0 }}><Icon name="check" size={16} style={{ marginRight: 6 }} />Alterações salvas com sucesso!</p>}
 
               <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", paddingTop: 8, borderTop: `1px solid ${BORDER}` }}>
                 <button

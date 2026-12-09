@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -73,7 +74,7 @@ export default function ReportarBugPage() {
             width: 100, height: 100, borderRadius: 50, backgroundColor: `${PURPLE}20`,
             display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px",
             fontSize: 48,
-          }} aria-hidden>✅</div>
+          }} aria-hidden><Icon name="check" size={48} /></div>
           <h1 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>{t("report_bug_success_title")}</h1>
           <p style={{ fontSize: 15, color: MUTED, lineHeight: 1.55, margin: "0 0 24px" }}>
             {t("report_bug_success_body")}
@@ -110,7 +111,7 @@ export default function ReportarBugPage() {
           display: "flex", alignItems: "flex-start", gap: 10, padding: 14,
           backgroundColor: `${PURPLE}15`, border: `1px solid ${PURPLE}35`, borderRadius: 12,
         }}>
-          <span aria-hidden style={{ fontSize: 16 }}>⚠️</span>
+          <span aria-hidden style={{ fontSize: 16 }}><Icon name="alert" size={16} /></span>
           <div style={{ fontSize: 13, color: NAVY, lineHeight: 1.5 }}>
             {t("report_bug_hint")}
           </div>
@@ -122,7 +123,7 @@ export default function ReportarBugPage() {
             backgroundColor: "#fff5f5", border: "1px solid #fecaca", borderRadius: 10,
             color: "#dc2626", fontSize: 13,
           }}>
-            <span aria-hidden>⚠️</span>{error}
+            <span aria-hidden><Icon name="alert" size={18} /></span>{error}
           </div>
         )}
 

@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { ensureReferralCode, fetchMyReferralCount, fetchReferralLeaderboard, ReferralRankEntry } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -113,7 +114,7 @@ export default function ReferralPage() {
 
               {leaderboard.length === 0 ? (
                 <div style={{ textAlign: "center", padding: 48 }}>
-                  <div style={{ fontSize: 40, marginBottom: 10 }}>🎁</div>
+                  <div style={{ fontSize: 40, marginBottom: 10 }}><Icon name="gift" size={40} /></div>
                   <p style={{ color: MUTED, fontWeight: 600 }}>{t("ref_leaderboard_empty")}</p>
                 </div>
               ) : (

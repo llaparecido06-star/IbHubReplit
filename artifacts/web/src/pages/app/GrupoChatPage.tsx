@@ -21,6 +21,7 @@ import {
 } from "@/services/api";
 import { validateChatFile, MAX_CHAT_FILE_SIZE, formatFileSize } from "@/constants/chatUploads";
 import { AudioRecorder } from "@/components/chat/AudioRecorder";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -416,7 +417,7 @@ export default function GrupoChatPage() {
               <span style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>{groupName}</span>
             </div>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 32, gap: 16, textAlign: "center" }}>
-              <div style={{ width: 72, height: 72, borderRadius: "50%", background: GOLD + "20", border: `2px solid ${GOLD}40`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}>⏳</div>
+              <div style={{ width: 72, height: 72, borderRadius: "50%", background: GOLD + "20", border: `2px solid ${GOLD}40`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}><Icon name="hourglass" size={32} /></div>
               <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{t("grupo_chat_pending_approval")}</div>
               <div style={{ fontSize: 14, color: MUTED, maxWidth: 340, lineHeight: 1.6 }}>
                 {t("grupo_chat_pending_desc", { groupName })}
@@ -455,7 +456,7 @@ export default function GrupoChatPage() {
               <span style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>{pg?.name ?? t("group_name_fallback")}</span>
             </div>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 32, gap: 16, textAlign: "center" }}>
-              <div style={{ width: 72, height: 72, borderRadius: "50%", background: GOLD + "20", border: `2px solid ${GOLD}40`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}>👥</div>
+              <div style={{ width: 72, height: 72, borderRadius: "50%", background: GOLD + "20", border: `2px solid ${GOLD}40`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}><Icon name="users" size={32} /></div>
               {notFound ? (
                 <>
                   <div style={{ fontSize: 18, fontWeight: 700, color: NAVY }}>{t("grupo_chat_not_found")}</div>
@@ -467,7 +468,7 @@ export default function GrupoChatPage() {
                   {pg.description && <div style={{ fontSize: 14, color: MUTED, maxWidth: 360, lineHeight: 1.5 }}>{pg.description}</div>}
                   <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 13, color: MUTED }}>
                     <span>{accessIcon} {accessLabel}</span>
-                    <span>👥 {pg.member_count ?? 0} {(pg.member_count ?? 0) === 1 ? t("grupo_chat_member_count_one") : t("grupo_chat_member_count_many")}</span>
+                    <span><Icon name="users" size={16} style={{ marginRight: 6 }} />{pg.member_count ?? 0} {(pg.member_count ?? 0) === 1 ? t("grupo_chat_member_count_one") : t("grupo_chat_member_count_many")}</span>
                   </div>
                   {pg.access === "restrito" ? (
                     <div style={{ marginTop: 8, padding: "12px 20px", borderRadius: 10, background: "#fee2e2", color: "#b91c1c", fontSize: 14 }}>
@@ -525,7 +526,7 @@ export default function GrupoChatPage() {
                 <img src={groupAvatarUrl} alt={groupName} style={{ width: 46, height: 46, borderRadius: "50%", objectFit: "cover", border: `2px solid ${GOLD}55`, flexShrink: 0 }} />
               ) : (
                 <div style={{ width: 46, height: 46, borderRadius: "50%", background: `${GOLD}18`, border: `2px solid ${GOLD}45`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>
-                  👥
+                  <Icon name="users" size={20} />
                 </div>
               )}
               <div style={{ minWidth: 0 }}>
@@ -555,7 +556,7 @@ export default function GrupoChatPage() {
           {/* Messages */}
           <div ref={listRef} style={{ flex: 1, overflowY: "auto", padding: "12px 14px", display: "flex", flexDirection: "column", gap: 0, background: "#eae6df" }}>
             {loading ? (
-              <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ {t("grupo_chat_loading_msgs")}</div>
+              <div style={{ textAlign: "center", padding: 60, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("grupo_chat_loading_msgs")}</div>
             ) : messages.length === 0 ? (
               <div style={{ textAlign: "center", padding: 60, color: MUTED }}>
                 <div style={{ fontSize: 32, marginBottom: 12 }}>👋</div>
@@ -687,7 +688,7 @@ export default function GrupoChatPage() {
               <div style={{ display: "inline-flex", alignItems: "center", gap: 8, backgroundColor: BG, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "8px 12px", maxWidth: "100%" }}>
                 {attachPreview
                   ? <img src={attachPreview} alt="preview" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover", flexShrink: 0 }} />
-                  : <span style={{ fontSize: 22, flexShrink: 0 }}>📎</span>
+                  : <span style={{ fontSize: 22, flexShrink: 0 }}><Icon name="clip" size={22} /></span>
                 }
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachFile.name}</div>
@@ -736,7 +737,7 @@ export default function GrupoChatPage() {
                 disabled={(!input.trim() && !attachFile) || sending || uploading}
                 style={{ width: 42, height: 42, borderRadius: 21, background: GOLD, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: NAVY, flexShrink: 0, boxShadow: "0 2px 8px rgba(201,168,76,0.35)" }}
               >
-                {sending || uploading ? <span style={{ fontSize: 13 }}>⏳</span> : <SendIcon />}
+                {sending || uploading ? <span style={{ fontSize: 13 }}><Icon name="hourglass" size={14} /></span> : <SendIcon />}
               </button>
             )}
           </div>
@@ -746,7 +747,7 @@ export default function GrupoChatPage() {
       {/* File validation toast */}
       {chatToast && (
         <div style={{ position: "fixed", bottom: 88, left: "50%", transform: "translateX(-50%)", backgroundColor: NAVY, color: WHITE, padding: "12px 20px", borderRadius: 10, fontSize: 14, fontWeight: 500, zIndex: 9999, boxShadow: "0 4px 16px rgba(0,0,0,0.18)", maxWidth: 380, textAlign: "center", pointerEvents: "none" }}>
-          ⚠️ {chatToast}
+          <Icon name="alert" size={16} style={{ marginRight: 6 }} />{chatToast}
         </div>
       )}
 
@@ -783,7 +784,7 @@ export default function GrupoChatPage() {
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#fef2f2"; }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "none"; }}
             >
-              🗑️ {t("grupo_chat_delete_msg")}
+              <Icon name="trash" size={16} style={{ marginRight: 6 }} />{t("grupo_chat_delete_msg")}
             </button>
           </div>
         </div>

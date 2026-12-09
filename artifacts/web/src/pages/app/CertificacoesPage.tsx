@@ -5,6 +5,7 @@ import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallPage } from "@/components/PaywallPage";
 import { AppShell } from "@/components/layout/AppShell";
 import { supabase } from "@/lib/supabase";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -111,7 +112,7 @@ export default function CertificacoesPage() {
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}>🏅 Certificações</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}><Icon name="medal" size={16} style={{ marginRight: 6 }} />Certificações</h1>
             <p style={{ color: MUTED, fontSize: 14 }}>Adicione e gerencie suas certificações profissionais na indústria do vinho.</p>
           </div>
           <button
@@ -172,7 +173,7 @@ export default function CertificacoesPage() {
 
           {certs.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
-              <div style={{ fontSize: 40, marginBottom: 10 }}>🏅</div>
+              <div style={{ fontSize: 40, marginBottom: 10 }}><Icon name="medal" size={40} /></div>
               <p style={{ color: MUTED, fontWeight: 600 }}>Nenhuma certificação</p>
               <p style={{ color: MUTED, fontSize: 13 }}>Adicione suas certificações para fortalecer seu perfil profissional.</p>
             </div>

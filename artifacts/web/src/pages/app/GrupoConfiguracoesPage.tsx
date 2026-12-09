@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { supabase } from "@/lib/supabase";
 import { approveGroupMemberWeb, rejectGroupMemberWeb, leaveGroup } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -143,11 +144,11 @@ function CropModal({ src, onConfirm, onCancel }: {
           onTouchEnd={onEnd}
         />
         <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 13 }}>🔍</span>
+          <span style={{ fontSize: 13 }}><Icon name="search" size={14} /></span>
           <input type="range" min={0.5} max={3} step={0.02} value={scale}
             onChange={e => setScale(parseFloat(e.target.value))}
             style={{ flex: 1, accentColor: GOLD }} />
-          <span style={{ fontSize: 13 }}>🔍</span>
+          <span style={{ fontSize: 13 }}><Icon name="search" size={14} /></span>
         </div>
         <p style={{ fontSize: 12, color: MUTED, margin: "8px 0 20px" }}>Arraste para reposicionar · Slider para zoom</p>
         <div style={{ display: "flex", gap: 10 }}>
@@ -823,7 +824,7 @@ export default function GrupoConfiguracoesPage() {
             </div>
             {pending.length === 0 ? (
               <div style={{ textAlign: "center", padding: "32px 0", color: MUTED }}>
-                <div style={{ fontSize: 36, marginBottom: 10 }}>✅</div>
+                <div style={{ fontSize: 36, marginBottom: 10 }}><Icon name="check" size={36} /></div>
                 <div style={{ fontWeight: 600 }}>{t("group_no_pending")}</div>
               </div>
             ) : (

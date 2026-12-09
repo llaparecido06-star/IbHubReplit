@@ -11,6 +11,7 @@ import {
   TRANSLATION_LANGS,
   type PublishIdentity, type ArticleDetail, type ArticleTranslation,
 } from "@/lib/articlesApi";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -220,7 +221,7 @@ export default function ArticleComposerPage() {
   };
 
   if (loading) {
-    return <AppShell><div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ {t("article_loading")}</div></AppShell>;
+    return <AppShell><div style={{ textAlign: "center", padding: 80, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("article_loading")}</div></AppShell>;
   }
 
   return (
@@ -258,7 +259,7 @@ export default function ArticleComposerPage() {
                   />
                   {uploading && (
                     <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", color: WHITE, fontSize: 14, fontWeight: 600 }}>
-                      ⏳ {t("article_uploading")}
+                      <Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("article_uploading")}
                     </div>
                   )}
                   <button onClick={clearCover} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.6)", border: "none", borderRadius: "50%", width: 30, height: 30, color: WHITE, cursor: "pointer", fontSize: 16 }} aria-label={t("article_remove_cover")}>×</button>
@@ -350,7 +351,7 @@ export default function ArticleComposerPage() {
             {articleId && (
               <div style={{ marginTop: 12, borderTop: `2px solid ${BORDER}`, paddingTop: 28 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
-                  <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: 0 }}>🌐 {t("article_trans_title")}</h2>
+                  <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: 0 }}><Icon name="globe" size={16} style={{ marginRight: 6 }} />{t("article_trans_title")}</h2>
                   <span style={{ fontSize: 13, color: MUTED }}>{t("article_trans_sub")}</span>
                 </div>
 
@@ -375,7 +376,7 @@ export default function ArticleComposerPage() {
                 </div>
 
                 {transLoading ? (
-                  <div style={{ color: MUTED, padding: "20px 0", fontSize: 14 }}>⏳ {t("article_trans_loading")}</div>
+                  <div style={{ color: MUTED, padding: "20px 0", fontSize: 14 }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("article_trans_loading")}</div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
                     {transError && (

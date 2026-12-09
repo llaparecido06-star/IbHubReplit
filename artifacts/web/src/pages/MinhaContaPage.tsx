@@ -27,6 +27,8 @@ import { ci } from "@/lib/corporateInvitationsText";
 import { CorporateAccessPanel } from "@/components/CorporateAccessPanel";
 import { GuestBenefitPanel } from "@/components/GuestBenefitPanel";
 import { usePlans, formatPlanPrice } from "@/hooks/usePlans";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const NAVY  = "#0d1b2a";
 const GOLD  = "#c9a84c";
@@ -341,7 +343,7 @@ export default function MinhaContaPage() {
             {/* Pagamento pendente */}
             {isPastDue && (
               <div style={{ backgroundColor: "#fef3c7", border: "1px solid #fde68a", borderRadius: 10, padding: "12px 14px", marginBottom: 14, fontSize: 13, color: "#92400e", display: "flex", alignItems: "flex-start", gap: 8 }}>
-                <span>⚠️</span>
+                <span><Icon name="alert" size={18} /></span>
                 <span>{t("account_subscription_past_due_msg")} <strong>{t("account_subscription_past_due_action")}</strong> {t("account_subscription_past_due_end")}</span>
               </div>
             )}
@@ -355,7 +357,7 @@ export default function MinhaContaPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {(hasStripeSub || isPastDue) && (
                   <button onClick={handlePortal} disabled={portalLoading} style={{ width: "100%", backgroundColor: NAVY, color: WHITE, border: "none", borderRadius: 10, padding: "14px 0", fontSize: 15, fontWeight: 700, cursor: "pointer", opacity: portalLoading ? 0.7 : 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                    <span>⚙️</span>
+                    <span><Icon name="settings" size={18} /></span>
                     <span>{portalLoading ? t("account_subscription_opening") : t("account_subscription_manage")}</span>
                   </button>
                 )}
@@ -377,7 +379,7 @@ export default function MinhaContaPage() {
 
             {portalError && (
               <p style={{ fontSize: 13, color: "#dc2626", marginTop: 12, textAlign: "center", backgroundColor: "#fef2f2", padding: "10px", borderRadius: 8 }}>
-                ⚠️ {portalError}
+                <Icon name="alert" size={16} style={{ marginRight: 6 }} />{portalError}
               </p>
             )}
           </Card>
@@ -558,7 +560,7 @@ export default function MinhaContaPage() {
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = `${GOLD}12`; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = BG; }}
               >
-                <span style={{ fontSize: 22 }} aria-hidden>{item.icon}</span>
+                <span style={{ fontSize: 22 }} aria-hidden><EmojiIcon emoji={item.icon} size={22} /></span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{item.label}</div>
                   <div style={{ fontSize: 12, color: MUTED }}>{item.desc}</div>
@@ -752,7 +754,7 @@ export default function MinhaContaPage() {
             {/* Language picker */}
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase" as const, padding: "0 2px 8px" }}>
-                🌐 {t("account_lang_title")}
+                <Icon name="globe" size={16} style={{ marginRight: 6 }} />{t("account_lang_title")}
               </div>
               <div style={{ backgroundColor: WHITE, borderRadius: 12, border: `1px solid ${BORDER}`, padding: "12px 14px" }}>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

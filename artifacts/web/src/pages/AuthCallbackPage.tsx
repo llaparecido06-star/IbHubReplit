@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { launchCheckoutReturnPath } from "@/lib/launchCheckoutIntent";
+import { Icon } from "@/components/ui/Icon";
 
 export default function AuthCallbackPage() {
   const { t } = useTranslation();
@@ -115,7 +116,7 @@ export default function AuthCallbackPage() {
         fontFamily: "'Inter', sans-serif", padding: 24,
       }}>
         <div style={{ backgroundColor: "#fdecea", border: "1px solid #f5c6cb", borderRadius: 12, padding: "20px 24px", maxWidth: 400, textAlign: "center" }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>⚠️</div>
+          <div style={{ fontSize: 32, marginBottom: 12 }}><Icon name="alert" size={32} /></div>
           <p style={{ fontSize: 15, color: "#c0392b", marginBottom: 20 }}>{error}</p>
           <button
             onClick={() => setLocation("/login")}

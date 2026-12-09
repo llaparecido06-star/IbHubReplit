@@ -46,6 +46,8 @@ const BORDER = "#e8e8e3";
 const MUTED  = "#7a8494";
 
 import { resolvePlanStyle, isFreePlan } from "@/components/PlanBadge";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 function planBadgeStyle(plan?: string | null): { color: string; label: string } | null {
   if (isFreePlan(plan)) return null;
@@ -168,7 +170,7 @@ export function WineTastingCardWeb({ content }: { content: string }) {
               backgroundColor: GOLD, borderRadius: 8,
               padding: "3px 8px",
             }}>
-              <span style={{ fontSize: 13 }}>⭐</span>
+              <span style={{ fontSize: 13 }}><Icon name="star" size={14} /></span>
               <span style={{ fontSize: 13, fontWeight: 800, color: WHITE }}>{scoreEntry.value}</span>
             </div>
           )}
@@ -176,7 +178,7 @@ export function WineTastingCardWeb({ content }: { content: string }) {
       )}
       {!titleEntry && scoreEntry && (
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-          <span>⭐</span>
+          <span><Icon name="star" size={18} /></span>
           <span style={{ fontSize: 14, fontWeight: 700, color: GOLD }}>{scoreEntry.value}</span>
         </div>
       )}
@@ -184,7 +186,7 @@ export function WineTastingCardWeb({ content }: { content: string }) {
         <div style={{ borderTop: `1px solid ${GOLD}25`, paddingTop: 10, display: "flex", flexDirection: "column", gap: 5 }}>
           {rows.map(({ field, value }) => (
             <div key={field.prefix} style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13 }}>
-              <span style={{ fontSize: 14, flexShrink: 0, lineHeight: 1.4 }}>{field.icon}</span>
+              <span style={{ fontSize: 14, flexShrink: 0, lineHeight: 1.4 }}><EmojiIcon emoji={field.icon} size={14} /></span>
               {field.label && (
                 <span style={{ fontWeight: 600, color: MUTED, minWidth: 100, flexShrink: 0 }}>{field.label}:</span>
               )}
@@ -639,7 +641,7 @@ function PostCard({
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}12`; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                   >
-                    <span>✏️</span> {t("feed_edit_post")}
+                    <span><Icon name="pencil" size={18} /></span> {t("feed_edit_post")}
                   </button>
                   <button
                     onClick={() => { setShowMenu(false); if (window.confirm(t("feed_confirm_delete"))) onDelete?.(post.id); }}
@@ -647,7 +649,7 @@ function PostCard({
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "#fef2f2"; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                   >
-                    <span>🗑️</span> {t("feed_delete_post")}
+                    <span><Icon name="trash" size={18} /></span> {t("feed_delete_post")}
                   </button>
                 </>
               ) : (
@@ -658,7 +660,7 @@ function PostCard({
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}12`; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                   >
-                    <span>🚩</span> {t("feed_report_post")}
+                    <span><Icon name="flag" size={18} /></span> {t("feed_report_post")}
                   </button>
                   {post.author?.id && (
                     <button
@@ -667,7 +669,7 @@ function PostCard({
                       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "#fef2f2"; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                     >
-                      <span>🚫</span> {t("feed_block_user", { name: authorName.split(" ")[0] })}
+                      <span><Icon name="ban" size={18} /></span> {t("feed_block_user", { name: authorName.split(" ")[0] })}
                     </button>
                   )}
                 </>
@@ -756,7 +758,7 @@ function PostCard({
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = GOLD; (e.currentTarget as HTMLElement).style.background = `${GOLD}08`; }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = "#e8eaed"; (e.currentTarget as HTMLElement).style.background = "#f8f9fa"; }}
           >
-            <span style={{ fontSize: 28, flexShrink: 0 }}>📄</span>
+            <span style={{ fontSize: 28, flexShrink: 0 }}><Icon name="file" size={28} /></span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {post.pdf_name || "Documento PDF"}
@@ -964,7 +966,7 @@ function PostTrigger({
             background: "none", border: `1px solid ${BORDER}`, borderRadius: 20,
             fontSize: 13, color: MUTED, cursor: "pointer", fontFamily: "inherit",
           }}>
-            {item.icon}{item.label}
+            <EmojiIcon emoji={item.icon} size={16} />{item.label}
           </button>
         ))}
       </div>
@@ -1414,7 +1416,7 @@ export default function AppFeedPage() {
           ) : posts.length === 0 && !loading ? (
             activeCompany ? (
               <div style={{ textAlign: "center", padding: 48, color: MUTED, backgroundColor: WHITE, borderRadius: 14, border: `1px solid ${BORDER}` }}>
-                <div style={{ fontSize: 40, marginBottom: 12 }}>🏢</div>
+                <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="building" size={40} /></div>
                 <div style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 6 }}>{t("feed_empty_company_title")}</div>
                 <div style={{ fontSize: 13 }}>{t("feed_empty_company_sub", { name: activeCompany.name })}</div>
               </div>
@@ -1499,7 +1501,7 @@ export default function AppFeedPage() {
           maxWidth: 380, textAlign: "center", pointerEvents: "none",
           whiteSpace: "nowrap",
         }}>
-          ✅ {toast}
+          <Icon name="check" size={16} style={{ marginRight: 6 }} />{toast}
         </div>
       )}
 

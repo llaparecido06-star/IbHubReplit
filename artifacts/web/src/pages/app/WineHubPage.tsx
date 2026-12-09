@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { fetchWines, Wine, WineScore, WineFacets } from "@/services/wineHub";
 import { AddWineToHubModal } from "@/components/AddWineToHubModal";
 import { fmtNumber } from "@/lib/formatLocale";
+import { Icon } from "@/components/ui/Icon";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -146,7 +147,7 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
             }}>{wine.tipo}{wine.cor ? ` · ${wine.cor}` : ""}</span>
           )}
           {wine.uva && (
-            <span style={{ fontSize: 11, color: MUTED }}>🍇 {wine.uva}</span>
+            <span style={{ fontSize: 11, color: MUTED }}><Icon name="grape" size={16} style={{ marginRight: 6 }} />{wine.uva}</span>
           )}
           {wine.preco_real != null && (
             <span style={{ fontSize: 11, color: MUTED }}>
@@ -158,7 +159,7 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
         {/* Importer */}
         {wine.importador && (
           <div style={{ fontSize: 11, color: MUTED }}>
-            🏢 {wine.importador}
+            <Icon name="building" size={16} style={{ marginRight: 6 }} />{wine.importador}
           </div>
         )}
       </div>
@@ -385,7 +386,7 @@ export default function WineHubPage() {
 
         {/* ── Content ── */}
         {loading ? (
-          <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ {t("wine_hub_loading")}</div>
+          <div style={{ textAlign: "center", padding: 80, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("wine_hub_loading")}</div>
         ) : wines.length === 0 ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>

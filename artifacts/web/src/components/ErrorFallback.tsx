@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "@/components/ui/Icon";
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -62,7 +63,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           boxShadow: "0 4px 20px rgba(0,0,0,0.05)",
         }}
       >
-        <div style={{ fontSize: 48, marginBottom: 12 }} aria-hidden>⚠️</div>
+        <div style={{ fontSize: 48, marginBottom: 12 }} aria-hidden><Icon name="alert" size={48} /></div>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>
           {t("error_fallback_title")}
         </h1>
