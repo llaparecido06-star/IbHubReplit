@@ -8,15 +8,10 @@ import { GetStripeSalesCatalogResponse } from "@workspace/api-zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
-import {
-  customerColumn, dualStripeReady, newPricePlanMap, NEW_STRIPE_PRICES,
-  portalConfiguration, salesStripeAccount, stripeClient, subscriptionAccount,
-  validateNewPrice, verifyStripeWebhook, type StripeAccount,
-  verifyNewStripeIdentity,
-} from "../lib/stripeAccounts.js";
+import { customerColumn, dualStripeReady, NEW_STRIPE_PRICES, portalConfiguration, salesStripeAccount, stripeClient, subscriptionAccount, validateNewPrice, verifyStripeWebhook, type StripeAccount, verifyNewStripeIdentity } from "../lib/stripeAccounts.js";
 import { claimStripeEvent, createReservedStripeCheckout, finishStripeEvent } from "../lib/stripeCheckoutReservation.js";
 import { LaunchOfferError, prepareLaunchOffer, LAUNCH_OFFER_END } from "../lib/launchOffer.js";
-import { parseLaunchReferral, resolveLaunchAttribution, recordLaunchInvoice, recordLaunchRefund } from "../lib/launchAttribution.js";
+import { parseLaunchReferral, resolveLaunchAttribution, recordLaunchRefund } from "../lib/launchAttribution.js";
 import { validateBody } from "../middlewares/validate.js";
 import {
   enqueueSubscriptionActivatedEmail,
@@ -25,6 +20,8 @@ import {
 } from "../lib/subscriptionEmail.js";
 import { isPaidOnboardingCheckout } from "../lib/subscriptionOnboarding.js";
 import { buildPriceToplanMap, canFulfillCreditPurchase, fetchPlanPriceIds, fulfillCreditPurchase, getBillingDay, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, hasSubscriptionEntitlement, normalizePlanId, resolvePlanFromSubscription, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
+import { handleInvoicePaid } from "../lib/stripeWebhook/invoicePaid.js";
+import type { StripeWebhookContext } from "../lib/stripeWebhook/context.js";
 
 const router: IRouter = Router();
 
@@ -855,43 +852,9 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         throw new Error("Stripe customer not linked; retry after reconciliation.");
       }
     }
+    const context: StripeWebhookContext = { req, stripe, account, event };
     switch (event.type) {
-      case "invoice.paid": {
-        await recordLaunchInvoice({
-          stripe, db: supabaseAdmin, account, invoiceId: (event.data.object as Stripe.Invoice).id,
-          resolveOwner: (userId, customerId) => resolveUserId(userId, customerId, account),
-          resolvePlan: sub => resolvePlanFromSubscription(sub, newPricePlanMap(), account),
-        });
-        const invoice = event.data.object as Stripe.Invoice;
-        // A paid first invoice also covers delayed subscription payments.
-        // Renewals, prorations, zero-value invoices and credit packs do not
-        // trigger onboarding. No benefit or balance is changed in this branch.
-        if (invoice.status === "paid" && invoice.amount_paid > 0
-          && invoice.billing_reason === "subscription_create") {
-          const subId = getInvoiceSubscriptionId(invoice);
-          if (!subId) break;
-          const sub = await stripe.subscriptions.retrieve(subId, { expand: ["items.data.price"] });
-          if (sub.status !== "active") break;
-          const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
-          const userId = await resolveUserId(sub.metadata?.supabase_user_id, customerId, account);
-          if (!userId) break;
-          const current = await getProfileSubscriptionState(userId);
-          if (current.subscriptionId && (current.subscriptionId !== sub.id || current.account !== account)) break;
-          const plan = resolvePlanFromSubscription(sub, await buildPriceToplanMap(account), account);
-          if (!plan) throw new Error("Paid invoice onboarding requires a known plan");
-          if (current.subscriptionId !== sub.id || current.status !== "active" || current.plan !== plan) {
-            // Retry this authenticated event after the activation event lands;
-            // never tell a customer their benefits are ready before they are.
-            throw new Error("Paid invoice onboarding is awaiting benefit activation");
-          }
-          await enqueueSubscriptionActivatedEmail({
-            userId, planId: plan,
-            billingCycle: sub.items.data[0]?.price.recurring?.interval === "year" ? "anual" : "mensal",
-            provider: "stripe", activationKey: `stripe:${sub.id}:${plan}`, paymentConfirmed: true,
-          });
-        }
-        break;
-      }
+      case "invoice.paid": await handleInvoicePaid(context); break;
       case "charge.refunded": {
         await recordLaunchRefund(stripe, supabaseAdmin, account, (event.data.object as Stripe.Charge).id);
         break;
