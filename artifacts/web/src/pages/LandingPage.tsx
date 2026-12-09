@@ -343,7 +343,7 @@ export default function LandingPage() {
               <p data-reveal className="mx-auto mt-4 max-w-[40ch]" style={{ "--rd": "0.1s", color: "var(--ivory-dim)", fontSize: "1.1rem" } as CSSProperties}>{t("plans_no_fine_print")}</p>
             </div>
             <div className="as" data-reveal>
-              <div className="as-plans">
+              <div className="as-plans" data-n={paidPlans.length}>
                 {[...paidPlans].sort((a, b) => a.price_cents - b.price_cents).map((plan) => {
                   const planKey = plan.name.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
                   const isPopular = plan.id === "empresa" || planKey.includes("exclusive") || plan.price_cents === 37500;
@@ -355,7 +355,7 @@ export default function LandingPage() {
                       {isPopular && <span className="as-flag">{t("landing_plans_rec")}</span>}
                       <h3 className="as-name">{plan.name}</h3>
                       {planCopyInPt && copy?.tagline && <p className="as-tagline">{copy.tagline}</p>}
-                      <p className="as-credits">{t("landing_plans_credits", { n: plan.ai_search_credits ?? 0 })}</p>
+                      <p className="as-credits">{(plan.ai_search_credits ?? 0) > 0 ? t("landing_plans_credits", { n: plan.ai_search_credits }) : t("landing_plans_no_credits")}</p>
                       <div className="as-price">
                         <PriceDisplay priceStr={price.main} />
                         {price.period && <div className="per">{price.period}</div>}
