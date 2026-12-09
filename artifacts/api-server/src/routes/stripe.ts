@@ -13,18 +13,15 @@ import { claimStripeEvent, createReservedStripeCheckout, finishStripeEvent } fro
 import { LaunchOfferError, prepareLaunchOffer, LAUNCH_OFFER_END } from "../lib/launchOffer.js";
 import { parseLaunchReferral, resolveLaunchAttribution } from "../lib/launchAttribution.js";
 import { validateBody } from "../middlewares/validate.js";
-import {
-  enqueueSubscriptionActivatedEmail,
-  enqueueSubscriptionCancelledEmail,
-  enqueueSubscriptionPaymentFailedEmail,
-} from "../lib/subscriptionEmail.js";
+import { enqueueSubscriptionCancelledEmail, enqueueSubscriptionPaymentFailedEmail } from "../lib/subscriptionEmail.js";
 
-import { buildPriceToplanMap, canFulfillCreditPurchase, fetchPlanPriceIds, fulfillCreditPurchase, getBillingDay, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, hasSubscriptionEntitlement, normalizePlanId, resolvePlanFromSubscription, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
+import { buildPriceToplanMap, fetchPlanPriceIds, getBillingDay, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, hasSubscriptionEntitlement, normalizePlanId, resolvePlanFromSubscription, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
 import { handleInvoicePaid } from "../lib/stripeWebhook/invoicePaid.js";
 import type { StripeWebhookContext } from "../lib/stripeWebhook/context.js";
 import { handleChargeRefunded } from "../lib/stripeWebhook/chargeRefunded.js";
 import { handleBillingPortalConfiguration } from "../lib/stripeWebhook/billingPortalConfiguration.js";
 import { handleCheckoutSessionCompleted } from "../lib/stripeWebhook/checkoutSessionCompleted.js";
+import { handleCheckoutSessionAsyncPaymentSucceeded } from "../lib/stripeWebhook/checkoutSessionAsyncPaymentSucceeded.js";
 
 const router: IRouter = Router();
 
@@ -862,46 +859,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "billing_portal.configuration.created":
       case "billing_portal.configuration.updated": await handleBillingPortalConfiguration(context); break;
       case "checkout.session.completed": await handleCheckoutSessionCompleted(context); break;
-
-      // Delayed payment methods (e.g. boleto) complete asynchronously — same credit logic
-      case "checkout.session.async_payment_succeeded": {
-        const sess   = event.data.object as Stripe.Checkout.Session;
-        const custId = typeof sess.customer === "string" ? sess.customer : undefined;
-        const userId = await resolveUserId(sess.metadata?.supabase_user_id, custId, account);
-        if (!userId) break;
-
-        if (sess.metadata?.credit_package_id) {
-          if (!await canFulfillCreditPurchase(userId, sess.id, req.log)) break;
-
-          const iaCredits         = parseInt(sess.metadata.ia_credits         ?? "0", 10);
-          const aiCredits         = parseInt(sess.metadata.ai_credits         ?? "0", 10);
-          const revelationCredits = parseInt(sess.metadata.revelation_credits ?? "0", 10);
-          const unifiedAiCredits = Math.max(iaCredits, aiCredits);
-          if (!await fulfillCreditPurchase(sess.id, userId, unifiedAiCredits, revelationCredits)) {
-            req.log.info({ sessionId: sess.id }, "async credit purchase already processed — skipping");
-            break;
-          }
-          req.log.info({ sessionId: sess.id, userId, iaCredits, aiCredits, revelationCredits }, "async one-time credits granted");
-        } else if (sess.metadata?.annual_mode === "onetime" && sess.payment_status === "paid") {
-          const plan = normalizePlanId(sess.metadata?.plan);
-          if (!plan) break;
-          const current = await getProfileSubscriptionState(userId);
-          if (current.subscriptionId && ["active","trialing","past_due"].includes(current.status ?? "")) break;
-          const expiresAt = new Date(sess.created * 1000);
-          expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-          await updateProfileOrThrow(userId, {
-            annual_plan: plan, annual_plan_expires_at: expiresAt.toISOString(), plan,
-            ...(dualStripeReady() ? { stripe_annual_account: account } : {}),
-          });
-          await applyPlanChangeToAllCredits(userId);
-          await enqueueSubscriptionActivatedEmail({
-            userId, planId: plan, billingCycle: "anual", provider: "stripe",
-            activationKey: `stripe-annual:${sess.id}:${plan}`,
-            paymentConfirmed: true,
-          });
-        }
-        break;
-      }
+      case "checkout.session.async_payment_succeeded": await handleCheckoutSessionAsyncPaymentSucceeded(context); break;
 
       case "customer.subscription.updated": {
         const sub         = event.data.object as Stripe.Subscription;
