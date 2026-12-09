@@ -44,15 +44,15 @@
 .as .as-card.pop .as-flag.current { background: #065f46; color: #ecfdf5; border-color: #065f46; }
 .as .as-name { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.03em; }
 .as .as-tagline { margin-top: 6px; font-size: 0.95rem; line-height: 1.45; color: var(--ivory-dim); min-height: 2.9em; }
-.as .as-card.pop .as-tagline { color: rgba(11, 7, 9, 0.68); }
+.as .as-card.pop .as-tagline { color: rgba(8, 19, 31, 0.68); }
 .as .as-credits { margin-top: 18px; font-size: 0.92rem; color: var(--ivory-dim); }
 .as .as-credits b { color: var(--gold); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.as .as-card.pop .as-credits { color: rgba(11, 7, 9, 0.68); }
+.as .as-card.pop .as-credits { color: rgba(8, 19, 31, 0.68); }
 .as .as-card.pop .as-credits b { color: #7a5a10; }
 .as .as-price { margin: 22px 0 24px; }
 .as .as-price .orig { font-size: 0.85rem; text-decoration: line-through; color: var(--ivory-dim); margin-bottom: 4px; }
 .as .as-price .per { font-size: 0.85rem; color: var(--ivory-dim); margin-top: 6px; }
-.as .as-card.pop .as-price .orig, .as .as-card.pop .as-price .per { color: rgba(11, 7, 9, 0.62); }
+.as .as-card.pop .as-price .orig, .as .as-card.pop .as-price .per { color: rgba(8, 19, 31, 0.62); }
 .as .as-price .disc { font-size: 0.78rem; font-weight: 700; border: 1px solid currentColor; border-radius: 6px; padding: 2px 8px; align-self: flex-start; margin-top: 10px; }
 .as .price { display: flex; align-items: flex-start; gap: 4px; font-variant-numeric: tabular-nums; }
 .as .price .cur { font-weight: 650; margin-top: 0.55rem; }
@@ -61,19 +61,19 @@
 .as .price-free { font-size: 3rem; font-weight: 700; letter-spacing: -0.04em; }
 
 .as .as-feats { list-style: none; padding: 0; margin: 0 0 26px; flex: 1; border-top: 1px solid var(--line); }
-.as .as-card.pop .as-feats { border-top-color: rgba(11, 7, 9, 0.16); }
+.as .as-card.pop .as-feats { border-top-color: rgba(8, 19, 31, 0.16); }
 .as .as-feats li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.as .as-card.pop .as-feats li { border-bottom-color: rgba(11, 7, 9, 0.12); }
+.as .as-card.pop .as-feats li { border-bottom-color: rgba(8, 19, 31, 0.12); }
 .as .as-feats strong { display: block; font-size: 0.95rem; font-weight: 600; line-height: 1.3; }
 .as .as-feats span { display: block; margin-top: 2px; font-size: 0.82rem; line-height: 1.4; color: var(--ivory-dim); }
-.as .as-card.pop .as-feats span { color: rgba(11, 7, 9, 0.62); }
+.as .as-card.pop .as-feats span { color: rgba(8, 19, 31, 0.62); }
 .as .as-feats .mark { flex: none; margin-top: 1px; color: var(--gold); }
 .as .as-card.pop .as-feats .mark { color: #7a5a10; }
 .as .as-feats li[data-off="true"] { opacity: 0.55; }
 .as .as-feats li[data-off="true"] .mark { color: var(--ivory-dim); }
-.as .as-card.pop .as-feats li[data-off="true"] .mark { color: rgba(11, 7, 9, 0.6); }
+.as .as-card.pop .as-feats li[data-off="true"] .mark { color: rgba(8, 19, 31, 0.6); }
 .as .as-note { margin-top: 12px; text-align: center; font-size: 0.8rem; color: var(--ivory-dim); line-height: 1.4; }
-.as .as-card.pop .as-note { color: rgba(11, 7, 9, 0.62); }
+.as .as-card.pop .as-note { color: rgba(8, 19, 31, 0.62); }
 .as .as-current { text-align: center; padding: 15px 0; border: 1px solid var(--line); border-radius: 999px; font-weight: 650; color: #6ee7b7; }
 .as .as-card.pop .as-current { color: #065f46; border-color: rgba(6, 95, 70, 0.4); }
 
