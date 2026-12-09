@@ -7,6 +7,7 @@ import { getStoredUtm, clearStoredUtm } from "@/lib/utm";
 import i18n from "@/i18n";
 import { usePlans, formatPlanPrice } from "@/hooks/usePlans";
 import { submitEnterpriseInterest, type PreferredEnterpriseContact } from "@/services/enterpriseLeads";
+import { AuthBar, AlertIcon, PasswordInput, CheckIcon, DotIcon, CameraIcon, PencilIcon, GlobeIcon } from "./authParts";
 
 /** Resolve a referral/campaign code server-side (bypasses RLS, checks admin links first). */
 async function applyCodeViaApi(userId: string, code: string): Promise<void> {
@@ -39,11 +40,11 @@ export default function CadastroPage() {
 
   // Static arrays inside component so t() can be called
   const LANGS = [
-    { code: "pt", flag: "🇧🇷", label: t("signup_lang_pt") },
-    { code: "en", flag: "🇬🇧", label: t("signup_lang_en") },
-    { code: "es", flag: "🇪🇸", label: t("signup_lang_es") },
-    { code: "it", flag: "🇮🇹", label: t("signup_lang_it") },
-    { code: "fr", flag: "🇫🇷", label: t("signup_lang_fr") },
+    { code: "pt", label: t("signup_lang_pt") },
+    { code: "en", label: t("signup_lang_en") },
+    { code: "es", label: t("signup_lang_es") },
+    { code: "it", label: t("signup_lang_it") },
+    { code: "fr", label: t("signup_lang_fr") },
   ];
 
   const AREAS = [
@@ -74,7 +75,6 @@ export default function CadastroPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
 
@@ -172,12 +172,6 @@ export default function CadastroPage() {
     if (state === "taken") return t("cad_email_taken_hint");
     if (state === "invalid") return t("cad_email_invalid_hint");
     return null;
-  }
-
-  function hintColor(state: ValidationState): string {
-    if (state === "available") return "#2ecc71";
-    if (state === "taken" || state === "invalid") return "#e74c3c";
-    return "#8a93a2";
   }
 
   const validateStep1 = (): string | null => {
@@ -335,307 +329,146 @@ export default function CadastroPage() {
     }
   };
 
-  const inputStyle: React.CSSProperties = {
-    width: "100%",
-    padding: "12px 14px",
-    borderRadius: 10,
-    border: "1px solid #e8eaed",
-    backgroundColor: "#f4f5f7",
-    fontSize: 15,
-    color: "#0d1b2a",
-    outline: "none",
-    boxSizing: "border-box",
-    fontFamily: "inherit",
-  };
 
-  const labelStyle: React.CSSProperties = {
-    fontSize: 13,
-    fontWeight: 700,
-    color: "#0d1b2a",
-    display: "block",
-    marginBottom: 6,
-  };
+  const hintClass = (state: ValidationState) => (state === "available" ? " ok" : state === "taken" || state === "invalid" ? " bad" : "");
 
   return (
-    <div style={{
-      minHeight: "100vh",
-      backgroundColor: "#0d1b2a",
-      display: "flex",
-      flexDirection: "column",
-    }}>
-      {/* Header */}
-      <div style={{
-        backgroundColor: "#0d1b2a",
-        padding: "16px 24px",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        borderBottom: "1px solid rgba(255,255,255,0.08)",
-        gap: 12,
-      }}>
-        <img src={`${import.meta.env.BASE_URL}logo-ibhub-branco.png`} alt="ibhub" style={{ height: 34, objectFit: "contain" }} />
-      </div>
+    <div className="ap au" style={{ minHeight: "100vh" }}>
+      <AuthBar />
 
-      {/* Progress */}
       {step > 0 && (
-        <div style={{ display: "flex", gap: 6, padding: "12px 24px", backgroundColor: "#0d1b2a" }}>
-          {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-            <div key={i} style={{
-              flex: 1, height: 4, borderRadius: 2,
-              backgroundColor: i < step - 1 ? "#c9a84c" : "rgba(255,255,255,0.12)",
-              transition: "background-color 0.3s",
-            }} />
-          ))}
+        <div className="au-progress" aria-hidden="true">
+          {Array.from({ length: TOTAL_STEPS }).map((_, i) => <i key={i} data-on={i < step} />)}
         </div>
       )}
 
-      {/* Content */}
-      <div style={{
-        flex: 1,
-        display: "flex",
-        alignItems: "flex-start",
-        justifyContent: "center",
-        padding: "24px 16px 48px",
-        backgroundColor: "#f2f3f5",
-      }}>
-        <div style={{ width: "100%", maxWidth: 520 }}>
-          {error && (
-            <div style={{
-              backgroundColor: "#fdecea", border: "1px solid #f5c6cb",
-              borderRadius: 10, padding: "12px 14px", marginBottom: 20,
-              fontSize: 14, color: "#c0392b",
-            }}>⚠️ {error}</div>
-          )}
+      <main className="au-main">
+        <div className="stage-light" />
+        <div className="au-card wide">
+          {error && <div className="au-err" role="alert" style={{ marginTop: 0, marginBottom: 20 }}><AlertIcon /><span>{error}</span></div>}
 
           {loading ? (
-            <div style={{ textAlign: "center", padding: "60px 0" }}>
-              <div style={{
-                width: 48, height: 48,
-                border: "4px solid #e8eaed", borderTopColor: "#c9a84c",
-                borderRadius: "50%", margin: "0 auto 20px",
-                animation: "spin 1s linear infinite",
-              }} />
-              <p style={{ fontSize: 16, color: "#0d1b2a", fontWeight: 700 }}>{loadingMsg}</p>
-              <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+            <div className="au-spin" role="status">
+              <i />
+              <p>{loadingMsg}</p>
             </div>
           ) : step === 0 ? (
-            <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 32, boxShadow: "0 4px 24px rgba(13,27,42,0.08)", textAlign: "center" }}>
-              <div style={{ fontSize: 36, marginBottom: 12 }}>🌐</div>
-              <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0d1b2a", marginBottom: 6 }}>{t("cad_choose_lang")}</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 28 }}>{t("cad_choose_lang_subtitle")}</p>
+            <div>
+              <div style={{ color: "var(--gold)" }}><GlobeIcon /></div>
+              <h2 className="au-title" style={{ marginTop: 14 }}>{t("cad_choose_lang")}</h2>
+              <p className="au-sub">{t("cad_choose_lang_subtitle")}</p>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 28 }}>
-                {LANGS.map((l) => {
-                  const isSelected = lang === l.code;
-                  return (
-                    <button
-                      key={l.code}
-                      onClick={() => {
-                        setLang(l.code);
-                        i18n.changeLanguage(l.code);
-                      }}
-                      style={{
-                        display: "flex", flexDirection: "column", alignItems: "center",
-                        gap: 8, padding: "18px 12px", borderRadius: 14,
-                        border: `2px solid ${isSelected ? "#c9a84c" : "#e8eaed"}`,
-                        backgroundColor: isSelected ? "rgba(201,168,76,0.06)" : "#f4f5f7",
-                        cursor: "pointer", position: "relative", transition: "all 0.15s",
-                      }}
-                    >
-                      {isSelected && (
-                        <span style={{
-                          position: "absolute", top: 6, right: 8,
-                          fontSize: 11, color: "#c9a84c", fontWeight: 800,
-                        }}>✓</span>
-                      )}
-                      <span style={{ fontSize: 28 }}>{l.flag}</span>
-                      <span style={{ fontSize: 13, fontWeight: isSelected ? 700 : 500, color: isSelected ? "#c9a84c" : "#0d1b2a" }}>
-                        {l.label}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="au-lang">
+                {LANGS.map((l) => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    className="au-opt"
+                    aria-pressed={lang === l.code}
+                    onClick={() => {
+                      setLang(l.code);
+                      i18n.changeLanguage(l.code);
+                    }}
+                  >
+                    <small>{l.code.toUpperCase()}</small>
+                    <strong>{l.label}</strong>
+                  </button>
+                ))}
               </div>
 
-              <button
-                onClick={nextStep}
-                style={{
-                  width: "100%", backgroundColor: "#c9a84c", color: "#0d1b2a",
-                  fontWeight: 800, fontSize: 15, padding: "14px",
-                  borderRadius: 10, border: "none", cursor: "pointer",
-                }}
-              >
-                {t("cad_continue")}
-              </button>
+              <button onClick={nextStep} className="btn block">{t("cad_continue")}</button>
             </div>
           ) : step === 1 ? (
-            <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 28, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>{t("cad_step1_title")}</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>{t("cad_step1_subtitle")}</p>
+            <div>
+              <h2 className="au-title">{t("cad_step1_title")}</h2>
+              <p className="au-sub">{t("cad_step1_subtitle")}</p>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div className="au-stack">
                 <div>
-                  <label style={labelStyle}>{t("cad_label_fullname")}</label>
-                  <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={t("cad_placeholder_fullname")} style={inputStyle} />
+                  <label className="au-label" htmlFor="cad-name">{t("cad_label_fullname")}</label>
+                  <input id="cad-name" type="text" autoComplete="name" className="au-input" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={t("cad_placeholder_fullname")} />
                 </div>
 
                 <div>
-                  <label style={labelStyle}>{t("cad_label_username")}</label>
-                  <input type="text" value={username} onChange={(e) => onUsernameChange(e.target.value)} placeholder="@username" autoCapitalize="none" style={inputStyle} />
-                  {usernameHint(usernameState) && (
-                    <p style={{ fontSize: 12, color: hintColor(usernameState), marginTop: 4 }}>
-                      {usernameHint(usernameState)}
-                    </p>
+                  <label className="au-label" htmlFor="cad-user">{t("cad_label_username")}</label>
+                  <input id="cad-user" type="text" autoComplete="username" className="au-input" value={username} onChange={(e) => onUsernameChange(e.target.value)} placeholder="@username" autoCapitalize="none" />
+                  {usernameHint(usernameState) && <p className={`au-hint${hintClass(usernameState)}`}>{usernameHint(usernameState)}</p>}
+                </div>
+
+                <div>
+                  <label className="au-label" htmlFor="cad-email">{t("cad_label_email")}</label>
+                  <input id="cad-email" type="email" autoComplete="email" className="au-input" value={email} onChange={(e) => onEmailChange(e.target.value)} placeholder="seu@email.com" />
+                  {emailHint(emailState) && <p className={`au-hint${hintClass(emailState)}`}>{emailHint(emailState)}</p>}
+                </div>
+
+                <div>
+                  <label className="au-label" htmlFor="cad-pw">{t("cad_label_password")}</label>
+                  <PasswordInput id="cad-pw" label={t("cad_label_password")} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("cad_placeholder_password")} />
+                  {password.length > 0 && (
+                    <div className="au-rules">
+                      {[
+                        { ok: password.length >= 6, label: t("cad_pw_min6") },
+                        { ok: /[A-Z]/.test(password), label: t("cad_pw_upper") },
+                        { ok: /[a-z]/.test(password), label: t("cad_pw_lower") },
+                        { ok: /[0-9]/.test(password), label: t("cad_pw_number") },
+                      ].map((r) => (
+                        <div key={r.label} data-ok={r.ok}>
+                          {r.ok ? <CheckIcon /> : <DotIcon />}
+                          <span>{r.label}</span>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
 
                 <div>
-                  <label style={labelStyle}>{t("cad_label_email")}</label>
-                  <input type="email" value={email} onChange={(e) => onEmailChange(e.target.value)} placeholder="seu@email.com" style={inputStyle} />
-                  {emailHint(emailState) && (
-                    <p style={{ fontSize: 12, color: hintColor(emailState), marginTop: 4 }}>
-                      {emailHint(emailState)}
-                    </p>
-                  )}
+                  <label className="au-label" htmlFor="cad-pw2">{t("cad_label_confirm_password")}</label>
+                  <input id="cad-pw2" type="password" autoComplete="new-password" className="au-input" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder={t("cad_placeholder_confirm_password")} />
                 </div>
 
                 <div>
-                  <label style={labelStyle}>{t("cad_label_password")}</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={t("cad_placeholder_password")}
-                      style={{ ...inputStyle, paddingRight: 44 }}
-                    />
-                    <button type="button" onClick={() => setShowPassword(v => !v)} style={{
-                      position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)",
-                      background: "none", border: "none", cursor: "pointer", fontSize: 16, color: "#8fa3b8",
-                    }}>{showPassword ? "🙈" : "👁"}</button>
-                  </div>
-                  {password.length > 0 && (() => {
-                    const rules = [
-                      { ok: password.length >= 6, label: t("cad_pw_min6") },
-                      { ok: /[A-Z]/.test(password), label: t("cad_pw_upper") },
-                      { ok: /[a-z]/.test(password), label: t("cad_pw_lower") },
-                      { ok: /[0-9]/.test(password), label: t("cad_pw_number") },
-                    ];
-                    return (
-                      <div style={{ marginTop: 8, padding: "10px 12px", background: "#f4f5f7", borderRadius: 8, display: "flex", flexDirection: "column", gap: 5 }}>
-                        {rules.map((r) => (
-                          <div key={r.label} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12 }}>
-                            <span style={{ fontSize: 11, color: r.ok ? "#16a34a" : "#aab4c0" }}>{r.ok ? "✔" : "○"}</span>
-                            <span style={{ color: r.ok ? "#16a34a" : "#7a8494", fontWeight: r.ok ? 600 : 400 }}>{r.label}</span>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()}
+                  <label className="au-label" htmlFor="cad-invite">{t("cad_label_invite")}</label>
+                  <input id="cad-invite" type="text" className="au-input au-mono" value={inviteCode} onChange={(e) => setInviteCode(e.target.value.toUpperCase())} placeholder="Ex: ABCD1234" maxLength={16} />
+                  {inviteCode.trim() && <p className="au-hint ok">{t("cad_invite_detected")}</p>}
                 </div>
 
-                <div>
-                  <label style={labelStyle}>{t("cad_label_confirm_password")}</label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder={t("cad_placeholder_confirm_password")}
-                    style={inputStyle}
-                  />
-                </div>
-
-                <div>
-                  <label style={labelStyle}>{t("cad_label_invite")}</label>
-                  <input
-                    type="text"
-                    value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                    placeholder="Ex: ABCD1234"
-                    maxLength={16}
-                    style={{ ...inputStyle, fontFamily: "monospace", letterSpacing: 2, textTransform: "uppercase" }}
-                  />
-                  {inviteCode.trim() && (
-                    <p style={{ fontSize: 12, color: "#c9a84c", marginTop: 4, fontWeight: 600 }}>
-                      {t("cad_invite_detected")}
-                    </p>
-                  )}
-                </div>
-
-                <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
-                  <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} style={{ marginTop: 2, accentColor: "#c9a84c" }} />
-                  <span style={{ fontSize: 13, color: "#0d1b2a", lineHeight: 1.5 }}>
+                <label className="au-check">
+                  <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} />
+                  <span>
                     {t("cad_terms_accept")}{" "}
-                    <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer" style={{ color: "#c9a84c", fontWeight: 700 }}>{t("cad_terms_link")}</a>{" "}
+                    <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer">{t("cad_terms_link")}</a>{" "}
                     {t("cad_terms_and")}{" "}
-                    <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer" style={{ color: "#c9a84c", fontWeight: 700 }}>{t("cad_privacy_link")}</a>
+                    <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer">{t("cad_privacy_link")}</a>
                   </span>
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-                  <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} style={{ accentColor: "#c9a84c" }} />
-                  <span style={{ fontSize: 13, color: "#0d1b2a" }}>{t("cad_age_confirm")}</span>
+                <label className="au-check">
+                  <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} />
+                  <span>{t("cad_age_confirm")}</span>
                 </label>
               </div>
 
-              <button
-                onClick={nextStep}
-                style={{
-                  marginTop: 24, width: "100%", backgroundColor: "#c9a84c", color: "#0d1b2a",
-                  fontWeight: 800, fontSize: 15, padding: "14px", borderRadius: 10, border: "none", cursor: "pointer",
-                }}
-              >{t("cad_continue")}</button>
+              <button onClick={nextStep} className="btn block" style={{ marginTop: 26 }}>{t("cad_continue")}</button>
 
-              <div style={{ textAlign: "center", marginTop: 20 }}>
-                <span style={{ fontSize: 14, color: "#8a93a2" }}>{t("cad_already_have")} </span>
-                <Link href="/login" style={{ fontSize: 14, color: "#0d1b2a", fontWeight: 800, textDecoration: "none" }}>{t("cad_login")}</Link>
-              </div>
+              <p className="au-foot">{t("cad_already_have")} <Link href="/login">{t("cad_login")}</Link></p>
             </div>
           ) : step === 2 ? (
-            <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 28, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>{t("cad_step2_title")}</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>{t("cad_step2_subtitle")}</p>
+            <div>
+              <h2 className="au-title">{t("cad_step2_title")}</h2>
+              <p className="au-sub">{t("cad_step2_subtitle")}</p>
 
-              {/* Avatar picker */}
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 28 }}>
-                <button
-                  type="button"
-                  onClick={() => avatarInputRef.current?.click()}
-                  style={{
-                    position: "relative", width: 96, height: 96, borderRadius: "50%",
-                    border: "3px dashed #c9a84c", background: "none", cursor: "pointer",
-                    overflow: "hidden", padding: 0,
-                  }}
-                >
+              <div className="au-avatar">
+                <button type="button" onClick={() => avatarInputRef.current?.click()} aria-label={avatarPreview ? t("cad_photo_change") : t("cad_add_photo")}>
                   {avatarPreview ? (
-                    <img src={avatarPreview} alt={t("cad_photo_optional")} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <>
+                      <img src={avatarPreview} alt={t("cad_photo_optional")} />
+                      <span className="over"><PencilIcon /></span>
+                    </>
                   ) : (
-                    <div style={{
-                      width: "100%", height: "100%", display: "flex", flexDirection: "column",
-                      alignItems: "center", justifyContent: "center", gap: 4,
-                      backgroundColor: "#f4f5f7",
-                    }}>
-                      <span style={{ fontSize: 28 }}>📷</span>
-                      <span style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>{t("cad_add_photo")}</span>
-                    </div>
-                  )}
-                  {avatarPreview && (
-                    <div style={{
-                      position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.35)",
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      opacity: 0,
-                      transition: "opacity 0.2s",
-                    }}
-                    onMouseEnter={e => (e.currentTarget.style.opacity = "1")}
-                    onMouseLeave={e => (e.currentTarget.style.opacity = "0")}
-                    >
-                      <span style={{ fontSize: 20 }}>✏️</span>
-                    </div>
+                    <CameraIcon />
                   )}
                 </button>
-                <span style={{ fontSize: 12, color: "#8a93a2", marginTop: 8 }}>
-                  {avatarPreview ? t("cad_photo_change") : t("cad_photo_optional")}
-                </span>
+                <span className="cap">{avatarPreview ? t("cad_photo_change") : t("cad_photo_optional")}</span>
                 <input
                   ref={avatarInputRef}
                   type="file"
@@ -645,125 +478,83 @@ export default function CadastroPage() {
                 />
               </div>
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 24 }}>
+              <div className="au-chips">
                 {AREAS.map((area) => (
-                  <button
-                    key={area}
-                    onClick={() => toggleArea(area)}
-                    style={{
-                      padding: "8px 16px",
-                      borderRadius: 100,
-                      border: selectedAreas.includes(area) ? "2px solid #c9a84c" : "2px solid #e8eaed",
-                      backgroundColor: selectedAreas.includes(area) ? "#c9a84c" : "#f4f5f7",
-                      color: selectedAreas.includes(area) ? "#0d1b2a" : "#8a93a2",
-                      fontWeight: 700,
-                      fontSize: 13,
-                      cursor: "pointer",
-                      transition: "all 0.2s",
-                    }}
-                  >{area}</button>
+                  <button key={area} type="button" className="au-chip" aria-pressed={selectedAreas.includes(area)} onClick={() => toggleArea(area)}>{area}</button>
                 ))}
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 24 }}>
+              <div className="au-stack" style={{ marginTop: 0 }}>
                 <div>
-                  <label style={labelStyle}>{t("cad_label_company")}</label>
-                  <input type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("cad_placeholder_company")} style={inputStyle} />
+                  <label className="au-label" htmlFor="cad-company">{t("cad_label_company")}</label>
+                  <input id="cad-company" type="text" autoComplete="organization" className="au-input" value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("cad_placeholder_company")} />
                 </div>
                 <div>
-                  <label style={labelStyle}>{t("cad_label_role")}</label>
-                  <input type="text" value={role} onChange={(e) => setRole(e.target.value)} placeholder={t("cad_placeholder_role")} style={inputStyle} />
+                  <label className="au-label" htmlFor="cad-role">{t("cad_label_role")}</label>
+                  <input id="cad-role" type="text" autoComplete="organization-title" className="au-input" value={role} onChange={(e) => setRole(e.target.value)} placeholder={t("cad_placeholder_role")} />
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: 12 }}>
-                <button
-                  onClick={() => setStep(1)}
-                  style={{
-                    flex: 1, backgroundColor: "#f4f5f7", color: "#0d1b2a", fontWeight: 700,
-                    fontSize: 15, padding: "14px", borderRadius: 10, border: "1px solid #e8eaed", cursor: "pointer",
-                  }}
-                >{t("cad_back")}</button>
-                <button
-                  onClick={nextStep}
-                  style={{
-                    flex: 2, backgroundColor: "#c9a84c", color: "#0d1b2a", fontWeight: 800,
-                    fontSize: 15, padding: "14px", borderRadius: 10, border: "none", cursor: "pointer",
-                  }}
-                >{t("cad_continue")}</button>
+              <div className="au-actions">
+                <button onClick={() => setStep(1)} className="btn btn-ghost block">{t("cad_back")}</button>
+                <button onClick={nextStep} className="btn block">{t("cad_continue")}</button>
               </div>
             </div>
           ) : (
-            <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 28, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>{t("cad_step3_title")}</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>{t("cad_step3_subtitle")}</p>
+            <div>
+              <h2 className="au-title">{t("cad_step3_title")}</h2>
+              <p className="au-sub">{t("cad_step3_subtitle")}</p>
 
-              <div style={{ display: "grid", gap: 12, marginBottom: 20 }}>
-                {plansLoading ? <p style={{ color: "#6b7280", textAlign: "center" }}>{t("cad_loading_plans")}</p> : (
+              <div className="au-plans">
+                {plansLoading ? <p className="au-sub" style={{ textAlign: "center" }}>{t("cad_loading_plans")}</p> : (
                   <>
                     {[freePlan, ...paidPlans].filter(Boolean).map((plan) => {
-                      const isSelected = selectedPlan === plan!.id;
-                      return <button key={plan!.id} type="button" onClick={() => setSelectedPlan(plan!.id)}
-                        style={{ textAlign: "left", border: `2px solid ${isSelected ? "#c9a84c" : "#e8eaed"}`, borderRadius: 14, padding: "16px", background: isSelected ? "rgba(201,168,76,0.08)" : "#fff", cursor: "pointer" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                          <strong style={{ color: "#0d1b2a", fontSize: 16 }}>{plan!.name}</strong>
-                          <strong style={{ color: "#c9a84c" }}>{formatPlanPrice(plan!).main}{formatPlanPrice(plan!).period}</strong>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content", marginTop: 10, padding: "7px 10px", borderRadius: 9, background: "rgba(201,168,76,0.12)", border: "1px solid rgba(201,168,76,0.4)" }}>
-                          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 21, height: 21, borderRadius: 6, background: "#c9a84c", color: "#0d1b2a", fontSize: 9, fontWeight: 900 }}>IA</span>
-                          <strong style={{ color: "#a47e25", fontSize: 18 }}>{plan!.ai_search_credits ?? 0}</strong>
-                          <span style={{ color: "#6b7280", fontSize: 12, fontWeight: 700 }}>{t("cad_ai_credits_month")}</span>
-                        </div>
-                        <p style={{ margin: "7px 0 0", color: "#6b7280", fontSize: 13 }}>{plan!.subtitle || plan!.description}</p>
-                      </button>;
+                      const price = formatPlanPrice(plan!);
+                      return (
+                        <button key={plan!.id} type="button" className="au-plan" aria-pressed={selectedPlan === plan!.id} onClick={() => setSelectedPlan(plan!.id)}>
+                          <div className="top">
+                            <strong>{plan!.name}</strong>
+                            <span>{price.main}{price.period}</span>
+                          </div>
+                          {(plan!.ai_search_credits ?? 0) > 0 && (
+                            <div className="cr">{plan!.ai_search_credits} {t("cad_ai_credits_month")}</div>
+                          )}
+                          <p>{plan!.subtitle || plan!.description}</p>
+                        </button>
+                      );
                     })}
-                    <button type="button" onClick={() => setSelectedPlan("empresarial")}
-                      style={{ textAlign: "left", border: `2px solid ${selectedPlan === "empresarial" ? "#c9a84c" : "#0d1b2a"}`, borderRadius: 14, padding: "16px", background: selectedPlan === "empresarial" ? "rgba(201,168,76,0.08)" : "#0d1b2a", cursor: "pointer" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong style={{ color: "#fff", fontSize: 16 }}>{t("cad_business_plan")}</strong><strong style={{ color: "#e8c87a" }}>{t("cad_contact_sales")}</strong></div>
-                      <p style={{ margin: "7px 0 0", color: "#d7e0ea", fontSize: 13 }}>{t("cad_business_desc")}</p>
+                    <button type="button" className="au-plan" aria-pressed={selectedPlan === "empresarial"} onClick={() => setSelectedPlan("empresarial")}>
+                      <div className="top"><strong>{t("cad_business_plan")}</strong><span>{t("cad_contact_sales")}</span></div>
+                      <p>{t("cad_business_desc")}</p>
                     </button>
                   </>
                 )}
               </div>
 
               {selectedPlan === "empresarial" && (
-                <div style={{ display: "grid", gap: 14, marginBottom: 20, padding: 16, background: "#f8f6ef", borderRadius: 12 }}>
-                  <strong style={{ color: "#0d1b2a" }}>{t("cad_business_about")}</strong>
-                  <input value={cnpj} onChange={(e) => setCnpj(e.target.value)} placeholder="CNPJ" style={inputStyle} />
-                  <input value={enterprisePhone} onChange={(e) => setEnterprisePhone(e.target.value)} placeholder="Telefone ou WhatsApp" style={inputStyle} />
-                  <select value={preferredContact} onChange={(e) => setPreferredContact(e.target.value as PreferredEnterpriseContact)} style={inputStyle}>
+                <div className="au-biz">
+                  <strong>{t("cad_business_about")}</strong>
+                  <input value={cnpj} onChange={(e) => setCnpj(e.target.value)} placeholder="CNPJ" aria-label="CNPJ" className="au-input" />
+                  <input value={enterprisePhone} onChange={(e) => setEnterprisePhone(e.target.value)} placeholder="Telefone ou WhatsApp" aria-label="Telefone ou WhatsApp" autoComplete="tel" className="au-input" />
+                  <select value={preferredContact} onChange={(e) => setPreferredContact(e.target.value as PreferredEnterpriseContact)} aria-label="Contato preferido" className="au-input">
                     <option value="whatsapp">{t("cad_preference_whatsapp")}</option><option value="phone">{t("cad_preference_phone")}</option><option value="email">{t("cad_preference_email")}</option>
                   </select>
-                  <input value={enterpriseSeats} onChange={(e) => setEnterpriseSeats(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Quantidade de usuários" style={inputStyle} />
-                  <textarea value={enterpriseMessage} onChange={(e) => setEnterpriseMessage(e.target.value)} placeholder="Qual é o objetivo de uso?" style={{ ...inputStyle, minHeight: 88, resize: "vertical" }} />
-                  <p style={{ margin: 0, color: "#6b7280", fontSize: 12 }}>{t("cad_business_note")}</p>
+                  <input value={enterpriseSeats} onChange={(e) => setEnterpriseSeats(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Quantidade de usuários" aria-label="Quantidade de usuários" className="au-input" />
+                  <textarea value={enterpriseMessage} onChange={(e) => setEnterpriseMessage(e.target.value)} placeholder="Qual é o objetivo de uso?" aria-label="Qual é o objetivo de uso?" className="au-input" />
+                  <p className="note">{t("cad_business_note")}</p>
                 </div>
               )}
 
-              <div style={{ display: "flex", gap: 12 }}>
-                <button
-                  onClick={() => setStep(2)}
-                  style={{
-                    flex: 1, backgroundColor: "#f4f5f7", color: "#0d1b2a", fontWeight: 700,
-                    fontSize: 15, padding: "14px", borderRadius: 10, border: "1px solid #e8eaed", cursor: "pointer",
-                  }}
-                >{t("cad_back")}</button>
-                <button
-                  onClick={nextStep}
-                  disabled={loading}
-                  style={{
-                    flex: 2, backgroundColor: "#c9a84c", color: "#0d1b2a", fontWeight: 800,
-                    fontSize: 15, padding: "14px", borderRadius: 10, border: "none",
-                    cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.7 : 1,
-                  }}
-                >
+              <div className="au-actions">
+                <button onClick={() => setStep(2)} className="btn btn-ghost block">{t("cad_back")}</button>
+                <button onClick={nextStep} disabled={loading} className="btn block">
                   {loading ? loadingMsg : t("cad_create_account")}
                 </button>
               </div>
             </div>
           )}
         </div>
-      </div>
+      </main>
     </div>
   );
 }
