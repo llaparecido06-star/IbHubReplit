@@ -241,7 +241,7 @@ export default function AdminLogs() {
             <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
               <div style={{ position: "relative", flex: 1 }}>
                 <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
-                <input
+                <input aria-label={t("adm_search_by_name")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t("adm_search_by_name")}

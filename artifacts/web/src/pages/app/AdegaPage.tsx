@@ -207,7 +207,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
       {/* Search */}
       <div style={{ position: "relative", marginBottom: 12 }}>
         <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}><Icon name="search" size={18} /></span>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("wine_pg_search_portfolio")} style={{ ...pstyle, paddingLeft: 38 }} />
+        <input aria-label={t("wine_pg_search_portfolio")} value={search} onChange={e => setSearch(e.target.value)} placeholder={t("wine_pg_search_portfolio")} style={{ ...pstyle, paddingLeft: 38 }} />
       </div>
 
       {/* Category filter */}
@@ -304,13 +304,13 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
               </div>
 
               {/* Name */}
-              <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t("wine_pg_item_name_placeholder")} style={pstyle} />
+              <input aria-label={t("wine_pg_item_name_placeholder")} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t("wine_pg_item_name_placeholder")} style={pstyle} />
 
               {/* Description */}
-              <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder={t("wine_pg_item_desc_placeholder")} rows={3} style={{ ...pstyle, resize: "vertical" }} />
+              <textarea aria-label={t("wine_pg_item_desc_placeholder")} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder={t("wine_pg_item_desc_placeholder")} rows={3} style={{ ...pstyle, resize: "vertical" }} />
 
               {/* Price */}
-              <input value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder={t("wine_pg_item_price_placeholder")} style={pstyle} />
+              <input aria-label={t("wine_pg_item_price_placeholder")} value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder={t("wine_pg_item_price_placeholder")} style={pstyle} />
 
               {/* Photo */}
               <div>
@@ -485,7 +485,7 @@ export default function AdegaPage() {
         {/* Search */}
         <div style={{ position: "relative", marginBottom: 12 }}>
           <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}><Icon name="search" size={18} /></span>
-          <input
+          <input aria-label={t("wine_pg_search_placeholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("wine_pg_search_placeholder")}

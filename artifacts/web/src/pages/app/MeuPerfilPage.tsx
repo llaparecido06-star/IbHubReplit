@@ -215,7 +215,7 @@ function PeopleListModal({ title, list, onClose, currentUserId }: { title: strin
           <span style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>{title}</span>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20 }}>×</button>
         </div>
-        <input
+        <input aria-label="Buscar..."
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Buscar..."

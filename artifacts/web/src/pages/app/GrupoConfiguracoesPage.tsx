@@ -865,7 +865,7 @@ export default function GrupoConfiguracoesPage() {
         {activeTab === "convidar" && (
           <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16, padding: 20 }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 14 }}>Convidar Membros</div>
-            <input
+            <input aria-label="Buscar por nome..."
               value={inviteQuery}
               onChange={e => { setInviteQuery(e.target.value); searchUsers(e.target.value); }}
               placeholder="Buscar por nome..."

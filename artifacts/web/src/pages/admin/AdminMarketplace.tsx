@@ -111,7 +111,7 @@ export default function AdminMarketplace() {
         <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
           <div style={{ position: "relative", flex: 1 }}>
             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("adm_search_opportunities_placeholder")} style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", boxSizing: "border-box" }} />
+            <input aria-label={t("adm_search_opportunities_placeholder")} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("adm_search_opportunities_placeholder")} style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", boxSizing: "border-box" }} />
           </div>
           <div style={{ position: "relative" }}>
             <button onClick={() => setFilterOpen(!filterOpen)} style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, background: "#fff", cursor: "pointer", fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}>

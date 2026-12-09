@@ -193,7 +193,7 @@ function MembrosTab({ companyId, ownerId, currentUserId }: { companyId: string; 
 
         <div style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 200, position: "relative" }}>
-            <input
+            <input aria-label="Buscar por nome ou @usuário..."
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Buscar por nome ou @usuário..."
@@ -806,7 +806,7 @@ export default function GerenciarEmpresaPage() {
                 <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 7 }}>
                   Nome da empresa *
                 </label>
-                <input
+                <input aria-label="Nome da sua empresa"
                   value={form.name}
                   onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                   placeholder="Nome da sua empresa"
@@ -821,7 +821,7 @@ export default function GerenciarEmpresaPage() {
                 </label>
                 <div style={{ position: "relative" }}>
                   <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: MUTED, fontSize: 14 }}>@</span>
-                  <input
+                  <input aria-label="usuario_empresa"
                     value={form.username}
                     onChange={e => setForm(f => ({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, "") }))}
                     placeholder="usuario_empresa"
@@ -836,7 +836,7 @@ export default function GerenciarEmpresaPage() {
                 <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 7 }}>
                   Bio / Descrição
                 </label>
-                <textarea
+                <textarea aria-label="Descreva sua empresa, missão, produtos e diferenciais..."
                   value={form.bio}
                   onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
                   placeholder="Descreva sua empresa, missão, produtos e diferenciais..."
@@ -851,7 +851,7 @@ export default function GerenciarEmpresaPage() {
               <div style={{ display: "flex", gap: 14 }}>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 7 }}>Website</label>
-                  <input
+                  <input aria-label="https://suaempresa.com.br"
                     value={form.website}
                     onChange={e => setForm(f => ({ ...f, website: e.target.value }))}
                     placeholder="https://suaempresa.com.br"
@@ -860,7 +860,7 @@ export default function GerenciarEmpresaPage() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 7 }}>Localização</label>
-                  <input
+                  <input aria-label="Ex: São Paulo, SP"
                     value={form.location}
                     onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
                     placeholder="Ex: São Paulo, SP"

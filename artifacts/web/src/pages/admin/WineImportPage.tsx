@@ -193,7 +193,7 @@ export default function WineImportPage() {
               <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: GOLD, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
                 {t("adm_source_label")}
               </label>
-              <input
+              <input aria-label="Ex: Revista Adega"
                 type="text"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}

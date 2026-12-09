@@ -292,7 +292,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                   {field === "title" ? "Título *" : field === "description" ? "Descrição" : field === "cover_url" ? "URL da capa" : "URL do conteúdo *"}
                 </label>
                 {field === "description" ? (
-                  <textarea
+                  <textarea aria-label="Descrição da apresentação…"
                     value={(form as any)[field]}
                     onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))}
                     rows={3}
@@ -300,7 +300,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                     placeholder="Descrição da apresentação…"
                   />
                 ) : (
-                  <input
+                  <input aria-label={field === "content_url" ? "https://…" : field === "cover_url" ? "https://…" : "Título da apresentação"}
                     value={(form as any)[field]}
                     onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))}
                     style={{ width: "100%", padding: "9px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, fontFamily: "inherit", boxSizing: "border-box", outline: "none" }}
@@ -738,7 +738,7 @@ function BiSearchBar({ value, onChange, placeholder }: { value: string; onChange
   return (
     <div style={{ backgroundColor: WHITE, border: `1.5px solid ${BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8 }}>
       <span style={{ fontSize: 16, flexShrink: 0 }}><Icon name="search" size={16} /></span>
-      <input
+      <input aria-label={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
@@ -1005,7 +1005,7 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8, transition: "border-color 0.15s" }}>
             <span style={{ fontSize: 16 }}><Icon name="package" size={16} /></span>
-            <input
+            <input aria-label={creditsLoading ? "Carregando…" : "Nome do importador, país ou segmento…"}
               value={q}
               onChange={e => { setQ(e.target.value); }}
               onKeyDown={e => {
@@ -1314,7 +1314,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8, transition: "border-color 0.15s" }}>
             <span style={{ fontSize: 16 }}><Icon name="globe" size={16} /></span>
-            <input
+            <input aria-label="Nome do exportador ou país de origem…"
               value={q}
               onChange={e => setQ(e.target.value)}
               onKeyDown={e => {
@@ -1641,7 +1641,7 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
       <div ref={containerRef} style={{ position: "relative" }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", transition: "border-color 0.15s" }}>
           <span style={{ fontSize: 16, flexShrink: 0 }}><Icon name="search" size={16} /></span>
-          <input
+          <input aria-label={exhausted ? "Limite de consultas esgotado" : "Digite o nome de um rótulo de vinho…"}
             value={query}
             onChange={e => { setQuery(e.target.value); setResult(null); }}
             onKeyDown={e => {
@@ -1913,7 +1913,7 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1.5px solid ${showSuggestions ? GOLD : BORDER}`, borderRadius: 12, padding: "4px 4px 4px 14px", display: "flex", alignItems: "center", gap: 8, transition: "border-color 0.15s" }}>
             <span style={{ fontSize: 16 }}><Icon name="grape" size={16} /></span>
-            <input
+            <input aria-label={creditsLoading ? "Carregando…" : exhausted ? "Consultas esgotadas" : "Nome do produtor, região, município ou estado…"}
               value={q}
               onChange={e => setQ(e.target.value)}
               onKeyDown={e => {
@@ -2523,7 +2523,7 @@ function MarketPostComments({ postId, userId, onCommentAdded }: { postId: string
               {replyingTo?.id === c.id && (
                 <div style={{ marginLeft: 36, marginTop: 6, display: "flex", gap: 8, alignItems: "center" }}>
                   <span style={{ fontSize: 11, color: MUTED, whiteSpace: "nowrap" }}>↩ {c.author?.full_name ?? ""}:</span>
-                  <input
+                  <input aria-label={`Responder ${c.author?.full_name ?? ""}…`}
                     ref={replyInputRef}
                     value={text}
                     onChange={e => setText(e.target.value)}
@@ -2553,7 +2553,7 @@ function MarketPostComments({ postId, userId, onCommentAdded }: { postId: string
       {/* Main comment input (only when not replying inline) */}
       {!replyingTo && (
         <div style={{ display: "flex", gap: 8 }}>
-          <input
+          <input aria-label="Escreva um comentário…"
             value={text}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => e.key === "Enter" && !e.shiftKey && submit()}
@@ -3475,7 +3475,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
                   <Icon name="radio" size={16} style={{ marginRight: 6 }} />{userCompany ? `Publicação — ${userCompany.name}` : "Publicação Exclusiva"}
                 </span>
               </div>
-              <textarea
+              <textarea aria-label="Escreva a análise ou informação de mercado…"
                 value={newContent}
                 onChange={e => setNewContent(e.target.value)}
                 placeholder="Escreva a análise ou informação de mercado…"
@@ -3506,7 +3506,7 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
                   {pollOptions.map((opt, i) => (
                     <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
                       <div style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: GOLD, flexShrink: 0 }}>{i + 1}</div>
-                      <input
+                      <input aria-label={`Opção ${i + 1}`}
                         value={opt}
                         onChange={e => setPollOptions(prev => prev.map((o, j) => j === i ? e.target.value : o))}
                         placeholder={`Opção ${i + 1}`}

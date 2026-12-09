@@ -174,7 +174,7 @@ function CreditPackagesSection() {
             {/* Label */}
             <div style={{ marginBottom: 14 }}>
               <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a93a2", letterSpacing: 0.5, marginBottom: 6 }}>RÓTULO DO PACOTE</label>
-              <input value={pkgModal.label} onChange={e => setPkgModal(p => ({ ...p, label: e.target.value }))} placeholder="Ex: Iniciante — 10 créditos" style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" as const }} />
+              <input aria-label="Ex: Iniciante — 10 créditos" value={pkgModal.label} onChange={e => setPkgModal(p => ({ ...p, label: e.target.value }))} placeholder="Ex: Iniciante — 10 créditos" style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" as const }} />
             </div>
 
             {/* Credits */}
@@ -445,9 +445,9 @@ export default function AdminPlanBuilder() {
       <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a93a2", letterSpacing: 0.5, marginBottom: 6 }}>{label}</label>
       {hint && <p style={{ fontSize: 11, color: "#aaa", margin: "0 0 6px" }}>{hint}</p>}
       {multiline ? (
-        <textarea value={modal[key] as string} onChange={e => setModal(p => ({ ...p, [key]: e.target.value }))} placeholder={placeholder} rows={3} style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", resize: "vertical", boxSizing: "border-box", fontFamily: "inherit" }} />
+        <textarea aria-label={placeholder} value={modal[key] as string} onChange={e => setModal(p => ({ ...p, [key]: e.target.value }))} placeholder={placeholder} rows={3} style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", resize: "vertical", boxSizing: "border-box", fontFamily: "inherit" }} />
       ) : (
-        <input value={modal[key] as string} onChange={e => setModal(p => ({ ...p, [key]: e.target.value }))} placeholder={placeholder} style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" }} />
+        <input aria-label={placeholder} value={modal[key] as string} onChange={e => setModal(p => ({ ...p, [key]: e.target.value }))} placeholder={placeholder} style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" }} />
       )}
     </div>
   );

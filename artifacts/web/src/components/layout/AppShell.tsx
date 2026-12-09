@@ -413,7 +413,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: isMobile ? "10px 16px" : "16px 20px", borderBottom: `1px solid ${BORDER}` }}>
           <h2 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: 0 }}>{t("create_post")}</h2>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, display: "flex" }}>
+          <button onClick={onClose} aria-label={t("close")} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, display: "flex" }}>
             {I.x}
           </button>
         </div>
@@ -611,7 +611,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
               {pollOptions.map((opt, i) => (
                 <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <div style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: GOLD, flexShrink: 0 }}>{i + 1}</div>
-                  <input
+                  <input aria-label={t("poll_option_placeholder", { n: i + 1 })}
                     value={opt}
                     onChange={e => setPollOptions(prev => prev.map((o, j) => j === i ? e.target.value : o))}
                     placeholder={t("poll_option_placeholder", { n: i + 1 })}
@@ -696,21 +696,21 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                 </label>
               )}
               {/* Nome do vinho */}
-              <input value={wineName} onChange={e => setWineName(e.target.value)} placeholder={t("wine_name")} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit" }} />
+              <input aria-label={t("wine_name")} value={wineName} onChange={e => setWineName(e.target.value)} placeholder={t("wine_name")} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit" }} />
               {/* Uva e Safra */}
               <div style={{ display: "flex", gap: 8 }}>
-                <input value={wineGrape} onChange={e => setWineGrape(e.target.value)} placeholder={t("wine_grape")} style={{ flex: 3, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} />
-                <input value={wineSafra} onChange={e => setWineSafra(e.target.value)} placeholder={t("wine_vintage")} style={{ flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} maxLength={4} />
+                <input aria-label={t("wine_grape")} value={wineGrape} onChange={e => setWineGrape(e.target.value)} placeholder={t("wine_grape")} style={{ flex: 3, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} />
+                <input aria-label={t("wine_vintage")} value={wineSafra} onChange={e => setWineSafra(e.target.value)} placeholder={t("wine_vintage")} style={{ flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} maxLength={4} />
               </div>
               {/* Produtor e País */}
               <div style={{ display: "flex", gap: 8 }}>
-                <input value={wineProducer} onChange={e => setWineProducer(e.target.value)} placeholder={t("wine_producer")} style={{ flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} />
-                <input value={wineCountry} onChange={e => setWineCountry(e.target.value)} placeholder={t("wine_country")} style={{ flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} />
+                <input aria-label={t("wine_producer")} value={wineProducer} onChange={e => setWineProducer(e.target.value)} placeholder={t("wine_producer")} style={{ flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} />
+                <input aria-label={t("wine_country")} value={wineCountry} onChange={e => setWineCountry(e.target.value)} placeholder={t("wine_country")} style={{ flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit", minWidth: 0 }} />
               </div>
               {/* Região */}
-              <input value={wineRegion} onChange={e => setWineRegion(e.target.value)} placeholder={t("wine_region")} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit" }} />
+              <input aria-label={t("wine_region")} value={wineRegion} onChange={e => setWineRegion(e.target.value)} placeholder={t("wine_region")} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit" }} />
               {/* EAN */}
-              <input value={wineEan} onChange={e => setWineEan(e.target.value)} placeholder={t("wine_ean")} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 15 : 14, outline: "none", fontFamily: "inherit" }} />
+              <input aria-label={t("wine_ean")} value={wineEan} onChange={e => setWineEan(e.target.value)} placeholder={t("wine_ean")} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 15 : 14, outline: "none", fontFamily: "inherit" }} />
               {/* Pontuação */}
               <div style={{ background: BG, borderRadius: 10, padding: "12px 14px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
@@ -729,7 +729,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                 </div>
               </div>
               {/* Notas */}
-              <textarea value={wineNotes} onChange={e => setWineNotes(e.target.value)} placeholder={t("wine_notes_placeholder")} rows={3} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 15 : 14, outline: "none", resize: "none", fontFamily: "inherit" }} />
+              <textarea aria-label={t("wine_notes_placeholder")} value={wineNotes} onChange={e => setWineNotes(e.target.value)} placeholder={t("wine_notes_placeholder")} rows={3} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 15 : 14, outline: "none", resize: "none", fontFamily: "inherit" }} />
             </div>
           )}
         </div>
@@ -1114,7 +1114,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
               onClick={() => setLocation("/app/busca")}
             >
               {I.search}
-              <input
+              <input aria-label={t("search_placeholder")}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && search.trim()) setLocation("/app/busca"); }}
@@ -1830,7 +1830,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
               <span style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>{peopleModal.title}</span>
               <button onClick={() => { setPeopleModal(null); setPeopleSearch(""); }} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20 }}>×</button>
             </div>
-            <input
+            <input aria-label={t("search_placeholder")}
               value={peopleSearch}
               onChange={e => setPeopleSearch(e.target.value)}
               placeholder={t("search_placeholder")}

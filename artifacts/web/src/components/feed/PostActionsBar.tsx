@@ -229,6 +229,8 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
 
       <button
         onClick={onBookmark}
+        aria-label={post.is_bookmarked ? t("profile_bookmark_remove") : t("profile_bookmark_add")}
+        aria-pressed={!!post.is_bookmarked}
         style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", padding: "10px 12px", color: post.is_bookmarked ? GOLD : MUTED }}
         onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}0d`; }}
         onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}

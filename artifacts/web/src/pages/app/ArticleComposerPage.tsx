@@ -305,13 +305,13 @@ export default function ArticleComposerPage() {
             {/* Title */}
             <div>
               <label style={labelStyle}>{t("article_field_title")}</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("article_field_title_placeholder")} style={{ ...inputStyle, fontSize: 18, fontWeight: 700 }} />
+              <input aria-label={t("article_field_title_placeholder")} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("article_field_title_placeholder")} style={{ ...inputStyle, fontSize: 18, fontWeight: 700 }} />
             </div>
 
             {/* Summary */}
             <div>
               <label style={labelStyle}>{t("article_field_summary")}</label>
-              <textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={t("article_field_summary_placeholder")} rows={3} style={{ ...inputStyle, resize: "vertical" }} />
+              <textarea aria-label={t("article_field_summary_placeholder")} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={t("article_field_summary_placeholder")} rows={3} style={{ ...inputStyle, resize: "vertical" }} />
             </div>
 
             {/* Tags */}
@@ -325,7 +325,7 @@ export default function ArticleComposerPage() {
                   </span>
                 ))}
               </div>
-              <input
+              <input aria-label={t("article_tag_placeholder")}
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }}
@@ -385,12 +385,12 @@ export default function ArticleComposerPage() {
 
                     <div>
                       <label style={labelStyle}>{t("article_trans_title_in", { lang: TRANSLATION_LANGS.find((l) => l.code === transLang)?.label })}</label>
-                      <input value={transTitle} onChange={(e) => setTransTitle(e.target.value)} placeholder={t("article_trans_title_placeholder")} style={{ ...inputStyle, fontSize: 16, fontWeight: 600 }} />
+                      <input aria-label={t("article_trans_title_placeholder")} value={transTitle} onChange={(e) => setTransTitle(e.target.value)} placeholder={t("article_trans_title_placeholder")} style={{ ...inputStyle, fontSize: 16, fontWeight: 600 }} />
                     </div>
 
                     <div>
                       <label style={labelStyle}>{t("article_field_summary")}</label>
-                      <textarea value={transSummary} onChange={(e) => setTransSummary(e.target.value)} rows={3} placeholder={t("article_trans_summary_placeholder")} style={{ ...inputStyle, resize: "vertical" } as React.CSSProperties} />
+                      <textarea aria-label={t("article_trans_summary_placeholder")} value={transSummary} onChange={(e) => setTransSummary(e.target.value)} rows={3} placeholder={t("article_trans_summary_placeholder")} style={{ ...inputStyle, resize: "vertical" } as React.CSSProperties} />
                     </div>
 
                     <div>

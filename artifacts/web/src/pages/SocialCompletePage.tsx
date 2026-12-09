@@ -202,7 +202,7 @@ export default function SocialCompletePage() {
             <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>
               {t("social_complete_name_label")} <span style={{ color: "#c0392b" }}>*</span>
             </label>
-            <input
+            <input aria-label={t("social_complete_name_placeholder")}
               type="text"
               placeholder={t("social_complete_name_placeholder")}
               value={fullName}
@@ -221,7 +221,7 @@ export default function SocialCompletePage() {
                 position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)",
                 color: "#8fa3b8", fontSize: 15, pointerEvents: "none",
               }}>@</span>
-              <input
+              <input aria-label={t("social_complete_username_placeholder")}
                 type="text"
                 placeholder={t("social_complete_username_placeholder")}
                 value={username}
@@ -238,7 +238,7 @@ export default function SocialCompletePage() {
             <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>
               {t("social_complete_position_label")} <span style={{ color: "#8fa3b8", fontWeight: 400 }}>({t("social_complete_optional")})</span>
             </label>
-            <input
+            <input aria-label={t("social_complete_area_placeholder")}
               type="text"
               placeholder={t("social_complete_area_placeholder")}
               value={position}

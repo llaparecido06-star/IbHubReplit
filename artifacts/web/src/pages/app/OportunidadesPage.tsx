@@ -361,7 +361,7 @@ export default function OportunidadesPage() {
             <div style={{ padding: "0 16px 10px" }}>
               <div style={{ backgroundColor: BG, borderRadius: 10, padding: "9px 14px", display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 15 }}><Icon name="search" size={15} /></span>
-                <input
+                <input aria-label={t("opp_search_placeholder")}
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder={t("opp_search_placeholder")}
@@ -536,17 +536,17 @@ export default function OportunidadesPage() {
                     })}
                   </div>
                 </div>
-                <input placeholder={t("opp_title_placeholder")} value={createForm.title} onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
-                <textarea placeholder={t("opp_desc_placeholder")} value={createForm.description} onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))} rows={3} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", resize: "vertical", fontFamily: "inherit", boxSizing: "border-box" }} />
+                <input aria-label={t("opp_title_placeholder")} placeholder={t("opp_title_placeholder")} value={createForm.title} onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
+                <textarea aria-label={t("opp_desc_placeholder")} placeholder={t("opp_desc_placeholder")} value={createForm.description} onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))} rows={3} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", resize: "vertical", fontFamily: "inherit", boxSizing: "border-box" }} />
                 {createTab === "marketplace" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <input placeholder={t("opp_cat_placeholder")} value={createForm.category} onChange={e => setCreateForm(f => ({ ...f, category: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
-                    <input placeholder={t("opp_price_placeholder")} value={createForm.price} onChange={e => setCreateForm(f => ({ ...f, price: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input aria-label={t("opp_cat_placeholder")} placeholder={t("opp_cat_placeholder")} value={createForm.category} onChange={e => setCreateForm(f => ({ ...f, category: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input aria-label={t("opp_price_placeholder")} placeholder={t("opp_price_placeholder")} value={createForm.price} onChange={e => setCreateForm(f => ({ ...f, price: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                   </div>
                 )}
                 {createTab === "vaga" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <input placeholder={t("opp_salary_placeholder")} value={createForm.salary} onChange={e => setCreateForm(f => ({ ...f, salary: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input aria-label={t("opp_salary_placeholder")} placeholder={t("opp_salary_placeholder")} value={createForm.salary} onChange={e => setCreateForm(f => ({ ...f, salary: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                     <select value={createForm.contract_type} onChange={e => setCreateForm(f => ({ ...f, contract_type: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: WHITE }}>
                       <option value="">{t("opp_contract_placeholder")}</option>
                       {CONTRATOS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
@@ -580,12 +580,12 @@ export default function OportunidadesPage() {
                   </div>
                 )}
                 {createTab !== "evento" && (
-                  <input placeholder={t("opp_company_placeholder")} value={createForm.company} onChange={e => setCreateForm(f => ({ ...f, company: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                  <input aria-label={t("opp_company_placeholder")} placeholder={t("opp_company_placeholder")} value={createForm.company} onChange={e => setCreateForm(f => ({ ...f, company: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                 )}
-                <input placeholder={t("opp_location_placeholder")} value={createForm.location} onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                <input aria-label={t("opp_location_placeholder")} placeholder={t("opp_location_placeholder")} value={createForm.location} onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                 {createTab !== "evento" && (
                   <>
-                    <input placeholder={t("opp_email_placeholder")} value={createForm.contact_email} onChange={e => setCreateForm(f => ({ ...f, contact_email: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input aria-label={t("opp_email_placeholder")} placeholder={t("opp_email_placeholder")} value={createForm.contact_email} onChange={e => setCreateForm(f => ({ ...f, contact_email: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                     <div>
                       <label style={{ fontSize: 12, color: MUTED, display: "block", marginBottom: 4 }}>{t("opp_expires_label")}</label>
                       <input type="date" value={createForm.expires_at} onChange={e => setCreateForm(f => ({ ...f, expires_at: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
@@ -653,7 +653,7 @@ export default function OportunidadesPage() {
         <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
           <div style={{ position: "relative", flex: 1 }}>
             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", fontSize: 16 }}><Icon name="search" size={16} /></span>
-            <input
+            <input aria-label={t("opp_search_placeholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("opp_search_placeholder")}
@@ -947,13 +947,13 @@ export default function OportunidadesPage() {
               </div>
 
               {/* Common fields */}
-              <input
+              <input aria-label={t("opp_title_placeholder")}
                 placeholder={t("opp_title_placeholder")}
                 value={createForm.title}
                 onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))}
                 style={{ width: "100%", padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }}
               />
-              <textarea
+              <textarea aria-label={t("opp_desc_placeholder")}
                 placeholder={t("opp_desc_placeholder")}
                 value={createForm.description}
                 onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))}
@@ -965,13 +965,13 @@ export default function OportunidadesPage() {
               {createTab === "marketplace" && (
                 <>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <input
+                    <input aria-label={t("opp_cat_placeholder")}
                       placeholder={t("opp_cat_placeholder")}
                       value={createForm.category}
                       onChange={e => setCreateForm(f => ({ ...f, category: e.target.value }))}
                       style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
                     />
-                    <input
+                    <input aria-label={t("opp_price_placeholder")}
                       placeholder={t("opp_price_placeholder")}
                       value={createForm.price}
                       onChange={e => setCreateForm(f => ({ ...f, price: e.target.value }))}
@@ -985,7 +985,7 @@ export default function OportunidadesPage() {
               {createTab === "vaga" && (
                 <>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <input
+                    <input aria-label={t("opp_salary_placeholder")}
                       placeholder={t("opp_salary_placeholder")}
                       value={createForm.salary}
                       onChange={e => setCreateForm(f => ({ ...f, salary: e.target.value }))}
@@ -1038,13 +1038,13 @@ export default function OportunidadesPage() {
               {/* Shared bottom fields */}
               {createTab !== "evento" && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  <input
+                  <input aria-label={t("opp_company_placeholder")}
                     placeholder={t("opp_company_placeholder")}
                     value={createForm.company}
                     onChange={e => setCreateForm(f => ({ ...f, company: e.target.value }))}
                     style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
                   />
-                  <input
+                  <input aria-label={t("opp_location_placeholder")}
                     placeholder={t("opp_location_placeholder")}
                     value={createForm.location}
                     onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))}
@@ -1053,7 +1053,7 @@ export default function OportunidadesPage() {
                 </div>
               )}
               {createTab === "evento" && (
-                <input
+                <input aria-label={t("opp_location_placeholder")}
                   placeholder={t("opp_location_placeholder")}
                   value={createForm.location}
                   onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))}
@@ -1062,7 +1062,7 @@ export default function OportunidadesPage() {
               )}
               {createTab !== "evento" && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  <input
+                  <input aria-label={t("opp_email_placeholder")}
                     placeholder={t("opp_email_placeholder")}
                     value={createForm.contact_email}
                     onChange={e => setCreateForm(f => ({ ...f, contact_email: e.target.value }))}

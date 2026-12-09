@@ -129,7 +129,7 @@ export default function ReportarBugPage() {
 
         <div style={{ backgroundColor: WHITE, borderRadius: 12, border: `1px solid ${BORDER}`, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
           <Field label={t("bug_title_label")}>
-            <input
+            <input aria-label={t("bug_title_placeholder")}
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -165,7 +165,7 @@ export default function ReportarBugPage() {
           </Field>
 
           <Field label={t("bug_desc_label")}>
-            <textarea
+            <textarea aria-label={t("bug_desc_placeholder")}
               value={description}
               onChange={(e) => setDesc(e.target.value)}
               placeholder={t("bug_desc_placeholder")}
@@ -179,7 +179,7 @@ export default function ReportarBugPage() {
           </Field>
 
           <Field label={t("bug_steps_label")}>
-            <textarea
+            <textarea aria-label={t("bug_steps_placeholder")}
               value={steps}
               onChange={(e) => setSteps(e.target.value)}
               placeholder={t("bug_steps_placeholder")}

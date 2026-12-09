@@ -206,7 +206,7 @@ export default function PrivacySegurancaPage() {
           ) : (
             <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{t("privacy_new_pw_title")}</div>
-              <input
+              <input aria-label={t("privacy_pw_min_chars")}
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -232,7 +232,7 @@ export default function PrivacySegurancaPage() {
                   </div>
                 );
               })()}
-              <input
+              <input aria-label={t("privacy_confirm_pw_placeholder")}
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

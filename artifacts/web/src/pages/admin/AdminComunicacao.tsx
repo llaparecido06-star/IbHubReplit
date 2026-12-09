@@ -139,7 +139,7 @@ export default function AdminComunicacao() {
 
             <div style={{ marginBottom: 12 }}>
               <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_push_title_label")}</label>
-              <input
+              <input aria-label={t("adm_push_title_placeholder")}
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
                 placeholder={t("adm_push_title_placeholder")}
@@ -149,7 +149,7 @@ export default function AdminComunicacao() {
 
             <div style={{ marginBottom: 12 }}>
               <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_push_message_label")}</label>
-              <textarea
+              <textarea aria-label={t("adm_push_message_placeholder")}
                 value={mensagem}
                 onChange={(e) => setMensagem(e.target.value)}
                 placeholder={t("adm_push_message_placeholder")}
@@ -171,7 +171,7 @@ export default function AdminComunicacao() {
 
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_deep_link_label")}</label>
-              <input
+              <input aria-label={t("adm_deep_link_placeholder")}
                 value={deepLink}
                 onChange={(e) => setDeepLink(e.target.value)}
                 placeholder={t("adm_deep_link_placeholder")}

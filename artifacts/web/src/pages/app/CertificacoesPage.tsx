@@ -141,7 +141,7 @@ export default function CertificacoesPage() {
               {selected === "Outro" && (
                 <div>
                   <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Nome da certificação *</label>
-                  <input
+                  <input aria-label={t("cert_other_placeholder")}
                     value={customCert}
                     onChange={e => { setCustomCert(e.target.value); setError(""); }}
                     placeholder={t("cert_other_placeholder")}

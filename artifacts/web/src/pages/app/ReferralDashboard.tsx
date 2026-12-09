@@ -274,7 +274,7 @@ export default function ReferralDashboard() {
         <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, overflow: "hidden" }}>
           <div style={{ padding: "14px 20px", borderBottom: `1px solid ${BORDER}`, backgroundColor: "#fafaf8", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <span style={{ fontSize: 15, fontWeight: 700, color: NAVY, flex: 1 }}>{t("ref_dash_referrals_title")}</span>
-            <input
+            <input aria-label={t("ref_dash_search_placeholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("ref_dash_search_placeholder")}

@@ -117,7 +117,7 @@ export default function ContatoPage() {
 
         <div style={{ backgroundColor: WHITE, borderRadius: 12, border: `1px solid ${BORDER}`, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
           <Field label={t("contato_field_subject")}>
-            <input
+            <input aria-label={t("contato_field_subject_placeholder")}
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -139,7 +139,7 @@ export default function ContatoPage() {
           </Field>
 
           <Field label={t("contato_field_message")}>
-            <textarea
+            <textarea aria-label={t("contato_field_message_placeholder")}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={t("contato_field_message_placeholder")}

@@ -121,7 +121,7 @@ export default function AdminIAFeedback() {
               {f === "all" ? "Todos" : f === "positive" ? "👍 Positivos" : "👎 Negativos"}
             </button>
           ))}
-          <input
+          <input aria-label="Buscar por usuário, pergunta ou resposta…"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Buscar por usuário, pergunta ou resposta…"

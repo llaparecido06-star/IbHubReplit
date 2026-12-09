@@ -97,7 +97,7 @@ function TextField({
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <FieldLabel>{label}{required && <span style={{ color: GOLD }}> *</span>}</FieldLabel>
-      <input
+      <input aria-label={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -420,7 +420,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
               <div>
                 <FieldLabel>{t("add_wine_hub_ean_label")} <span style={{ color: GOLD }}>*</span></FieldLabel>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <input
+                  <input aria-label={t("add_wine_hub_ean_placeholder")}
                     value={ean}
                     onChange={(e) => { setEan(e.target.value); setError(null); }}
                     onKeyDown={(e) => { if (e.key === "Enter") handleCheckEan(); }}
@@ -603,7 +603,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                       {/* Tasting notes */}
                       <div style={{ display: "flex", flexDirection: "column" }}>
                         <FieldLabel>{t("add_wine_hub_label_resenha")}</FieldLabel>
-                        <textarea
+                        <textarea aria-label={t("add_wine_hub_ph_resenha")}
                           value={resenha} onChange={(e) => setResenha(e.target.value)}
                           placeholder={t("add_wine_hub_ph_resenha")}
                           rows={3}
@@ -733,7 +733,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                         {/* Fonte externa */}
                         {evalMode === "source" && (
                           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                            <input
+                            <input aria-label={t("add_wine_hub_ph_fonte")}
                               value={sourceName}
                               onChange={(e) => setSourceName(e.target.value)}
                               placeholder={t("add_wine_hub_ph_fonte")}

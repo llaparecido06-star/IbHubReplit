@@ -144,7 +144,7 @@ export default function AdminPresentationSlides() {
 
             {showNewPres && (
               <div style={{ marginBottom: 12, padding: 14, backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 10 }}>
-                <input value={newPresTitle} onChange={(e) => setNewPresTitle(e.target.value)} placeholder={t("adm_pres_name_placeholder")} style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8eaed", borderRadius: 7, fontSize: 13, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
+                <input aria-label={t("adm_pres_name_placeholder")} value={newPresTitle} onChange={(e) => setNewPresTitle(e.target.value)} placeholder={t("adm_pres_name_placeholder")} style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8eaed", borderRadius: 7, fontSize: 13, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
                 <div style={{ display: "flex", gap: 8 }}>
                   <button onClick={() => setShowNewPres(false)} style={{ flex: 1, padding: "7px", background: "#f3f4f6", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 12 }}>{t("adm_cancel")}</button>
                   <button onClick={handleCreatePresentation} disabled={creatingPres} style={{ flex: 1, padding: "7px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{creatingPres ? "..." : t("adm_create")}</button>

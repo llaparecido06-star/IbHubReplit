@@ -167,7 +167,7 @@ function UtmBuilder({ onClose }: { onClose: () => void }) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
           <div style={{ gridColumn: "1 / -1" }}>
             <label style={labelStyle}>URL base *</label>
-            <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://www.ibhub.com.br/app/artigos/meu-artigo" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input aria-label="https://www.ibhub.com.br/app/artigos/meu-artigo" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://www.ibhub.com.br/app/artigos/meu-artigo" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
           <div>
             <label style={labelStyle}>Fonte (utm_source) *</label>
@@ -183,15 +183,15 @@ function UtmBuilder({ onClose }: { onClose: () => void }) {
           </div>
           <div style={{ gridColumn: "1 / -1" }}>
             <label style={labelStyle}>Nome da campanha (utm_campaign) *</label>
-            <input value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="ex: lancamento-artigo-julho" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input aria-label="ex: lancamento-artigo-julho" value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="ex: lancamento-artigo-julho" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
           <div>
             <label style={labelStyle}>Conteúdo (utm_content) <span style={{ color: "#9ca3af" }}>opcional</span></label>
-            <input value={content} onChange={(e) => setContent(e.target.value)} placeholder="ex: banner-topo" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input aria-label="ex: banner-topo" value={content} onChange={(e) => setContent(e.target.value)} placeholder="ex: banner-topo" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
           <div>
             <label style={labelStyle}>Palavra-chave (utm_term) <span style={{ color: "#9ca3af" }}>opcional</span></label>
-            <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="ex: vinho exportacao" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input aria-label="ex: vinho exportacao" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="ex: vinho exportacao" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
         </div>
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
@@ -371,7 +371,7 @@ export default function AdminCampanhas() {
 
         {/* Filters */}
         <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
-          <input type="text" placeholder={t("adm_search_campaign_placeholder")} value={search} onChange={(e) => setSearch(e.target.value)}
+          <input aria-label={t("adm_search_campaign_placeholder")} type="text" placeholder={t("adm_search_campaign_placeholder")} value={search} onChange={(e) => setSearch(e.target.value)}
             style={{ flex: "1 1 260px", padding: "10px 14px", borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 14, outline: "none", fontFamily: "inherit" }} />
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("adm_date_from")}</label>
@@ -425,7 +425,7 @@ export default function AdminCampanhas() {
                           Cole a URL de destino (sem parâmetros UTM):
                         </div>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                          <input
+                          <input aria-label="https://www.ibhub.com.br/app/artigos/..."
                             autoFocus
                             value={editingLinkValue}
                             onChange={e => setEditingLinkValue(e.target.value)}

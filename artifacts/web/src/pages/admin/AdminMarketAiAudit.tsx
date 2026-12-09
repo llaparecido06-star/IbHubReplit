@@ -382,7 +382,7 @@ export default function AdminMarketAiAudit() {
                <div className="p-4 border-b border-[#e8eaed] bg-gray-50 space-y-3 shrink-0">
                  <div className="relative">
                    <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                   <input 
+                   <input aria-label="Buscar por nome, ID ou pergunta..." 
                      type="text"
                       placeholder="Buscar por nome, ID ou pergunta..."
                      value={search}
