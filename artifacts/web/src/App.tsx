@@ -1,5 +1,5 @@
 import React from "react";
-import { Switch, Route, Router as WouterRouter, useLocation, useParams } from "wouter";
+import { Switch, Route, Redirect, Router as WouterRouter, useLocation, useParams } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { PermissionsProvider } from "@/context/PermissionsContext";
@@ -123,6 +123,10 @@ function LoadingScreen() {
     </div>
   );
 }
+
+// A página da Comunidade Exclusiva está desativada por enquanto: o endereço redireciona para a página inicial.
+// Para reativar, mude para true.
+const COMUNIDADE_EXCLUSIVA_ATIVA = false;
 
 function PrivateRoute({ component: Component }: { component: React.ComponentType }) {
   const { session, loading, profileChecked, mustChangePassword, needsProfileCompletion } = useAuth();
@@ -529,7 +533,7 @@ function Router() {
         <AssinarPage />
       </Route>
       <Route path="/comunidade-exclusiva">
-        <PrivateRoute component={AssinarComunidadePage} />
+        {COMUNIDADE_EXCLUSIVA_ATIVA ? <PrivateRoute component={AssinarComunidadePage} /> : <Redirect to="/" />}
       </Route>
       <Route path="/convites-corporativos">
         <PrivateRoute component={CorporateInvitationsPage} />
