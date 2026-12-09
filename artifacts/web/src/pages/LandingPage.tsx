@@ -1,647 +1,346 @@
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
-import { useState, useEffect } from "react";
+import "./landing.css";
 
-function useIsMobile() {
-  const [mobile, setMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 768 : false);
-  useEffect(() => {
-    const h = () => setMobile(window.innerWidth < 768);
-    window.addEventListener("resize", h);
-    return () => window.removeEventListener("resize", h);
-  }, []);
-  return mobile;
-}
+const base = import.meta.env.BASE_URL;
+const EDGES = 14; // stacked slabs give the phone real thickness when it turns
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/* ─── Paleta ─────────────────────────────── */
-const navy  = "#0d1b2a";
-const gold  = "#c9a84c";
-const bg    = "#f5f5f0";
-const white = "#ffffff";
+/* Under-damped spring: overshoots a little before settling, which reads as weight. */
+type Spring = { x: number; v: number };
+const spring = (x0: number): Spring => ({ x: x0, v: 0 });
+const step = (s: Spring, target: number, dt: number, k = 90, c = 11) => {
+  s.v += (-k * (s.x - target) - c * s.v) * dt;
+  s.x += s.v * dt;
+  return s.x;
+};
 
-/* ─── Phone frame helper ────────────────────── */
-function PhoneFrame({ src, alt, style = {} }: { src: string; alt: string; style?: React.CSSProperties }) {
+/* Indicators shown in the app's Mercado screen (Ideal.BI, 2025). Edit here if they change. */
+const TICKER = [
+  { key: "landing_ticker_imports_value", value: "US$ 550.6M", delta: "6.3%" },
+  { key: "landing_ticker_imports_volume", value: "165M L", delta: "4%" },
+  { key: "landing_ticker_domestic", value: "326.4M L", delta: "10.1%" },
+];
+
+const STORES = [
+  {
+    key: "app",
+    name: "App Store",
+    href: "https://apps.apple.com/br/app/ibhub-a-rede-do-vinho/id6764379485",
+    labelKey: "landing_store_app_label",
+    icon: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.3.05-2.28-1.32-3.11-2.54C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
+      </svg>
+    ),
+  },
+  {
+    key: "play",
+    name: "Google Play",
+    href: "https://play.google.com/store/apps/details?id=br.com.ibhub",
+    labelKey: "landing_store_play_label",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M3.609 1.814L13.792 12 3.61 22.186A1.5 1.5 0 0 1 3 21V3a1.5 1.5 0 0 1 .609-1.186z" fill="#EA4335" />
+        <path d="M13.792 12l3.542 3.542-9.73 5.535a1.5 1.5 0 0 1-1.994-.891L13.792 12z" fill="#FBBC04" />
+        <path d="M20.055 9.007l-2.72 1.547L13.79 12l3.544-3.543 2.72 1.547a1.5 1.5 0 0 1 0 2.003l-.001-.001z" fill="#4285F4" />
+        <path d="M13.792 12 5.61 3.814a1.5 1.5 0 0 1 1.994-.891l9.73 5.534L13.792 12z" fill="#34A853" />
+      </svg>
+    ),
+  },
+];
+
+function Chevron() {
   return (
-    <div style={{
-      width: 252, borderRadius: 44,
-      background: "linear-gradient(160deg, #1a1a1a 0%, #0a0a0a 60%)",
-      border: "2px solid rgba(255,255,255,0.14)",
-      padding: "12px 9px 10px",
-      boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.04)",
-      position: "relative",
-      ...style,
-    }}>
-      {/* notch */}
-      <div style={{
-        width: 80, height: 22, borderRadius: 100,
-        background: "#050505", margin: "0 auto 8px",
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
-      }}>
-        <div style={{ width: 5, height: 5, borderRadius: "50%", background: "#111" }} />
-        <div style={{ width: 9, height: 9, borderRadius: "50%", background: "#111", border: "1.5px solid rgba(255,255,255,0.06)" }} />
-      </div>
-      {/* screen */}
-      <div style={{ borderRadius: 28, overflow: "hidden", lineHeight: 0 }}>
-        <img
-          src={src}
-          alt={alt}
-          style={{ width: "100%", display: "block", objectFit: "cover", objectPosition: "top" }}
-        />
-      </div>
-      {/* home bar */}
-      <div style={{ display: "flex", justifyContent: "center", paddingTop: 8 }}>
-        <div style={{ width: 72, height: 3.5, borderRadius: 2, background: "rgba(255,255,255,0.14)" }} />
-      </div>
-    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 5l7 7-7 7" />
+    </svg>
   );
 }
 
-/* ─── Phone mockup ──────────────────────────── */
-function PhoneMockup() {
-  const { t } = useTranslation();
-  const base = import.meta.env.BASE_URL;
+function Up() {
   return (
-    <div style={{ position: "relative", flexShrink: 0 }}>
-      {/* ambient glow */}
-      <div style={{
-        position: "absolute", inset: "-20%", borderRadius: "50%", pointerEvents: "none",
-        background: "radial-gradient(ellipse at 50% 60%, rgba(114,47,55,0.28) 0%, rgba(201,168,76,0.07) 50%, transparent 72%)",
-      }} />
-      <div style={{
-        filter: "drop-shadow(0 36px 72px rgba(0,0,0,0.70)) drop-shadow(0 0 48px rgba(201,168,76,0.18))",
-      }}>
-        <PhoneFrame src={`${base}screenshot-mercado.jpg`} alt="Tela Mercado ibhub" />
-      </div>
-    </div>
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
   );
 }
 
-/* ─── Componente FAQ accordion ─────────────── */
-function FaqItem({ q, a }: { q: string; a: string }) {
-  const [open, setOpen] = useState(false);
+function Phone({ shots, alts, active, className, innerRef }: {
+  shots: string[]; alts: string[]; active: number; className: string; innerRef: React.Ref<HTMLDivElement>;
+}) {
   return (
-    <div
-      style={{
-        backgroundColor: white,
-        border: "1px solid #e8e8e3",
-        borderRadius: 12,
-        overflow: "hidden",
-        cursor: "pointer",
-      }}
-      onClick={() => setOpen(!open)}
-    >
-      <div style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "18px 24px",
-      }}>
-        <span style={{ fontSize: 15, fontWeight: 600, color: navy }}>{q}</span>
-        <svg
-          width="18" height="18" fill="none" stroke={navy} strokeWidth="2" viewBox="0 0 24 24"
-          style={{ transition: "transform 0.2s", transform: open ? "rotate(90deg)" : "rotate(0deg)", flexShrink: 0 }}
-        >
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </div>
-      {open && (
-        <div style={{ padding: "0 24px 18px", fontSize: 14, color: "#5a6577", lineHeight: 1.7 }}>
-          {a}
+    <div className="phone-wrap">
+      <div ref={innerRef} className={`phone ${className}`}>
+        {Array.from({ length: EDGES }, (_, i) => (
+          <i key={i} className="edge" style={{ transform: `translateZ(${-(i + 1) * 2}px)` }} />
+        ))}
+        <div className="face">
+          <div className="screen">
+            {shots.map((s, i) => (
+              <img key={s} src={`${base}${s}`} alt={alts[i]} aria-hidden={i !== active} data-on={i === active} width={720} height={1467} />
+            ))}
+            <span className="island" />
+            <span className="glare" />
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-/* ─── Landing Page ───────────────────────── */
 export default function LandingPage() {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const front = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLDivElement>(null);
+  const stagePhone = useRef<HTMLDivElement>(null);
+  const closePhone = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLElement>(null);
+  const manifestoEl = useRef<HTMLDivElement>(null);
+  const closing = useRef<HTMLElement>(null);
+  const [idx, setIdx] = useState(0);
+  const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  /* ─── Data defined inside component to use t() ─── */
-  const FEATURES = [
-    {
-      svg: (
-        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-      ),
-      title: t("landing_feat_network"),
-      desc:  t("landing_feat_network_desc"),
-    },
-    {
-      svg: (
-        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
-          <line x1="6" y1="20" x2="6" y2="14"/><polyline points="22 12 18 8 14 12"/>
-        </svg>
-      ),
-      title: t("landing_feat_market"),
-      desc:  t("landing_feat_market_desc"),
-    },
-    {
-      svg: (
-        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-          <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
-          <line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/>
-        </svg>
-      ),
-      title: t("landing_feat_jobs"),
-      desc:  t("landing_feat_jobs_desc"),
-    },
-    {
-      svg: (
-        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-          <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/>
-          <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-        </svg>
-      ),
-      title: t("landing_feat_events"),
-      desc:  t("landing_feat_events_desc"),
-    },
-    {
-      svg: (
-        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/>
-          <polyline points="3 6 5 6 5 3"/><circle cx="16" cy="16" r="6"/>
-          <polyline points="16 13 16 16 18 16"/>
-        </svg>
-      ),
-      title: t("landing_feat_cellar"),
-      desc:  t("landing_feat_cellar_desc"),
-    },
-    {
-      svg: (
-        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-        </svg>
-      ),
-      title: t("landing_feat_chat"),
-      desc:  t("landing_feat_chat_desc"),
-    },
+  const steps = [
+    { img: "screenshot-mercado.jpg", title: t("landing_feat_market"), desc: t("landing_feat_market_desc") },
+    { img: "screenshot-ia.jpg", title: t("landing_feat_ai"), desc: t("landing_feat_ai_desc") },
+    { img: "screenshot-feed.jpg", title: t("landing_showcase_feed_title"), desc: t("landing_showcase_feed_desc") },
+    { img: "screenshot-perfil.jpg", title: t("landing_showcase_profiles_title"), desc: t("landing_showcase_profiles_desc") },
+    { img: "screenshot-empresa.jpg", title: t("landing_feat_jobs"), desc: t("landing_feat_jobs_desc") },
   ];
+  const words = ["market", "ai", "network", "jobs", "events", "cellar", "chat"].map((k) => t(`landing_feat_${k}_desc`)).join(" ").split(/\s+/);
+  const faqs = [1, 2, 3, 4].map((n) => ({ q: t(`landing_faq${n}_q`), a: t(`landing_faq${n}_a`) }));
+  const tickerItems = (
+    <>
+      <div className="ticker-item"><span className="ticker-src">{t("landing_ticker_source")}</span></div>
+      {TICKER.map((it) => (
+        <div key={it.key} className="ticker-item">
+          <span className="lab">{t(it.key)}</span>
+          <span className="num">{it.value}</span>
+          <span className="dlt"><Up />{it.delta}</span>
+        </div>
+      ))}
+    </>
+  );
 
-  const TESTIMONIALS = [
-    {
-      stars: 5,
-      text: t("landing_testimonial_text"),
-      name: t("landing_testimonial_name"),
-      role: t("landing_testimonial_role"),
-      initials: "MS",
-      avatarBg: "#722f37",
-    },
-    {
-      stars: 5,
-      text: t("landing_testimonial2_text"),
-      name: t("landing_testimonial2_name"),
-      role: t("landing_testimonial2_role"),
-      initials: "JO",
-      avatarBg: "#2d6a4f",
-    },
-    {
-      stars: 5,
-      text: t("landing_testimonial3_text"),
-      name: t("landing_testimonial3_name"),
-      role: t("landing_testimonial3_role"),
-      initials: "AC",
-      avatarBg: "#1e3a8a",
-    },
-  ];
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.classList.add("ready");
 
-  const FAQS = [
-    { q: t("landing_faq1_q"), a: t("landing_faq1_a") },
-    { q: t("landing_faq2_q"), a: t("landing_faq2_a") },
-    { q: t("landing_faq3_q"), a: t("landing_faq3_a") },
-    { q: t("landing_faq4_q"), a: t("landing_faq4_a") },
-  ];
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).dataset.in = "true"; io.unobserve(e.target); } }),
+      { threshold: 0.18, rootMargin: "0px 0px -6% 0px" },
+    );
+    el.querySelectorAll("[data-reveal]").forEach((n) => io.observe(n));
+    const spans = Array.from(manifestoEl.current?.querySelectorAll("span") ?? []) as HTMLElement[];
+    if (reduced) return () => io.disconnect();
 
-  const NAV_LINKS = [
-    { label: t("landing_nav_recursos"), href: "#recursos" },
-    { label: t("landing_nav_depoimentos"), href: "#depoimentos" },
-    { label: t("landing_nav_faq"), href: "#faq" },
-  ];
+    let px = 0, py = 0, raf = 0, prev = performance.now(), lastStep = -1, lastLit = -1;
+    // start tilted back and turned away, so the page opens with the phones settling into place
+    const F = { rx: spring(34), ry: spring(-42), y: spring(60) };
+    const B = { rx: spring(34), ry: spring(48), y: spring(80) };
+    const S = { ry: spring(-22) };
+    const C = { rx: spring(14), ry: spring(-34) };
+    const onMove = (e: PointerEvent) => { px = (e.clientX / innerWidth - 0.5) * 2; py = (e.clientY / innerHeight - 0.5) * 2; };
+    addEventListener("pointermove", onMove, { passive: true });
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - prev) / 1000, 1 / 30);
+      prev = now;
+      const vh = innerHeight;
+      const hs = clamp(scrollY / (vh * 0.9), 0, 1);
+
+      const f = front.current, b = back.current;
+      if (f && b) {
+        const fl = Math.sin(now / 1500) * 5;
+        f.style.transform = `translateY(${step(F.y, fl - hs * 36, dt, 60, 9)}px) rotateX(${step(F.rx, 5 - hs * 5 - py * 4, dt)}deg) rotateY(${step(F.ry, -15 + px * 8 + hs * 10, dt)}deg)`;
+        b.style.transform = `translateY(${step(B.y, Math.sin(now / 1500 + 2) * 5 - hs * 16, dt, 60, 9)}px) rotateX(${step(B.rx, 5 - hs * 5 - py * 4, dt, 80, 10)}deg) rotateY(${step(B.ry, 20 + px * 6 - hs * 14, dt, 80, 10)}deg)`;
+        f.style.setProperty("--gx", `${70 - px * 45 - hs * 40}%`);
+        b.style.setProperty("--gx", `${30 + px * 40}%`);
+      }
+
+      const st = stage.current, sp = stagePhone.current;
+      if (st && sp) {
+        const r = st.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < vh) {
+          const s = clamp(-r.top / (r.height - vh), 0, 0.9999) * steps.length;
+          const i = Math.floor(s);
+          if (i !== lastStep) { lastStep = i; setIdx(i); }
+          const ry = step(S.ry, (i % 2 === 0 ? -22 : 22) + (s - i - 0.5) * 16, dt, 70, 9);
+          sp.style.transform = `rotateX(7deg) rotateY(${ry}deg) rotateZ(${-ry * 0.07}deg)`;
+          sp.style.setProperty("--gx", `${60 - ry * 2.2}%`);
+        }
+      }
+
+      const cl = closing.current, cp = closePhone.current;
+      if (cl && cp) {
+        const r = cl.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < vh) {
+          const q = clamp((vh - r.top) / (vh * 0.95), 0, 1);
+          cp.style.transform = `rotateX(${step(C.rx, 12 * (1 - q), dt)}deg) rotateY(${step(C.ry, -34 + q * 28 + px * 4, dt)}deg)`;
+          cp.style.setProperty("--gx", `${80 - q * 60}%`);
+        }
+      }
+
+      const m = manifestoEl.current;
+      if (m) {
+        const r = m.getBoundingClientRect();
+        const lit = Math.round(clamp((vh * 0.82 - r.top) / (r.height + vh * 0.3), 0, 1) * spans.length);
+        if (lit !== lastLit) { lastLit = lit; spans.forEach((w, i) => { w.dataset.on = String(i < lit); }); }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); removeEventListener("pointermove", onMove); io.disconnect(); };
+  }, [reduced, steps.length]);
 
   return (
-    <div style={{ fontFamily: "'Inter', -apple-system, sans-serif", color: navy, backgroundColor: bg, margin: 0, padding: 0 }}>
-
-      {/* ── Navbar ─────────────────────────── */}
-      <nav style={{
-        backgroundColor: white,
-        padding: isMobile ? "0 16px" : "0 32px",
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        height: 58, position: "sticky", top: 0, zIndex: 200,
-        flexWrap: "wrap",
-      }}>
-        {/* Logo */}
-        <img src={`${import.meta.env.BASE_URL}logo-ibhub.png`} alt="ibhub" style={{ height: 40, objectFit: "contain" }} />
-
-        {isMobile ? (
-          /* ── Mobile: login + hamburger ── */
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Link href="/login" style={{ fontSize: 13, fontWeight: 600, color: navy, textDecoration: "none" }}>{t("landing_login_btn")}</Link>
-            <Link href="/cadastro" style={{
-              fontSize: 13, fontWeight: 700, color: navy, textDecoration: "none",
-              backgroundColor: gold, padding: "7px 14px", borderRadius: 8,
-            }}>{t("landing_register_btn")}</Link>
-            <button
-              onClick={() => setMenuOpen(!menuOpen)}
-              style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", flexDirection: "column", gap: 5, marginLeft: 4 }}
-              aria-label="Menu"
-            >
-              <span style={{ display: "block", width: 22, height: 2, backgroundColor: menuOpen ? gold : navy, borderRadius: 2, transition: "background 0.2s" }} />
-              <span style={{ display: "block", width: 22, height: 2, backgroundColor: menuOpen ? gold : navy, borderRadius: 2, transition: "background 0.2s" }} />
-              <span style={{ display: "block", width: 16, height: 2, backgroundColor: menuOpen ? gold : navy, borderRadius: 2, transition: "background 0.2s" }} />
-            </button>
+    <div className="ap" ref={root}>
+      {/* ── Navegação ── */}
+      <header className="nav">
+        <nav className="mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-4 px-6 md:px-10">
+          <Link href="/" aria-label="ibhub"><img src={`${base}logo-ibhub-branco.png`} alt="ibhub" width={96} height={48} style={{ height: 30, width: "auto" }} /></Link>
+          <div className="hidden items-center gap-8 md:flex">
+            <a className="link" href="#recursos">{t("landing_nav_recursos")}</a>
+            <a className="link" href="#faq">{t("landing_nav_faq")}</a>
           </div>
-        ) : (
-          /* ── Desktop: links + actions ── */
-          <>
-            <div style={{ display: "flex", gap: 36, alignItems: "center" }}>
-              {NAV_LINKS.map((l) => (
-                <a key={l.label} href={l.href}
-                  style={{ fontSize: 14, color: "#555", textDecoration: "none", fontWeight: 500 }}
-                >{l.label}</a>
-              ))}
-            </div>
-            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <Link href="/login" style={{ fontSize: 14, fontWeight: 600, color: navy, textDecoration: "none" }}>{t("landing_login_btn")}</Link>
-              <Link href="/cadastro" style={{
-                fontSize: 14, fontWeight: 700, color: navy, textDecoration: "none",
-                backgroundColor: gold, padding: "8px 20px", borderRadius: 8,
-              }}>{t("landing_register_btn_full")}</Link>
-            </div>
-          </>
-        )}
+          <div className="flex items-center gap-4">
+            <Link href="/login" className="link" style={{ color: "var(--ivory)", textDecoration: "none", fontSize: "0.92rem", fontWeight: 500 }}>{t("landing_login_btn")}</Link>
+            <Link href="/cadastro" className="btn btn-sm">{t("landing_register_btn")}</Link>
+          </div>
+        </nav>
+      </header>
 
-        {/* ── Mobile dropdown menu ── */}
-        {isMobile && menuOpen && (
-          <div style={{
-            width: "100%", backgroundColor: white,
-            borderTop: "1px solid #eaeae5",
-            padding: "12px 0 16px",
-          }}>
-            {NAV_LINKS.map((l) => (
-              <a
-                key={l.label}
-                href={l.href}
-                onClick={() => setMenuOpen(false)}
-                style={{
-                  display: "block", padding: "12px 16px",
-                  fontSize: 15, fontWeight: 500, color: navy,
-                  textDecoration: "none", borderBottom: "1px solid #f0f0eb",
-                }}
-              >{l.label}</a>
+      {/* ── Hero: texto à esquerda, dois celulares com os dados de mercado à direita ── */}
+      <section className="relative overflow-hidden">
+        <div className="stage-light" style={{ left: "70%" }} />
+        <div className="relative mx-auto grid max-w-[1240px] items-center gap-6 px-6 pb-20 pt-12 md:px-10 lg:min-h-[calc(100svh-3.5rem)] lg:grid-cols-[1fr_1.05fr] lg:gap-4 lg:pb-16 lg:pt-8">
+          <div className="text-center lg:text-left">
+            <h1 className="rise d1" style={{ fontSize: "clamp(2.5rem, 5.6vw, 4.6rem)", lineHeight: 1.02 }}>{t("landing_hero_title")}</h1>
+            <p className="rise d2 mx-auto mt-6 max-w-[40ch] lg:mx-0" style={{ fontSize: "clamp(1.1rem, 1.8vw, 1.35rem)", lineHeight: 1.5, color: "var(--ivory-dim)" }}>{t("landing_hero_subtitle")}</p>
+            <div className="rise d3 mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 lg:justify-start">
+              <Link href="/cadastro" className="btn">{t("landing_hero_cta_start")}</Link>
+              <Link href="/login" className="more">{t("landing_hero_cta_login")} <Chevron /></Link>
+            </div>
+          </div>
+          <div className="rise d4 relative">
+            <div className="cluster">
+              <div className="slot-back"><Phone shots={["screenshot-feed.jpg"]} alts={[t("landing_showcase_feed_title")]} active={0} className="pw-back" innerRef={back} /></div>
+              <div className="slot-front"><Phone shots={["screenshot-mercado.jpg"]} alts={[t("landing_feat_market")]} active={0} className="pw-front" innerRef={front} /></div>
+              <div className="floor" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Indicadores reais do app ── */}
+      <div className="ticker" aria-label={t("landing_ticker_source")}>
+        <div className="ticker-track">
+          {tickerItems}
+          {!reduced && <div style={{ display: "contents" }} aria-hidden="true">{tickerItems}</div>}
+        </div>
+      </div>
+
+      {/* ── Cena presa à rolagem ── */}
+      {reduced ? (
+        <section className="mx-auto grid max-w-[1000px] gap-16 px-6 py-20" style={{ background: "var(--bg-2)" }}>
+          {steps.map((s) => (
+            <figure key={s.img} className="grid items-center gap-8 md:grid-cols-2">
+              <img src={`${base}${s.img}`} alt={s.title} width={720} height={1467} loading="lazy" style={{ borderRadius: 28, maxWidth: 320, margin: "0 auto" }} />
+              <figcaption>
+                <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", lineHeight: 1.05 }}>{s.title}</h2>
+                <p className="mt-4" style={{ color: "var(--ivory-dim)", lineHeight: 1.6, fontSize: "1.15rem" }}>{s.desc}</p>
+              </figcaption>
+            </figure>
+          ))}
+        </section>
+      ) : (
+        <section ref={stage} className="relative" style={{ height: `${steps.length * 100}vh`, background: "var(--bg-2)" }}>
+          <div className="sticky top-14 h-[calc(100svh-3.5rem)] overflow-hidden">
+            <div className="stage-light" style={{ opacity: 0.7 }} />
+            <div className="relative mx-auto grid h-full max-w-[1240px] grid-cols-1 grid-rows-[52%_48%] gap-2 px-6 md:grid-cols-2 md:grid-rows-1 md:gap-10 md:px-10">
+              <div className="flex items-center justify-center">
+                <Phone shots={steps.map((s) => s.img)} alts={steps.map((s) => s.title)} active={idx} className="pw-stage" innerRef={stagePhone} />
+              </div>
+              <div className="relative h-[230px] self-start md:h-[440px] md:self-center">
+                {steps.map((s, i) => (
+                  <div key={s.img} className="scene-text" data-on={i === idx} aria-hidden={i !== idx}>
+                    <h2 style={{ fontSize: "clamp(1.9rem, 4.2vw, 3.4rem)", lineHeight: 1.04 }}>{s.title}</h2>
+                    <p className="mt-4 max-w-[34ch]" style={{ fontSize: "clamp(1rem, 1.5vw, 1.25rem)", lineHeight: 1.55, color: "var(--ivory-dim)" }}>{s.desc}</p>
+                  </div>
+                ))}
+                <div className="ticks absolute bottom-0 left-0" aria-hidden="true">
+                  {steps.map((s, i) => <i key={s.img} data-on={i === idx} />)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Tudo em um lugar: um texto que acende ao rolar ── */}
+      <section id="recursos" className="mx-auto max-w-[1100px] scroll-mt-16 px-6 py-28 md:py-40">
+        <h2 data-reveal style={{ fontSize: "clamp(1rem, 1.4vw, 1.15rem)", fontWeight: 600, letterSpacing: "0.01em", color: "var(--gold)" }}>{t("landing_features_title")}</h2>
+        <div ref={manifestoEl} className="manifesto mt-8" aria-label={words.join(" ")}>
+          {words.map((w, i) => <span key={i} aria-hidden="true">{w}{" "}</span>)}
+        </div>
+      </section>
+
+      {/* ── FAQ ── */}
+      <section id="faq" className="scroll-mt-16 py-28" style={{ background: "var(--bg-2)" }}>
+        <div className="mx-auto grid max-w-[1100px] gap-12 px-6 lg:grid-cols-[0.8fr_1.2fr]">
+          <h2 data-reveal style={{ fontSize: "clamp(2.2rem, 4.6vw, 3.6rem)", lineHeight: 1.04 }}>{t("landing_faq_title")}</h2>
+          <div data-reveal>
+            {faqs.map((f) => (
+              <details key={f.q} className="faq">
+                <summary><span>{f.q}</span><span className="plus" aria-hidden="true" /></summary>
+                <p className="ans">{f.a}</p>
+              </details>
             ))}
           </div>
-        )}
-      </nav>
+        </div>
+      </section>
 
-      {/* ── Hero ───────────────────────────── */}
-      <section style={{
-        backgroundColor: navy,
-        padding: isMobile ? "52px 24px 44px" : "48px 48px 48px",
-        position: "relative",
-        overflow: "hidden",
-      }}>
-        {/* subtle grid overlay */}
-        <div style={{
-          position: "absolute", inset: 0, pointerEvents: "none",
-          backgroundImage: `radial-gradient(circle at 1px 1px, rgba(201,168,76,0.06) 1px, transparent 0)`,
-          backgroundSize: "32px 32px",
-        }} />
-        {/* top-right glow */}
-        <div style={{
-          position: "absolute", top: -120, right: -80, width: 480, height: 480,
-          borderRadius: "50%", pointerEvents: "none",
-          background: "radial-gradient(circle, rgba(201,168,76,0.07) 0%, transparent 65%)",
-        }} />
-
-        <div style={{
-          position: "relative", maxWidth: 1160, margin: "0 auto",
-          display: "flex",
-          alignItems: "center",
-          gap: isMobile ? 48 : 64,
-          flexDirection: isMobile ? "column" : "row",
-        }}>
-          {/* ── Left: text ── */}
-          <div style={{ flex: 1, minWidth: 0, textAlign: isMobile ? "center" : "left" }}>
-            {/* badge */}
-            <div style={{
-              display: "inline-flex", alignItems: "center", gap: 8,
-              backgroundColor: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: 100, padding: "7px 18px", marginBottom: 20,
-            }}>
-              <svg width="14" height="14" fill="none" stroke={gold} strokeWidth="2" viewBox="0 0 24 24">
-                <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/><circle cx="16" cy="16" r="6"/>
-              </svg>
-              <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600 }}>{t("landing_badge")}</span>
+      {/* ── Fechamento: o celular vira de frente ── */}
+      <section ref={closing} className="relative overflow-hidden">
+        <div className="stage-light" style={{ top: "auto", bottom: 0, transform: "translateX(-50%) scaleY(-1)", opacity: 0.8 }} />
+        <div className="relative mx-auto grid max-w-[1240px] items-center gap-10 px-6 py-24 md:px-10 lg:grid-cols-2 lg:py-32">
+          <div className="text-center lg:text-left">
+            <h2 data-reveal style={{ fontSize: "clamp(2.4rem, 5.6vw, 4.6rem)", lineHeight: 1.02 }}>{t("landing_cta_title")}</h2>
+            <p data-reveal className="mx-auto mt-6 max-w-[40ch] lg:mx-0" style={{ "--rd": "0.1s", fontSize: "1.25rem", lineHeight: 1.5, color: "var(--ivory-dim)" } as CSSProperties}>{t("landing_cta_subtitle")}</p>
+            <div data-reveal className="mt-10" style={{ "--rd": "0.2s" } as CSSProperties}>
+              <Link href="/cadastro" className="btn btn-xl">{t("landing_cta_full")}</Link>
             </div>
-
-            {/* headline */}
-            <h1 style={{
-              fontSize: isMobile ? "clamp(34px, 10vw, 48px)" : "clamp(38px, 4.5vw, 60px)",
-              fontWeight: 900, lineHeight: 1.08,
-              color: white, letterSpacing: -1.5, margin: "0 0 16px",
-            }}>
-              {t("landing_hero_title")}
-            </h1>
-
-            {/* subtitle */}
-            <p style={{
-              fontSize: 16, color: "rgba(255,255,255,0.62)", lineHeight: 1.65,
-              maxWidth: 480, margin: isMobile ? "0 auto 24px" : "0 0 24px",
-            }}>
-              {t("landing_hero_subtitle")}
-            </p>
-
-            {/* CTA buttons */}
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: isMobile ? "center" : "flex-start" }}>
-              <Link href="/cadastro" style={{
-                backgroundColor: gold, color: navy, fontWeight: 800, fontSize: 15,
-                textDecoration: "none", padding: "14px 30px", borderRadius: 10,
-                display: "inline-flex", alignItems: "center", gap: 8,
-                boxShadow: "0 4px 20px rgba(201,168,76,0.35)",
-              }}>
-                {t("landing_hero_cta_start")}
-              </Link>
-              <Link href="/login" style={{
-                backgroundColor: "rgba(255,255,255,0.08)", color: white, fontWeight: 700, fontSize: 15,
-                textDecoration: "none", padding: "14px 30px", borderRadius: 10,
-                border: "1px solid rgba(255,255,255,0.16)", display: "inline-block",
-              }}>
-                {t("landing_hero_cta_login")}
-              </Link>
-            </div>
-
-            {/* social proof numbers */}
-            <div style={{
-              display: "flex", alignItems: "center", gap: 0, marginTop: 24, flexWrap: "wrap",
-              justifyContent: isMobile ? "center" : "flex-start",
-              background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.10)",
-              borderRadius: 14, padding: "16px 24px",
-              width: "fit-content",
-            }}>
-              {[
-                { n: "2.400+", l: t("landing_hero_stat_professionals") },
-                { n: "150+",   l: t("landing_hero_stat_companies") },
-                { n: "4,9★",  l: t("landing_hero_stat_rating") },
-              ].map(({ n, l }, i) => (
-                <div key={l} style={{ display: "flex", alignItems: "center" }}>
-                  {i > 0 && (
-                    <div style={{ width: 1, height: 36, background: "rgba(255,255,255,0.12)", margin: "0 20px" }} />
-                  )}
-                  <div style={{ textAlign: "center" }}>
-                    <div style={{ fontSize: 24, fontWeight: 900, color: gold, lineHeight: 1, letterSpacing: -0.5 }}>{n}</div>
-                    <div style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", marginTop: 5, fontWeight: 500, letterSpacing: 0.3 }}>{l}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* app store badges */}
-            <div style={{
-              display: "flex", gap: 12, marginTop: 14, flexWrap: "wrap",
-              justifyContent: isMobile ? "center" : "flex-start",
-            }}>
-              {[
-                {
-                  store: "App Store", sub: t("landing_store_app_label"), href: "https://apps.apple.com/br/app/ibhub-a-rede-do-vinho/id6764379485",
-                  icon: (
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
-                      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.3.05-2.28-1.32-3.11-2.54C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-                    </svg>
-                  ),
-                },
-                {
-                  store: "Google Play", sub: t("landing_store_play_label"), href: "https://play.google.com/store/apps/details?id=br.com.ibhub",
-                  icon: (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                      <path d="M3.609 1.814L13.792 12 3.61 22.186A1.5 1.5 0 0 1 3 21V3a1.5 1.5 0 0 1 .609-1.186z" fill="#EA4335"/>
-                      <path d="M13.792 12l3.542 3.542-9.73 5.535a1.5 1.5 0 0 1-1.994-.891L13.792 12z" fill="#FBBC04"/>
-                      <path d="M20.055 9.007l-2.72 1.547L13.79 12l3.544-3.543 2.72 1.547a1.5 1.5 0 0 1 0 2.003l-.001-.001z" fill="#4285F4"/>
-                      <path d="M13.792 12 5.61 3.814a1.5 1.5 0 0 1 1.994-.891l9.73 5.534L13.792 12z" fill="#34A853"/>
-                    </svg>
-                  ),
-                },
-              ].map(({ store, sub, icon, href }) => (
-                <a key={store} href={href} target="_blank" rel="noopener noreferrer" style={{
-                  display: "inline-flex", alignItems: "center", gap: 12,
-                  backgroundColor: "rgba(255,255,255,0.06)",
-                  border: "1px solid rgba(255,255,255,0.18)",
-                  borderRadius: 12, padding: "11px 20px", textDecoration: "none",
-                  minWidth: 148,
-                }}>
-                  <div style={{ flexShrink: 0 }}>{icon}</div>
-                  <div>
-                    <div style={{ fontSize: 9.5, color: "rgba(255,255,255,0.5)", lineHeight: 1, marginBottom: 3, fontWeight: 500, letterSpacing: 0.4, textTransform: "uppercase" }}>{sub}</div>
-                    <div style={{ fontSize: 14, color: white, fontWeight: 700, lineHeight: 1, letterSpacing: -0.2 }}>{store}</div>
-                  </div>
+            <div data-reveal className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start" style={{ "--rd": "0.3s" } as CSSProperties}>
+              {STORES.map((s) => (
+                <a key={s.key} className="store" href={s.href} target="_blank" rel="noopener noreferrer">
+                  {s.icon}
+                  <span><small>{t(s.labelKey)}</small><strong>{s.name}</strong></span>
                 </a>
               ))}
             </div>
           </div>
-
-          {/* ── Right: phone mockup ── */}
-          {!isMobile && (
-            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", flexShrink: 0 }}>
-              <PhoneMockup />
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ── Features ───────────────────────── */}
-      <section id="recursos" style={{ padding: isMobile ? "56px 24px" : "64px 24px 56px", backgroundColor: bg }}>
-        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 48 }}>
-            <h2 style={{ fontSize: isMobile ? 28 : 34, fontWeight: 900, color: navy, marginBottom: 10, letterSpacing: -0.5 }}>
-              {t("landing_features_title")}
-            </h2>
-            <p style={{ fontSize: 15, color: "#7a8494", maxWidth: 500, margin: "0 auto", lineHeight: 1.6 }}>
-              {t("landing_features_subtitle")}
-            </p>
-          </div>
-
-          {/* ── Showcase rows ── */}
-          {[
-            {
-              img: "screenshot-feed.jpg",
-              title: t("landing_showcase_feed_title"),
-              desc: t("landing_showcase_feed_desc"),
-              badge: t("landing_showcase_feed_badge"),
-              reverse: false,
-            },
-            {
-              img: "screenshot-perfil.jpg",
-              title: t("landing_showcase_profiles_title"),
-              desc: t("landing_showcase_profiles_desc"),
-              badge: t("landing_showcase_profiles_badge"),
-              reverse: !isMobile,
-            },
-          ].map(({ img, title, desc, badge, reverse }) => (
-            <div key={title} style={{
-              display: "flex",
-              flexDirection: isMobile ? "column" : reverse ? "row-reverse" : "row",
-              alignItems: "center",
-              gap: isMobile ? 24 : 48,
-              marginBottom: isMobile ? 40 : 56,
-            }}>
-              {/* screenshot */}
-              <div style={{ flexShrink: 0, display: "flex", justifyContent: "center" }}>
-                <div style={{
-                  width: isMobile ? 200 : 240,
-                  borderRadius: 24,
-                  overflow: "hidden",
-                  boxShadow: "0 20px 56px rgba(0,0,0,0.13), 0 2px 8px rgba(0,0,0,0.06)",
-                  border: "1px solid #eaeae5",
-                }}>
-                  <img
-                    src={`${import.meta.env.BASE_URL}${img}`}
-                    alt={title}
-                    style={{ width: "100%", display: "block" }}
-                  />
-                </div>
-              </div>
-              {/* text */}
-              <div style={{ flex: 1, minWidth: 0, textAlign: isMobile ? "center" : "left" }}>
-                <div style={{
-                  display: "inline-block",
-                  backgroundColor: `${gold}18`,
-                  color: "#8a6420",
-                  fontSize: 12, fontWeight: 700, letterSpacing: 0.5,
-                  padding: "4px 12px", borderRadius: 100, marginBottom: 12,
-                }}>{badge}</div>
-                <h3 style={{ fontSize: isMobile ? 22 : 27, fontWeight: 900, color: navy, marginBottom: 10, letterSpacing: -0.5 }}>{title}</h3>
-                <p style={{ fontSize: 15, color: "#6a7585", lineHeight: 1.7, margin: 0 }}>{desc}</p>
-              </div>
-            </div>
-          ))}
-
-          {/* ── Feature cards (remaining) ── */}
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>
-            {FEATURES.slice(2).map((f) => (
-              <div key={f.title} style={{
-                backgroundColor: white,
-                border: "1px solid #eaeae5",
-                borderRadius: 14,
-                padding: "22px 20px",
-              }}>
-                <div style={{
-                  width: 46, height: 46, borderRadius: 11,
-                  backgroundColor: `${gold}14`,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  marginBottom: 14,
-                }}>{f.svg}</div>
-                <h3 style={{ fontSize: 16, fontWeight: 800, color: navy, marginBottom: 6 }}>{f.title}</h3>
-                <p style={{ fontSize: 13.5, color: "#7a8494", lineHeight: 1.6, margin: 0 }}>{f.desc}</p>
-              </div>
-            ))}
+          <div className="cluster" style={{ height: "auto", ["--pwc" as string]: "clamp(190px, 22vw, 290px)" } as CSSProperties}>
+            <Phone shots={["screenshot-login.jpg"]} alts={["ibhub"]} active={0} className="pw-front" innerRef={closePhone} />
           </div>
         </div>
       </section>
 
-      {/* ── Depoimentos ────────────────────── */}
-      <section id="depoimentos" style={{ padding: "96px 24px", backgroundColor: white }}>
-        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
-          <h2 style={{ fontSize: 36, fontWeight: 900, color: navy, marginBottom: 56, textAlign: "center", letterSpacing: -0.5 }}>
-            {t("landing_testimonials_title")}
-          </h2>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
-            {TESTIMONIALS.map((tm) => (
-              <div key={tm.name} style={{
-                backgroundColor: white,
-                border: "1px solid #eaeae5",
-                borderRadius: 16,
-                padding: "28px 24px",
-                display: "flex", flexDirection: "column",
-              }}>
-                {/* stars */}
-                <div style={{ display: "flex", gap: 3, marginBottom: 18 }}>
-                  {Array.from({ length: tm.stars }).map((_, i) => (
-                    <svg key={i} width="16" height="16" viewBox="0 0 24 24" fill={gold}>
-                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                    </svg>
-                  ))}
-                </div>
-                {/* quote */}
-                <p style={{ fontSize: 14.5, color: "#3a4555", lineHeight: 1.75, marginBottom: 24, fontStyle: "italic", flex: 1 }}>{tm.text}</p>
-                {/* author with avatar */}
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <div style={{
-                    width: 44, height: 44, borderRadius: "50%", flexShrink: 0,
-                    backgroundColor: tm.avatarBg,
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    color: white, fontSize: 15, fontWeight: 800, letterSpacing: 0.5,
-                  }}>{tm.initials}</div>
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: navy }}>{tm.name}</div>
-                    <div style={{ fontSize: 12, color: "#7a8494", marginTop: 2 }}>{tm.role}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
+      {/* ── Rodapé ── */}
+      <footer style={{ background: "var(--bg-3)", borderTop: "1px solid var(--line)" }}>
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-5 px-6 py-8 md:px-10">
+          <div className="flex flex-wrap items-center gap-5">
+            <img src={`${base}logo-ibhub-branco.png`} alt="ibhub" width={96} height={48} style={{ height: 26, width: "auto" }} />
+            <span style={{ fontSize: "0.85rem", color: "var(--ivory-dim)" }}>{t("landing_footer_rights")}</span>
           </div>
-        </div>
-      </section>
-
-      {/* ── FAQ ────────────────────────────── */}
-      <section id="faq" style={{ padding: "96px 24px", backgroundColor: bg }}>
-        <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          <h2 style={{ fontSize: 36, fontWeight: 900, color: navy, marginBottom: 48, textAlign: "center", letterSpacing: -0.5 }}>
-            {t("landing_faq_title")}
-          </h2>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {FAQS.map((faq) => <FaqItem key={faq.q} q={faq.q} a={faq.a} />)}
+          <div className="flex gap-6">
+            <Link href="/termos-de-uso" className="link" style={{ color: "var(--ivory-dim)", textDecoration: "none", fontSize: "0.88rem" }}>{t("landing_footer_terms")}</Link>
+            <Link href="/politica-de-privacidade" className="link" style={{ color: "var(--ivory-dim)", textDecoration: "none", fontSize: "0.88rem" }}>{t("landing_footer_privacy")}</Link>
           </div>
-        </div>
-      </section>
-
-      {/* ── CTA Final ──────────────────────── */}
-      <section style={{ padding: "96px 24px", backgroundColor: bg }}>
-        <div style={{ maxWidth: 900, margin: "0 auto" }}>
-          <div style={{
-            backgroundColor: navy,
-            borderRadius: 20,
-            padding: "72px 48px",
-            textAlign: "center",
-          }}>
-            <h2 style={{
-              fontSize: "clamp(26px, 4vw, 42px)", fontWeight: 900,
-              color: white, marginBottom: 16, letterSpacing: -0.8,
-            }}>
-              {t("landing_cta_title")}
-            </h2>
-            <p style={{ fontSize: 16, color: "rgba(255,255,255,0.6)", marginBottom: 40 }}>
-              {t("landing_cta_subtitle")}
-            </p>
-            <Link href="/cadastro" style={{
-              backgroundColor: gold, color: navy, fontWeight: 800, fontSize: 15,
-              textDecoration: "none", padding: "15px 36px", borderRadius: 10,
-              display: "inline-flex", alignItems: "center", gap: 8,
-            }}>
-              {t("landing_cta_full")}
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Footer ─────────────────────────── */}
-      <footer style={{
-        backgroundColor: white,
-        borderTop: "1px solid #eaeae5",
-        padding: isMobile ? "20px 16px" : "24px 32px",
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        flexWrap: "wrap", gap: 12,
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-          <img src={`${import.meta.env.BASE_URL}logo-ibhub.png`} alt="ibhub" style={{ height: 24, objectFit: "contain" }} />
-          <span style={{ fontSize: 13, color: "#9a9a8e" }}>{t("landing_footer_rights")}</span>
-        </div>
-        <div style={{ display: "flex", gap: 24 }}>
-          <Link href="/termos-de-uso" style={{ fontSize: 13, color: "#7a8494", textDecoration: "none" }}>{t("landing_footer_terms")}</Link>
-          <Link href="/politica-de-privacidade" style={{ fontSize: 13, color: "#7a8494", textDecoration: "none" }}>{t("landing_footer_privacy")}</Link>
         </div>
       </footer>
     </div>
