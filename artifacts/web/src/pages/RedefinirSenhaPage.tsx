@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { useTranslation } from "react-i18next";
+import { Icon } from "@/components/ui/Icon";
 
 export default function RedefinirSenhaPage() {
   const { updatePassword, mustChangePassword } = useAuth();
@@ -65,7 +66,7 @@ export default function RedefinirSenhaPage() {
             padding: "14px 18px", marginBottom: 16,
             display: "flex", alignItems: "flex-start", gap: 10,
           }}>
-            <span style={{ fontSize: 18 }}>🔐</span>
+            <span style={{ fontSize: 18 }}><Icon name="lock" size={18} /></span>
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e" }}>{t("mandatory_password_change")}</div>
               <div style={{ fontSize: 12, color: "#78350f", marginTop: 2, lineHeight: 1.5 }}>
@@ -77,7 +78,7 @@ export default function RedefinirSenhaPage() {
         <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 32, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>
           {success ? (
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
+              <div style={{ fontSize: 48, marginBottom: 16 }}><Icon name="check" size={48} /></div>
               <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 12 }}>{t("password_updated")}</h2>
               <p style={{ fontSize: 15, color: "#8a93a2" }}>{t("redirecting")}</p>
             </div>
@@ -90,7 +91,7 @@ export default function RedefinirSenhaPage() {
                   backgroundColor: "#fdecea", border: "1px solid #f5c6cb",
                   borderRadius: 10, padding: "12px 14px", marginBottom: 20,
                   fontSize: 14, color: "#c0392b",
-                }}>⚠️ {error}</div>
+                }}><Icon name="alert" size={16} style={{ marginRight: 6 }} />{error}</div>
               )}
 
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>

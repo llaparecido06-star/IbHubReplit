@@ -8,6 +8,8 @@ import { sendWebConnectionRequest, toggleCompanyFollow } from "@/services/api";
 import { fmtDate } from "@/lib/formatLocale";
 import { usePeopleDirectory, peopleDirectoryText, directoryPage, directoryLike, directoryNameFilter,
   PEOPLE_PAGE_SIZE, type DirectoryRequest } from "@workspace/api-client-react";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 async function loadDirectoryPage({ userId, term, company, offset, signal }: DirectoryRequest) {
   let request = supabase.from("profiles")
@@ -220,7 +222,7 @@ function PostCard({ p }: { p: PostResult }) {
           </div>
         )}
         <div style={{ fontSize: 14, color: "#444", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.content}</div>
-        <div style={{ fontSize: 12, color: MUTED, marginTop: 3 }}>❤️ {p.likes_count} · 💬 {p.comments_count} · {timeAgo(p.created_at)}</div>
+        <div style={{ fontSize: 12, color: MUTED, marginTop: 3 }}><Icon name="heart" size={16} style={{ marginRight: 6 }} />{p.likes_count} · 💬 {p.comments_count} · {timeAgo(p.created_at)}</div>
       </div>
     </Row>
   );
@@ -230,7 +232,7 @@ function VagaCard({ v }: { v: VagaResult }) {
   const [, setLocation] = useLocation();
   return (
     <Row onClick={() => setLocation("/app/oportunidades")}>
-      <div style={{ width: 44, height: 44, borderRadius: 10, background: NAVY + "12", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>💼</div>
+      <div style={{ width: 44, height: 44, borderRadius: 10, background: NAVY + "12", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><Icon name="briefcase" size={22} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.title}</div>
         {v.company && <div style={{ fontSize: 13, color: MUTED }}>{v.company}{v.location ? ` · ${v.location}` : ""}</div>}
@@ -245,7 +247,7 @@ function EventCard({ ev, lang }: { ev: EventResult; lang: string }) {
   const date = fmtDate(ev.start_date, { day: "2-digit", month: "short" }, lang);
   return (
     <Row onClick={() => setLocation("/app/oportunidades")}>
-      <div style={{ width: 44, height: 44, borderRadius: 10, background: WINE + "12", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>📅</div>
+      <div style={{ width: 44, height: 44, borderRadius: 10, background: WINE + "12", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><Icon name="calendar" size={22} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</div>
         <div style={{ fontSize: 13, color: MUTED }}>{date}{ev.location ? ` · ${ev.location}` : ""}</div>
@@ -259,7 +261,7 @@ function GroupCard({ g }: { g: GroupResult }) {
   const [, setLocation] = useLocation();
   return (
     <Row onClick={() => setLocation("/app/grupos")}>
-      <div style={{ width: 44, height: 44, borderRadius: 10, background: GOLD + "20", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>👥</div>
+      <div style={{ width: 44, height: 44, borderRadius: 10, background: GOLD + "20", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><Icon name="users" size={22} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{g.name}</div>
         {g.description && <div style={{ fontSize: 13, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.description}</div>}
@@ -295,7 +297,7 @@ function ArticleCard({ a, lang }: { a: ArticleResult; lang: string }) {
   const date = a.published_at ? fmtDate(a.published_at, { day: "2-digit", month: "short", year: "numeric" }, lang) : "";
   return (
     <Row onClick={() => setLocation(`/app/artigos/${a.slug}`)}>
-      <div style={{ width: 44, height: 44, borderRadius: 10, background: GOLD + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>📰</div>
+      <div style={{ width: 44, height: 44, borderRadius: 10, background: GOLD + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}><Icon name="news" size={22} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.title}</div>
         {a.summary && <div style={{ fontSize: 13, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.summary}</div>}
@@ -311,7 +313,7 @@ function SuggestionHeader({ label, icon, onVerMais }: { label: string; icon: str
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 6px", borderBottom: `1px solid ${BORDER}`, background: BG }}>
       <span style={{ fontSize: 12, fontWeight: 700, color: NAVY, letterSpacing: "0.03em", display: "flex", alignItems: "center", gap: 6 }}>
-        <span>{icon}</span>{label}
+        <span><EmojiIcon emoji={icon} size={16} /></span>{label}
       </span>
       {onVerMais && (
         <button
@@ -700,7 +702,7 @@ export default function BuscaPage() {
                     fontFamily: "inherit", flexShrink: 0, transition: "all 0.15s",
                   }}
                 >
-                  <span>{f.icon}</span>
+                  <span><EmojiIcon emoji={f.icon} size={16} /></span>
                   <span>{f.label}</span>
                   {searched && cnt > 0 && (
                     <span style={{ background: active ? "rgba(255,255,255,0.3)" : GOLD + "20", color: active ? WHITE : GOLD, borderRadius: 10, padding: "0 5px", fontSize: 10, fontWeight: 700 }}>
@@ -739,7 +741,7 @@ export default function BuscaPage() {
               </>}
             </section>
           ) : loading ? (
-            <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ {t("search_pg_searching")}</div>
+            <div style={{ textAlign: "center", padding: 80, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("search_pg_searching")}</div>
           ) : !searched ? (
             /* ── Suggestions view (no active search query) ── */
             <div>
@@ -829,7 +831,7 @@ export default function BuscaPage() {
             </div>
           ) : !hasResults ? (
             <div style={{ textAlign: "center", padding: 80 }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>🔍</div>
+              <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="search" size={40} /></div>
               <p style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: "0 0 6px" }}>{t("search_pg_no_results")}</p>
               <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>{t("search_pg_no_results_sub")}</p>
             </div>

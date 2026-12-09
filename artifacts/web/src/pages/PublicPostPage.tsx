@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { fetchPublicPostById, Post } from "@/services/api";
 import { WineTastingCardWeb } from "@/pages/AppFeedPage";
 import ImageLightbox from "@/components/ImageLightbox";
+import { Icon } from "@/components/ui/Icon";
 
 function looksLikeWine(content: string): boolean {
   return /^🍷 Degustação:/m.test(content) || (/^⭐/.test(content) && /Pontuação/.test(content));
@@ -253,10 +254,10 @@ export default function PublicPostPage() {
             {(post.likes_count > 0 || post.comments_count > 0) && (
               <div style={{ padding: "12px 20px", borderTop: "1px solid #f0ece4", display: "flex", gap: 20 }}>
                 {post.likes_count > 0 && (
-                  <span style={{ fontSize: 13, color: "#7a8494" }}>❤️ {post.likes_count}</span>
+                  <span style={{ fontSize: 13, color: "#7a8494" }}><Icon name="heart" size={16} style={{ marginRight: 6 }} />{post.likes_count}</span>
                 )}
                 {post.comments_count > 0 && (
-                  <span style={{ fontSize: 13, color: "#7a8494" }}>💬 {post.comments_count} {t("pub_post_comments")}</span>
+                  <span style={{ fontSize: 13, color: "#7a8494" }}><Icon name="message" size={16} style={{ marginRight: 6 }} />{post.comments_count} {t("pub_post_comments")}</span>
                 )}
               </div>
             )}

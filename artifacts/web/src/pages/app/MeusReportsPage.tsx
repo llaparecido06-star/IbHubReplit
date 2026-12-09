@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
 import { fetchMyReports, type MyReport } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const NAVY   = "#0d1b2a";
 const WHITE  = "#ffffff";
@@ -64,7 +65,7 @@ export default function MeusReportsPage() {
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("meus_reports_loading")}</div>
         ) : reports.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60 }}>
-            <div style={{ fontSize: 36, marginBottom: 10 }} aria-hidden>🚩</div>
+            <div style={{ fontSize: 36, marginBottom: 10 }} aria-hidden><Icon name="flag" size={36} /></div>
             <div style={{ fontSize: 15, fontWeight: 600, color: MUTED, marginBottom: 4 }}>
               {t("meus_reports_empty_title")}
             </div>
@@ -86,7 +87,7 @@ export default function MeusReportsPage() {
                       width: 30, height: 30, borderRadius: 15, backgroundColor: "#fef2f2",
                       display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
                       color: "#dc2626", fontSize: 14,
-                    }} aria-hidden>🚩</div>
+                    }} aria-hidden><Icon name="flag" size={14} /></div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {r.reason}

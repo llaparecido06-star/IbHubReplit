@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
@@ -102,7 +103,7 @@ function PostCard({ post, faded }: { post: PreviewPost; faded?: boolean }) {
           )}
           {post.comments_count > 0 && (
             <span style={{ fontSize: 12, color: "#9ca3af" }}>
-              💬 {post.comments_count} {post.comments_count === 1 ? t("pub_mercado_comment_one") : t("pub_mercado_comment_many")}
+              <Icon name="message" size={16} style={{ marginRight: 6 }} />{post.comments_count} {post.comments_count === 1 ? t("pub_mercado_comment_one") : t("pub_mercado_comment_many")}
             </span>
           )}
         </div>

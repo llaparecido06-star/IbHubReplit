@@ -16,6 +16,8 @@ import {
 } from "@/services/api";
 import type { ActiveCompany } from "@/context/AuthContext";
 import { AddWineModal, STATUS_OPTIONS } from "@/components/AddWineModal";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -204,7 +206,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
 
       {/* Search */}
       <div style={{ position: "relative", marginBottom: 12 }}>
-        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}>🔍</span>
+        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}><Icon name="search" size={18} /></span>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("wine_pg_search_portfolio")} style={{ ...pstyle, paddingLeft: 38 }} />
       </div>
 
@@ -216,7 +218,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
             backgroundColor: catFilter === c.key ? GOLD : "#fff", color: catFilter === c.key ? "#fff" : "#555",
             fontSize: 13, fontWeight: catFilter === c.key ? 700 : 500, cursor: "pointer",
           }}>
-            {c.icon} {c.label}
+            <EmojiIcon emoji={c.icon} size={16} /> {c.label}
             {catFilter !== "todos" && c.key !== "todos" && products.filter(p => p.category === c.key).length > 0 && (
               <span style={{ marginLeft: 6, backgroundColor: catFilter === c.key ? "rgba(255,255,255,0.3)" : GOLD + "22", color: catFilter === c.key ? "#fff" : GOLD, fontSize: 11, fontWeight: 800, borderRadius: 10, padding: "0 6px" }}>
                 {products.filter(p => p.category === c.key).length}
@@ -231,7 +233,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
         <div style={{ textAlign: "center", padding: 60, color: "#8a93a2" }}>{t("adega_portfolio_loading")}</div>
       ) : filtered.length === 0 ? (
         <div style={{ textAlign: "center", padding: 60, backgroundColor: "#fff", borderRadius: 14, border: "1px solid #e8eaed" }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>📦</div>
+          <div style={{ fontSize: 48, marginBottom: 12 }}><Icon name="package" size={48} /></div>
           <h3 style={{ color: NAVY, margin: "0 0 8px" }}>{t("adega_portfolio_empty_title")}</h3>
           <p style={{ color: "#8a93a2", fontSize: 14, margin: "0 0 16px" }}>{t("adega_portfolio_empty_sub")}</p>
           <button onClick={openAdd} style={{ padding: "10px 24px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
@@ -250,13 +252,13 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
                   <img src={p.image_url} alt={p.name} style={{ width: "100%", height: 180, objectFit: "cover" }} />
                 ) : (
                   <div style={{ width: "100%", height: 140, backgroundColor: catColor + "15", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>
-                    {catInfo.icon}
+                    <EmojiIcon emoji={catInfo.icon} size={16} />
                   </div>
                 )}
                 <div style={{ padding: "14px 16px", flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
                   {/* Category badge */}
                   <span style={{ backgroundColor: catColor + "18", color: catColor, fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, alignSelf: "flex-start" }}>
-                    {catInfo.icon} {catInfo.label}
+                    <EmojiIcon emoji={catInfo.icon} size={16} /> {catInfo.label}
                   </span>
                   <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>{p.name}</div>
                   {p.description && <div style={{ fontSize: 13, color: "#8a93a2", lineHeight: 1.4 }}>{p.description}</div>}
@@ -295,7 +297,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
                       backgroundColor: form.category === c.key ? GOLD : "#fff", color: form.category === c.key ? "#fff" : "#555",
                       fontSize: 13, fontWeight: form.category === c.key ? 700 : 500, cursor: "pointer",
                     }}>
-                      {c.icon} {c.label}
+                      <EmojiIcon emoji={c.icon} size={16} /> {c.label}
                     </button>
                   ))}
                 </div>
@@ -453,7 +455,7 @@ export default function AdegaPage() {
             { icon: "⭐", label: t("wine_pg_kpi_wishlist"), val: counts.wishlist, color: "#f59e0b" },
           ].map((k) => (
             <div key={k.label} style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 18, textAlign: "center" }}>
-              <div style={{ fontSize: 28, marginBottom: 4 }}>{k.icon}</div>
+              <div style={{ fontSize: 28, marginBottom: 4 }}><EmojiIcon emoji={k.icon} size={28} /></div>
               <div style={{ fontSize: 28, fontWeight: 900, color: k.color }}>{k.val}</div>
               <div style={{ fontSize: 13, color: "#8a93a2" }}>{k.label}</div>
             </div>
@@ -463,7 +465,7 @@ export default function AdegaPage() {
         {/* Banners */}
         {cellarValue > 0 && (
           <div style={{ backgroundColor: `${GOLD}14`, border: `1px solid ${GOLD}40`, borderRadius: 12, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-            <span>📈</span>
+            <span><Icon name="trend" size={18} /></span>
             <span style={{ fontSize: 14, color: NAVY }}>
               {t("wine_pg_cellar_value")}: <strong style={{ color: GOLD }}>R$ {fmtNumber(cellarValue, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)}</strong>
             </span>
@@ -482,7 +484,7 @@ export default function AdegaPage() {
 
         {/* Search */}
         <div style={{ position: "relative", marginBottom: 12 }}>
-          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}>🔍</span>
+          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}><Icon name="search" size={18} /></span>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -522,7 +524,7 @@ export default function AdegaPage() {
 
         {/* Wine list */}
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60 }}>⏳ {t("wine_pg_loading")}</div>
+          <div style={{ textAlign: "center", padding: 60 }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("wine_pg_loading")}</div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, backgroundColor: "#fff", borderRadius: 14, border: "1px solid #e8eaed" }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>🍷</div>
@@ -558,7 +560,7 @@ export default function AdegaPage() {
                         <span style={{ backgroundColor: sc.bg, color: sc.color, fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>
                           {STATUS_OPTIONS.find((s) => s.key === wine.status)?.label}
                         </span>
-                        {wine.is_private && <span style={{ fontSize: 12, color: "#aaa" }}>🔒</span>}
+                        {wine.is_private && <span style={{ fontSize: 12, color: "#aaa" }}><Icon name="lock" size={14} /></span>}
                       </div>
                       {wine.producer && (
                         <p style={{ fontSize: 14, color: "#8a93a2", margin: "0 0 5px" }}>
@@ -566,8 +568,8 @@ export default function AdegaPage() {
                         </p>
                       )}
                       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 13, color: "#8a93a2" }}>
-                        {wine.region && <span>📍 {wine.region}</span>}
-                        <span>📦 {wine.qty}x</span>
+                        {wine.region && <span><Icon name="pin" size={16} style={{ marginRight: 6 }} />{wine.region}</span>}
+                        <span><Icon name="package" size={16} style={{ marginRight: 6 }} />{wine.qty}x</span>
                         {wine.price != null && <span style={{ color: GOLD, fontWeight: 700 }}>R$ {Number(wine.price).toFixed(2)}</span>}
                         {wine.drink_by && <span>⏰ {t("adega_drink_by", { date: fmtDate(wine.drink_by, {}, i18n.language) })}</span>}
                       </div>

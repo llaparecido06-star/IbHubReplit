@@ -37,6 +37,8 @@ import {
 } from "@/services/api";
 import { MiniChatPanel } from "@/components/chat/MiniChatPanel";
 import { MentionTextArea } from "@/components/MentionTextArea";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -450,7 +452,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   color: tab === tabItem.key ? GOLD : MUTED, cursor: "pointer", whiteSpace: "nowrap",
                   flexShrink: 0,
                 }}>
-                  {tabItem.icon && <span style={{ color: tab === tabItem.key ? GOLD : MUTED }}>{tabItem.icon}</span>}
+                  {tabItem.icon && <span style={{ color: tab === tabItem.key ? GOLD : MUTED }}><EmojiIcon emoji={tabItem.icon} size={16} /></span>}
                   {tabItem.label}
                 </button>
               ))}
@@ -576,7 +578,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   border: `2px solid ${GOLD}55`,
                   background: `${GOLD}08`,
                 }}>
-                  <span style={{ fontSize: 32 }}>📄</span>
+                  <span style={{ fontSize: 32 }}><Icon name="file" size={32} /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pdfFile.name}</div>
                     <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{(pdfFile.size / 1024 / 1024).toFixed(1)} MB · PDF</div>
@@ -594,7 +596,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   cursor: "pointer", fontSize: 14, color: MUTED, fontFamily: "inherit", gap: 8,
                   boxSizing: "border-box",
                 }}>
-                  <span style={{ fontSize: 32 }}>📄</span>
+                  <span style={{ fontSize: 32 }}><Icon name="file" size={32} /></span>
                   <span>{t("select_pdf")}</span>
                   <input ref={pdfInputRef} type="file" accept="application/pdf" style={{ display: "none" }} onChange={handlePdfChange} />
                 </label>
@@ -1206,7 +1208,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                   <div style={{ textAlign: "center", padding: "32px 0", color: MUTED, fontSize: 13 }}>{t("loading")}</div>
                 ) : notifItems.length === 0 ? (
                   <div style={{ textAlign: "center", padding: "40px 0" }}>
-                    <div style={{ fontSize: 36, marginBottom: 10 }}>🔔</div>
+                    <div style={{ fontSize: 36, marginBottom: 10 }}><Icon name="bell" size={36} /></div>
                     <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>{t("all_caught_up")}</p>
                   </div>
                 ) : notifItems.slice(0, 8).map(n => {
@@ -1390,7 +1392,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = BG)}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
                   >
-                    <span style={{ fontSize: 14, width: 20, textAlign: "center" }}>🔒</span>
+                    <span style={{ fontSize: 14, width: 20, textAlign: "center" }}><Icon name="lock" size={14} /></span>
                     <span style={{ fontSize: 12, color: MUTED }}>{t("business_plan_required")}</span>
                   </button>
                 )}
@@ -1425,7 +1427,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
               {/* ── Language selector ── */}
               <div style={{ borderTop: `1px solid ${BORDER}`, padding: "8px 12px 6px" }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 6 }}>
-                  🌐 {t("account_lang_title")}
+                  <Icon name="globe" size={16} style={{ marginRight: 6 }} />{t("account_lang_title")}
                 </div>
                 <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                   {LANGUAGES.map(lang => {
@@ -1596,7 +1598,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                           transition: "background 0.12s",
                           position: "relative",
                         }}>
-                          {item.icon}
+                          <EmojiIcon emoji={item.icon} size={16} />
                           {showMarketDot && (
                             <div style={{ position: "absolute", top: 2, right: 2, width: 7, height: 7, borderRadius: "50%", backgroundColor: "#dc2626", border: "1.5px solid #fff" }} />
                           )}
@@ -1708,7 +1710,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                             color: active ? GOLD : NAVY,
                             transition: "background 0.12s",
                           }}>
-                            {icon}
+                            <EmojiIcon emoji={icon} size={16} />
                           </div>
                           <span style={{
                             fontSize: 13, fontWeight: active ? 700 : 500,
@@ -1782,7 +1784,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                 }}
               >
                 <span style={{ display: "flex", color: active ? GOLD : "#9ca3af", transition: "color 0.15s", position: "relative" }}>
-                  {item.icon}
+                  <EmojiIcon emoji={item.icon} size={16} />
                   {showMarketDot && (
                     <span style={{ position: "absolute", top: -2, right: -3, width: 7, height: 7, borderRadius: "50%", backgroundColor: "#dc2626", border: "1.5px solid #fff" }} />
                   )}
@@ -1893,7 +1895,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
               </div>
           }
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: WHITE, marginBottom: 2 }}>💬 {chatToast.senderName}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: WHITE, marginBottom: 2 }}><Icon name="message" size={16} style={{ marginRight: 6 }} />{chatToast.senderName}</div>
             <div style={{ fontSize: 12, color: "rgba(255,255,255,0.7)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{chatToast.preview}</div>
           </div>
           <button

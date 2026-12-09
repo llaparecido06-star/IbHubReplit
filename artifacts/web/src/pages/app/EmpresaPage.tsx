@@ -37,6 +37,7 @@ import {
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PostActionsBar, reactionEmoji } from "@/components/feed/PostActionsBar";
 import { PollDisplay } from "@/pages/AppFeedPage";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -243,7 +244,7 @@ function ProductCard({
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         ) : (
-          <div style={{ fontSize: 38, color: MUTED }}>📦</div>
+          <div style={{ fontSize: 38, color: MUTED }}><Icon name="package" size={38} /></div>
         )}
       </div>
       <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
@@ -274,7 +275,7 @@ function ProductCard({
               onClick={(e) => { e.stopPropagation(); onEdit(); }}
               style={{ flex: 1, padding: "7px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", backgroundColor: WHITE, color: NAVY }}
             >
-              ✏️ Editar
+              <Icon name="pencil" size={16} style={{ marginRight: 6 }} />Editar
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(); }}
@@ -298,7 +299,7 @@ function ProductModal({ product, onClose }: { product: CompanyProduct; onClose: 
           {product.image_url ? (
             <img src={product.image_url} alt={product.name} style={{ width: "100%", maxHeight: 320, objectFit: "cover", display: "block" }} />
           ) : (
-            <div style={{ width: "100%", height: 220, backgroundColor: BG, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 56, color: MUTED }}>📦</div>
+            <div style={{ width: "100%", height: 220, backgroundColor: BG, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 56, color: MUTED }}><Icon name="package" size={48} /></div>
           )}
           <button onClick={onClose} style={{ position: "absolute", top: 12, right: 12, width: 32, height: 32, borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.55)", color: WHITE, border: "none", cursor: "pointer", fontSize: 18, lineHeight: 1, fontWeight: 700 }}>×</button>
         </div>
@@ -430,7 +431,7 @@ function ProductForm({
                 <img src={previewUrl} alt="prévia" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               ) : (
                 <div style={{ textAlign: "center", color: MUTED }}>
-                  <div style={{ fontSize: 36 }}>📷</div>
+                  <div style={{ fontSize: 36 }}><Icon name="camera" size={36} /></div>
                   <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>Clique para escolher uma imagem</div>
                   <div style={{ fontSize: 11, marginTop: 2 }}>JPG, PNG ou WEBP — máx. 5 MB</div>
                 </div>
@@ -528,8 +529,8 @@ function OpportunityCard({ op, onClick }: { op: CompanyAdminOpportunity; onClick
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{op.title}</div>
-          {op.location && <div style={{ fontSize: 12, color: MUTED }}>📍 {op.location}</div>}
-          {op.contract_type && <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>💼 {op.contract_type}</div>}
+          {op.location && <div style={{ fontSize: 12, color: MUTED }}><Icon name="pin" size={16} style={{ marginRight: 6 }} />{op.location}</div>}
+          {op.contract_type && <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}><Icon name="briefcase" size={16} style={{ marginRight: 6 }} />{op.contract_type}</div>}
         </div>
         {op.salary && <span style={{ fontSize: 12, fontWeight: 700, color: GOLD, whiteSpace: "nowrap" }}>{op.salary}</span>}
       </div>
@@ -556,8 +557,8 @@ function EventCard({ ev, onClick }: { ev: AppEvent; onClick: () => void }) {
       )}
       <div style={{ padding: 14 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{ev.title}</div>
-        <div style={{ fontSize: 12, color: MUTED }}>📅 {formatDate(ev.start_date, i18n.language)}</div>
-        {ev.location && <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>📍 {ev.location}</div>}
+        <div style={{ fontSize: 12, color: MUTED }}><Icon name="calendar" size={16} style={{ marginRight: 6 }} />{formatDate(ev.start_date, i18n.language)}</div>
+        {ev.location && <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}><Icon name="pin" size={16} style={{ marginRight: 6 }} />{ev.location}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           {ev.location_type && <span style={{ fontSize: 10, fontWeight: 700, color: NAVY, backgroundColor: BG, padding: "2px 8px", borderRadius: 100 }}>{ev.location_type === "online" ? "Online" : "Presencial"}</span>}
           {ev.entry_type && <span style={{ fontSize: 10, fontWeight: 700, color: GOLD, backgroundColor: GOLD + "18", padding: "2px 8px", borderRadius: 100 }}>{ev.entry_type === "pago" ? "Pago" : "Gratuito"}</span>}
@@ -727,7 +728,7 @@ export default function EmpresaPage() {
     return (
       <AppShell>
         <div style={{ textAlign: "center", padding: 80, color: MUTED }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>😕</div>
+          <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="frown" size={40} /></div>
           <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>{t("company_pg_not_found")}</h2>
           <button onClick={() => setLocation("/app")} style={{ marginTop: 16, padding: "10px 24px", backgroundColor: GOLD, color: WHITE, border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
             Voltar ao feed
@@ -821,13 +822,13 @@ export default function EmpresaPage() {
                       onClick={() => setLocation(`/app/empresa/${companyId}/admin`)}
                       style={{ padding: "9px 18px", border: "none", borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer", backgroundColor: GOLD, color: WHITE }}
                     >
-                      📋 Gerenciar Anúncios
+                      <Icon name="clipboard" size={16} style={{ marginRight: 6 }} />Gerenciar Anúncios
                     </button>
                     <button
                       onClick={() => setLocation(`/app/empresa/${companyId}/editar`)}
                       style={{ padding: "9px 18px", border: `1.5px solid ${BORDER}`, borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer", backgroundColor: WHITE, color: NAVY }}
                     >
-                      ✏️ Editar página
+                      <Icon name="pencil" size={16} style={{ marginRight: 6 }} />Editar página
                     </button>
                   </>
                 ) : currentUserId ? (
@@ -850,7 +851,7 @@ export default function EmpresaPage() {
                       disabled={msgBusy}
                       style={{ padding: "9px 18px", border: `1.5px solid ${BORDER}`, borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: msgBusy ? "default" : "pointer", backgroundColor: WHITE, color: NAVY, opacity: msgBusy ? 0.7 : 1 }}
                     >
-                      💬 Mensagem
+                      <Icon name="message" size={16} style={{ marginRight: 6 }} />Mensagem
                     </button>
                   </>
                 ) : null}
@@ -867,10 +868,10 @@ export default function EmpresaPage() {
 
             {(company.website || company.location) && (
               <div style={{ display: "flex", gap: 16, marginTop: 8, flexWrap: "wrap" }}>
-                {company.location && <span style={{ fontSize: 13, color: MUTED }}>📍 {company.location}</span>}
+                {company.location && <span style={{ fontSize: 13, color: MUTED }}><Icon name="pin" size={16} style={{ marginRight: 6 }} />{company.location}</span>}
                 {company.website && (
                   <a href={company.website.startsWith("http") ? company.website : `https://${company.website}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: GOLD, textDecoration: "none" }}>
-                    🔗 {company.website}
+                    <Icon name="link" size={16} style={{ marginRight: 6 }} />{company.website}
                   </a>
                 )}
               </div>
@@ -917,7 +918,7 @@ export default function EmpresaPage() {
         {tab === "publicacoes" && (
           posts.length === 0 ? (
             <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>📝</div>
+              <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="pencil" size={40} /></div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>{t("company_no_posts")}</h3>
                 <p style={{ fontSize: 14, color: MUTED }}>{t("company_no_posts_desc")}</p>
             </div>
@@ -936,7 +937,7 @@ export default function EmpresaPage() {
               </div>
             ) : opportunities.length === 0 ? (
               <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
-                <div style={{ fontSize: 40, marginBottom: 12 }}>💼</div>
+                <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="briefcase" size={40} /></div>
                 <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhuma vaga publicada</h3>
                 <p style={{ fontSize: 14, color: MUTED }}>{t("company_no_jobs")}</p>
               </div>
@@ -960,7 +961,7 @@ export default function EmpresaPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
               {company.industry && (
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>🏭</div>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="factory" size={18} /></div>
                   <div>
                     <div style={{ fontSize: 11, color: MUTED }}>Setor</div>
                     <div style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{company.industry}</div>
@@ -969,7 +970,7 @@ export default function EmpresaPage() {
               )}
               {company.location && (
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>📍</div>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="pin" size={18} /></div>
                   <div>
                     <div style={{ fontSize: 11, color: MUTED }}>Localização</div>
                     <div style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{company.location}</div>
@@ -978,7 +979,7 @@ export default function EmpresaPage() {
               )}
               {company.website && (
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>🔗</div>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="link" size={18} /></div>
                   <div>
                     <div style={{ fontSize: 11, color: MUTED }}>Website</div>
                     <a href={company.website.startsWith("http") ? company.website : `https://${company.website}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14, fontWeight: 600, color: GOLD, textDecoration: "none" }}>
@@ -989,7 +990,7 @@ export default function EmpresaPage() {
               )}
               {company.created_at && (
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>📅</div>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="calendar" size={18} /></div>
                   <div>
                     <div style={{ fontSize: 11, color: MUTED }}>No ibhub desde</div>
                     <div style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{formatYear(company.created_at, i18n.language)}</div>
@@ -1013,7 +1014,7 @@ export default function EmpresaPage() {
             )}
             {products.length === 0 ? (
               <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "56px 24px", textAlign: "center" }}>
-                <div style={{ fontSize: 40, marginBottom: 12 }}>📦</div>
+                <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="package" size={40} /></div>
                 <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Portfólio vazio</h3>
                 <p style={{ fontSize: 14, color: MUTED, marginBottom: isManager ? 16 : 0 }}>
                   {isManager ? "Adicione produtos, vinhos, acessórios ou serviços para exibir aqui." : "Esta empresa ainda não adicionou itens ao portfólio."}
@@ -1054,7 +1055,7 @@ export default function EmpresaPage() {
               </div>
             ) : events.length === 0 ? (
               <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
-                <div style={{ fontSize: 40, marginBottom: 12 }}>📅</div>
+                <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="calendar" size={40} /></div>
                 <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhum evento</h3>
                 <p style={{ fontSize: 14, color: MUTED }}>Esta empresa ainda não tem eventos publicados.</p>
               </div>

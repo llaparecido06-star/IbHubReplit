@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { useTranslation } from "react-i18next";
+import { Icon } from "@/components/ui/Icon";
 
 export default function RecuperarSenhaPage() {
   const { resetPassword } = useAuth();
@@ -92,7 +93,7 @@ export default function RecuperarSenhaPage() {
                   marginBottom: 20,
                   fontSize: 14,
                   color: "#c0392b",
-                }}>⚠️ {error}</div>
+                }}><Icon name="alert" size={16} style={{ marginRight: 6 }} />{error}</div>
               )}
 
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>

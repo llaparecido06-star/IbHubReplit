@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchMyEvents, createEvent, deleteEvent, AppEvent } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -172,7 +173,7 @@ export default function MeusEventosPage() {
             <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("meus_eventos_loading")}</div>
           ) : events.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
-              <div style={{ fontSize: 40, marginBottom: 10 }}>📅</div>
+              <div style={{ fontSize: 40, marginBottom: 10 }}><Icon name="calendar" size={40} /></div>
               <p style={{ color: MUTED, fontWeight: 600 }}>{t("meus_eventos_empty_title")}</p>
               <p style={{ color: MUTED, fontSize: 13 }}>{t("meus_eventos_empty_sub")}</p>
             </div>
@@ -201,8 +202,8 @@ export default function MeusEventosPage() {
                         {evt.title}
                       </div>
                       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-                        <span style={{ fontSize: 12, color: MUTED }}>📅 {formatDate(evt.start_date)}</span>
-                        {evt.location && <span style={{ fontSize: 12, color: MUTED }}>📍 {evt.location}</span>}
+                        <span style={{ fontSize: 12, color: MUTED }}><Icon name="calendar" size={16} style={{ marginRight: 6 }} />{formatDate(evt.start_date)}</span>
+                        {evt.location && <span style={{ fontSize: 12, color: MUTED }}><Icon name="pin" size={16} style={{ marginRight: 6 }} />{evt.location}</span>}
                         <span style={{
                           fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 10,
                           backgroundColor: evt.location_type === "online" ? "#e3f0ff" : "#f0ffe3",
@@ -218,7 +219,7 @@ export default function MeusEventosPage() {
                           {evt.entry_type === "pago" ? t("meus_eventos_entry_paid") : t("meus_eventos_entry_free")}
                         </span>
                         {evt.attendees_count !== undefined && (
-                          <span style={{ fontSize: 12, color: MUTED }}>👥 {t("meus_eventos_attendees", { count: evt.attendees_count })}</span>
+                          <span style={{ fontSize: 12, color: MUTED }}><Icon name="users" size={16} style={{ marginRight: 6 }} />{t("meus_eventos_attendees", { count: evt.attendees_count })}</span>
                         )}
                       </div>
                     </div>

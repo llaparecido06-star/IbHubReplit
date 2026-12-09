@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import type { Post, ReactionType } from "@/services/api";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -219,7 +220,7 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
                 onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}10`; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
               >
-                <span style={{ fontSize: 16 }}>{item.icon}</span>{item.label}
+                <span style={{ fontSize: 16 }}><EmojiIcon emoji={item.icon} size={16} /></span>{item.label}
               </button>
             ))}
           </div>

@@ -9,6 +9,8 @@ import { useLocation } from "wouter";
 import { WalletSelector } from "@/components/WalletSelector";
 import { useCompanyWallets } from "@/hooks/useCompanyWallets";
 import { MarketAiHistoryRow } from "@/components/MarketAiHistoryRow";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -32,7 +34,7 @@ function CompanyWalletBlockedNotice({
 }) {
   return (
     <div role="alert" data-testid="status-company-wallet-blocked" style={{ backgroundColor: "#fef2f2", color: "#991b1b", padding: "12px 14px", borderRadius: 10, border: "1px solid #fca5a5", marginBottom: 10 }}>
-      <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 10 }}>⚠️ {message}</div>
+      <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 10 }}><Icon name="alert" size={16} style={{ marginRight: 6 }} />{message}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <button type="button" data-testid="button-retry-company-wallet" onClick={onRetry} disabled={retrying} style={{ padding: "7px 12px", borderRadius: 7, border: "1px solid #b91c1c", backgroundColor: WHITE, color: "#991b1b", fontWeight: 700, fontSize: 12, cursor: retrying ? "default" : "pointer", opacity: retrying ? 0.65 : 1 }}>
           {retrying ? "Validando…" : "Tentar novamente"}
@@ -674,7 +676,7 @@ function MarketBaseCard({
         fontSize: content.icon.length > 1 ? 18 : 24,
         fontWeight: 800,
       }}>
-        {content.icon}
+        <EmojiIcon emoji={content.icon} size={16} />
       </span>
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 4 }}>
@@ -721,7 +723,7 @@ function MercadoComingSoon() {
             width: 84, height: 84, borderRadius: "50%", display: "flex", alignItems: "center",
             justifyContent: "center", border: `1.5px solid ${GOLD}`, background: "rgba(201,168,76,0.12)",
             fontSize: 36, marginBottom: 18,
-          }}>🧠</div>
+          }}><Icon name="brain" size={36} /></div>
           <div style={{ color: WHITE, fontSize: 26, fontWeight: 800, marginBottom: 8 }}>{t("market_ai_title")}</div>
           <div style={{
             color: GOLD, fontSize: 13, fontWeight: 800, letterSpacing: 4,
@@ -741,7 +743,7 @@ function MercadoReconnecting({ onRetry }: { onRetry: () => void }) {
   return (
     <AppShell>
       <div style={{ minHeight: "70vh", borderRadius: 16, background: BG, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 32 }}>
-        <div style={{ width: 58, height: 58, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: `1.5px solid ${GOLD}`, background: `${GOLD}12`, fontSize: 26, marginBottom: 18 }}>🧠</div>
+        <div style={{ width: 58, height: 58, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: `1.5px solid ${GOLD}`, background: `${GOLD}12`, fontSize: 26, marginBottom: 18 }}><Icon name="brain" size={26} /></div>
         <div style={{ color: NAVY, fontSize: 24, fontWeight: 800, marginBottom: 8 }}>{t("market_ai_title")}</div>
         <div style={{ color: MUTED, fontSize: 15, lineHeight: 1.5, maxWidth: 420 }}>
           Reconectando com a IA de Mercado…
@@ -1275,7 +1277,7 @@ function MercadoIAPageInner() {
         {/* Header */}
         <div style={{ padding: "18px 24px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 18 }}>⚙️</span>
+            <span style={{ fontSize: 18 }}><Icon name="settings" size={18} /></span>
             <span style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -1538,7 +1540,7 @@ function MercadoIAPageInner() {
           )}
           {!auditLoading && auditError && (
             <div style={{ minHeight: 160, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, color: "#b42318", fontSize: 14, textAlign: "center" }}>
-              <span style={{ fontSize: 25 }}>⚠️</span>
+              <span style={{ fontSize: 25 }}><Icon name="alert" size={25} /></span>
               <span>{auditError}</span>
               <button type="button" onClick={() => void loadAdminSession(auditSession)} style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${GOLD}`, background: WHITE, color: NAVY, fontWeight: 700, cursor: "pointer" }}>Tentar novamente</button>
             </div>
@@ -1572,7 +1574,7 @@ function MercadoIAPageInner() {
       <div style={{ padding: "12px 12px 10px", borderBottom: `1px solid ${BORDER}` }}>
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-          <span style={{ fontSize: 18 }}>🧠</span>
+          <span style={{ fontSize: 18 }}><Icon name="brain" size={18} /></span>
           <div>
             <div style={{ fontSize: 13, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</div>
             <div style={{ fontSize: 11, color: MUTED }}>Análise vinícola especializada</div>
@@ -1582,7 +1584,7 @@ function MercadoIAPageInner() {
         {/* Credits — compact, sem botão */}
         {credits && (
           <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 8px", backgroundColor: `${GOLD}10`, borderRadius: 7, border: `1px solid ${GOLD}28`, marginBottom: 8 }}>
-            <span style={{ fontSize: 11 }}>⚡</span>
+            <span style={{ fontSize: 11 }}><Icon name="zap" size={14} /></span>
             <span style={{ fontSize: 11, fontWeight: 700, color: GOLD }}>{credits.remaining} / {credits.total} créditos IA</span>
           </div>
         )}
@@ -1602,12 +1604,12 @@ function MercadoIAPageInner() {
 
         {/* Comprar créditos — botão real */}
         <button onClick={() => setShowShop(true)} style={{ width: "100%", padding: "7px 0", backgroundColor: "transparent", color: GOLD, fontWeight: 700, fontSize: 12, border: `1px solid ${GOLD}60`, borderRadius: 8, cursor: "pointer", marginBottom: isAdmin ? 6 : 0 }}>
-          ⚡ Comprar créditos
+          <Icon name="zap" size={16} style={{ marginRight: 6 }} />Comprar créditos
         </button>
 
         {isAdmin && (
           <button onClick={() => setShowAdmin(true)} style={{ width: "100%", padding: "6px 0", backgroundColor: "transparent", color: MUTED, fontWeight: 600, fontSize: 11, border: `1px solid ${BORDER}`, borderRadius: 8, cursor: "pointer" }}>
-            ⚙ Painel Admin
+            <Icon name="settings" size={16} style={{ marginRight: 6 }} />Painel Admin
           </button>
         )}
       </div>
@@ -1896,7 +1898,7 @@ function MercadoIAPageInner() {
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           {credits && (
             <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}25`, borderRadius: 16 }}>
-              <span style={{ fontSize: 13 }}>⚡</span>
+              <span style={{ fontSize: 13 }}><Icon name="zap" size={14} /></span>
               <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>{credits.remaining}</span>
             </div>
           )}
@@ -1908,7 +1910,7 @@ function MercadoIAPageInner() {
       <div style={{ flex: 1, overflowY: "auto", padding: isMobile ? "16px" : "20px 24px" }}>
         {messages.length === 0 && (
           <div style={{ textAlign: "center", paddingTop: 48 }}>
-            <div style={{ fontSize: 36, marginBottom: 10 }}>🧠</div>
+            <div style={{ fontSize: 36, marginBottom: 10 }}><Icon name="brain" size={36} /></div>
             <p style={{ color: MUTED, fontSize: 14, marginBottom: 16 }}>
               Pronto para analisar <strong>{filtros?.pais}</strong> · {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
             </p>
@@ -1922,7 +1924,7 @@ function MercadoIAPageInner() {
         {messages.map(msg => (
           <div key={msg.id} style={{ display: "flex", gap: 10, marginBottom: 18, justifyContent: msg.role === "user" ? "flex-end" : "flex-start" }}>
             {msg.role === "assistant" && (
-              <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0, marginTop: 2 }}>🧠</div>
+              <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0, marginTop: 2 }}><Icon name="brain" size={16} /></div>
             )}
             <div style={{ maxWidth: isMobile ? "86%" : "80%" }}>
               {msg.role === "user"
@@ -2009,7 +2011,7 @@ function MercadoIAPageInner() {
         ))}
         {sending && (
           <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
-            <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🧠</div>
+            <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}><Icon name="brain" size={16} /></div>
             <div style={{ backgroundColor: BG, border: isMobile ? "none" : `1px solid ${BORDER}`, padding: "12px 16px", borderRadius: "4px 16px 16px 16px", display: "flex", gap: 5, alignItems: "center" }}>
               {[0, 1, 2].map(i => <div key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: GOLD, opacity: 0.4 + i * 0.25 }} />)}
             </div>
@@ -2033,7 +2035,7 @@ function MercadoIAPageInner() {
           />
         ) : credits?.remaining === 0 ? (
           <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", backgroundColor: "#fffbeb", border: `1px solid ${GOLD}50`, borderRadius: 10 }}>
-            <span style={{ fontSize: 20 }}>⚡</span>
+            <span style={{ fontSize: 20 }}><Icon name="zap" size={20} /></span>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>Seus créditos acabaram</div>
               <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{t("market_ai_buy_more")}</div>
@@ -2107,7 +2109,7 @@ function MercadoIAPageInner() {
         </div>
         {credits && (
           <div style={{ padding: "10px 14px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontSize: 13 }}>⚡</span>
+            <span style={{ fontSize: 13 }}><Icon name="zap" size={14} /></span>
             <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>{credits.remaining} / {credits.total} créditos IA</span>
             <button onClick={() => { setShowShop(true); setShowHistory(false); }} style={{ fontSize: 11, fontWeight: 700, color: GOLD, background: "none", border: "none", cursor: "pointer" }}>Comprar</button>
           </div>
@@ -2150,7 +2152,7 @@ function MercadoIAPageInner() {
           {step !== -1 && (
             <div style={{ backgroundColor: WHITE, borderBottom: `1px solid ${BORDER}`, padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 56, zIndex: 100 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 16 }}>🧠</span>
+                <span style={{ fontSize: 16 }}><Icon name="brain" size={16} /></span>
                 <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</div>
               </div>
               <button onClick={() => setShowHistory(true)} style={{ fontSize: 12, padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>

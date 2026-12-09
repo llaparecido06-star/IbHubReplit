@@ -6,6 +6,7 @@ import {
   fetchMyIdentities, fetchMyArticles, updateArticle, deleteArticle,
   type ArticleListItem,
 } from "@/lib/articlesApi";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -84,7 +85,7 @@ export default function MyArticlesPage() {
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("article_loading_dots")}</div>
         ) : articles.length === 0 ? (
           <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>📝</div>
+            <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="pencil" size={40} /></div>
             <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 6 }}>{t("article_no_articles_title")}</div>
             <div style={{ fontSize: 14 }}>{t("article_no_articles_desc")}</div>
           </div>
@@ -97,7 +98,7 @@ export default function MyArticlesPage() {
                   {a.cover_url ? (
                     <img src={a.cover_url} alt={a.title} style={{ width: 84, height: 64, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />
                   ) : (
-                    <div style={{ width: 84, height: 64, borderRadius: 10, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 24 }}>📰</div>
+                    <div style={{ width: 84, height: 64, borderRadius: 10, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 24 }}><Icon name="news" size={24} /></div>
                   )}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>

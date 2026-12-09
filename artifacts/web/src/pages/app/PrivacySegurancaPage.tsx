@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { deleteOwnAccount, updateProfileFields } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -188,7 +189,7 @@ export default function PrivacySegurancaPage() {
           <NavRow label={t("privacy_blocked_users")} sub={t("privacy_blocked_users_sub")} onClick={() => setLocation("/app/bloqueados")} />
           <NavRow label={t("privacy_reports")}       sub={t("privacy_reports_sub")}       onClick={() => setLocation("/app/configuracoes/denuncias")} />
           <div style={{ padding: 14, borderTop: `1px solid ${BORDER}`, display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <span aria-hidden style={{ color: MUTED, fontSize: 16 }}>🚩</span>
+            <span aria-hidden style={{ color: MUTED, fontSize: 16 }}><Icon name="flag" size={16} /></span>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 15, fontWeight: 600, color: NAVY }}>{t("privacy_how_report_title")}</div>
               <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>
@@ -269,7 +270,7 @@ export default function PrivacySegurancaPage() {
           display: "flex", flexDirection: "column", gap: 12,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span aria-hidden style={{ fontSize: 16 }}>🗑️</span>
+            <span aria-hidden style={{ fontSize: 16 }}><Icon name="trash" size={16} /></span>
             <div style={{ fontSize: 15, fontWeight: 700, color: "#dc2626" }}>{t("privacy_danger_zone")}</div>
           </div>
           <div style={{ fontSize: 13, color: MUTED, lineHeight: 1.55 }}>

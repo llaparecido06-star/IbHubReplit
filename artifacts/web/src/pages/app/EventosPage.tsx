@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchEvents, type AppEvent } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -53,7 +54,7 @@ export default function EventosPage() {
       <div style={{ maxWidth: 780, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "0 0 4px" }}>📅 {t("event_title")}</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "0 0 4px" }}><Icon name="calendar" size={16} style={{ marginRight: 6 }} />{t("event_title")}</h1>
             <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>{t("event_desc")}</p>
           </div>
           <button
@@ -97,7 +98,7 @@ export default function EventosPage() {
             <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("event_loading")}</div>
           ) : filtered.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
-              <div style={{ fontSize: 40, marginBottom: 10 }} aria-hidden>📅</div>
+              <div style={{ fontSize: 40, marginBottom: 10 }} aria-hidden><Icon name="calendar" size={40} /></div>
               <p style={{ color: MUTED, fontWeight: 600, margin: "0 0 4px" }}>{t("event_empty")}</p>
               <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{t("event_empty_filter")}</p>
             </div>
@@ -154,10 +155,10 @@ export default function EventosPage() {
                       {evt.title}
                     </div>
                     <div style={{ fontSize: 12, color: MUTED, display: "flex", gap: 12, flexWrap: "wrap" }}>
-                      <span>🕐 {time}</span>
-                      {evt.location && <span>📍 {evt.location}</span>}
+                      <span><Icon name="clock" size={16} style={{ marginRight: 6 }} />{time}</span>
+                      {evt.location && <span><Icon name="pin" size={16} style={{ marginRight: 6 }} />{evt.location}</span>}
                       {typeof evt.attendees_count === "number" && (
-                        <span>👥 {t("event_attendees_count", { count: evt.attendees_count })}</span>
+                        <span><Icon name="users" size={16} style={{ marginRight: 6 }} />{t("event_attendees_count", { count: evt.attendees_count })}</span>
                       )}
                     </div>
                   </div>

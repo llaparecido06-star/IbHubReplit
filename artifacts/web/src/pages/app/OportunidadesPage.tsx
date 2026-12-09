@@ -15,6 +15,8 @@ import {
   createOpportunity,
   createEvent,
 } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -358,7 +360,7 @@ export default function OportunidadesPage() {
             {/* Search */}
             <div style={{ padding: "0 16px 10px" }}>
               <div style={{ backgroundColor: BG, borderRadius: 10, padding: "9px 14px", display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 15 }}>🔍</span>
+                <span style={{ fontSize: 15 }}><Icon name="search" size={15} /></span>
                 <input
                   value={search}
                   onChange={e => setSearch(e.target.value)}
@@ -386,7 +388,7 @@ export default function OportunidadesPage() {
                     cursor: "pointer", fontFamily: "inherit",
                   }}
                 >
-                  {tb.icon} {tb.label}
+                  <EmojiIcon emoji={tb.icon} size={16} /> {tb.label}
                   {tb.count > 0 && (
                     <span style={{
                       fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 10,
@@ -407,7 +409,7 @@ export default function OportunidadesPage() {
           {/* Content */}
           <div style={{ padding: "12px 16px 80px", display: "flex", flexDirection: "column", gap: 10 }}>
             {loading ? (
-              <div style={{ textAlign: "center", padding: 40, color: MUTED }}>⏳ {t("opp_loading")}</div>
+              <div style={{ textAlign: "center", padding: 40, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />{t("opp_loading")}</div>
             ) : (
               <>
                 {/* ── Market ── */}
@@ -438,9 +440,9 @@ export default function OportunidadesPage() {
                                   {item.is_saved ? "🔖" : "📎"}
                                 </button>
                               </div>
-                              {item.company && <div style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}>🏢 {item.company}</div>}
+                              {item.company && <div style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}><Icon name="building" size={16} style={{ marginRight: 6 }} />{item.company}</div>}
                               {item.price && <div style={{ fontSize: 14, fontWeight: 700, color: GOLD, marginBottom: 4 }}>{item.price}</div>}
-                              {item.location && <div style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}>📍 {item.location}</div>}
+                              {item.location && <div style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}><Icon name="pin" size={16} style={{ marginRight: 6 }} />{item.location}</div>}
                               {item.expires_at && <div style={{ fontSize: 12, color: urgente ? "#dc2626" : "#aaa" }}>⏰ {t("opp_expires")} {fmtDate(item.expires_at)}</div>}
                             </div>
                           </div>
@@ -480,14 +482,14 @@ export default function OportunidadesPage() {
                               }
                             </div>
                             <div style={{ display: "flex", gap: 12, color: MUTED, fontSize: 13, flexWrap: "wrap" }}>
-                              {item.company && <span>🏢 {item.company}</span>}
-                              {item.location && <span>📍 {item.location}</span>}
+                              {item.company && <span><Icon name="building" size={16} style={{ marginRight: 6 }} />{item.company}</span>}
+                              {item.location && <span><Icon name="pin" size={16} style={{ marginRight: 6 }} />{item.location}</span>}
                             </div>
                             {(item.salary || (item.applications_count ?? 0) > 0) && (
                               <div style={{ display: "flex", gap: 12, marginTop: 6, alignItems: "center" }}>
                                 {item.salary && <span style={{ color: GOLD, fontWeight: 700, fontSize: 14 }}>{item.salary}</span>}
                                 {(item.applications_count ?? 0) > 0 && (
-                                  <span style={{ color: MUTED, fontSize: 12 }}>👥 {item.applications_count} {item.applications_count !== 1 ? t("opp_applicants_other") : t("opp_applicants_one")}</span>
+                                  <span style={{ color: MUTED, fontSize: 12 }}><Icon name="users" size={16} style={{ marginRight: 6 }} />{item.applications_count} {item.applications_count !== 1 ? t("opp_applicants_other") : t("opp_applicants_one")}</span>
                                 )}
                               </div>
                             )}
@@ -600,7 +602,7 @@ export default function OportunidadesPage() {
         {lockedPublish && (
           <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setLockedPublish(false)}>
             <div style={{ backgroundColor: WHITE, borderRadius: 18, padding: 32, maxWidth: 380, width: "90%", textAlign: "center" }} onClick={e => e.stopPropagation()}>
-              <div style={{ fontSize: 44, marginBottom: 12 }}>🏢</div>
+              <div style={{ fontSize: 44, marginBottom: 12 }}><Icon name="building" size={44} /></div>
               <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>{t("opp_lock_title")}</h3>
               <p style={{ fontSize: 14, color: MUTED, marginBottom: 24, lineHeight: 1.6 }}>
                 {t("opp_lock_body")}
@@ -650,7 +652,7 @@ export default function OportunidadesPage() {
         {/* Search */}
         <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
           <div style={{ position: "relative", flex: 1 }}>
-            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", fontSize: 16 }}>🔍</span>
+            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", fontSize: 16 }}><Icon name="search" size={16} /></span>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -691,7 +693,7 @@ export default function OportunidadesPage() {
                 transition: "all 0.15s",
               }}
             >
-              {tb.icon} {tb.label}
+              <EmojiIcon emoji={tb.icon} size={16} /> {tb.label}
               {tb.count > 0 && (
                 <span style={{
                   backgroundColor: tab === tb.key ? GOLD : "#e8eaed",
@@ -732,7 +734,7 @@ export default function OportunidadesPage() {
         {/* Content */}
         {loading ? (
           <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>⏳</div>
+            <div style={{ fontSize: 32, marginBottom: 8 }}><Icon name="hourglass" size={32} /></div>
             <p>{t("opp_loading")}</p>
           </div>
         ) : (
@@ -775,9 +777,9 @@ export default function OportunidadesPage() {
                               style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, padding: "0 0 0 8px" }}
                             >{item.is_saved ? "🔖" : "📎"}</button>
                           </div>
-                          {item.company && <p style={{ fontSize: 12, color: "#8a93a2", margin: "4px 0 0" }}>🏢 {item.company}</p>}
+                          {item.company && <p style={{ fontSize: 12, color: "#8a93a2", margin: "4px 0 0" }}><Icon name="building" size={16} style={{ marginRight: 6 }} />{item.company}</p>}
                           {item.price && <p style={{ fontSize: 14, fontWeight: 700, color: GOLD, margin: "6px 0 0" }}>{item.price}</p>}
-                          {item.location && <p style={{ fontSize: 12, color: "#8a93a2", margin: "4px 0 0" }}>📍 {item.location}</p>}
+                          {item.location && <p style={{ fontSize: 12, color: "#8a93a2", margin: "4px 0 0" }}><Icon name="pin" size={16} style={{ marginRight: 6 }} />{item.location}</p>}
                           {item.expires_at && (
                             <p style={{ fontSize: 11, color: urgente ? "#dc2626" : "#aaa", margin: "4px 0 0" }}>
                               ⏰ {t("opp_expires")} {fmtDate(item.expires_at)}
@@ -832,13 +834,13 @@ export default function OportunidadesPage() {
                             )}
                           </div>
                           <div style={{ display: "flex", gap: 16, marginTop: 6, color: "#8a93a2", fontSize: 13 }}>
-                            {item.company && <span>🏢 {item.company}</span>}
-                            {item.location && <span>📍 {item.location}</span>}
+                            {item.company && <span><Icon name="building" size={16} style={{ marginRight: 6 }} />{item.company}</span>}
+                            {item.location && <span><Icon name="pin" size={16} style={{ marginRight: 6 }} />{item.location}</span>}
                           </div>
                           <div style={{ display: "flex", gap: 16, marginTop: 6, color: "#8a93a2", fontSize: 12 }}>
                             {item.salary && <span style={{ color: GOLD, fontWeight: 700, fontSize: 14 }}>{item.salary}</span>}
                             {(item.applications_count ?? 0) > 0 && (
-                              <span>👥 {item.applications_count} {item.applications_count !== 1 ? t("opp_applicants_other") : t("opp_applicants_one")}</span>
+                              <span><Icon name="users" size={16} style={{ marginRight: 6 }} />{item.applications_count} {item.applications_count !== 1 ? t("opp_applicants_other") : t("opp_applicants_one")}</span>
                             )}
                           </div>
                         </div>
@@ -1098,7 +1100,7 @@ export default function OportunidadesPage() {
           onClick={() => setLockedPublish(false)}>
           <div style={{ backgroundColor: "#fff", borderRadius: 18, padding: 32, maxWidth: 380, width: "90%", textAlign: "center" }}
             onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 44, marginBottom: 12 }}>🏢</div>
+            <div style={{ fontSize: 44, marginBottom: 12 }}><Icon name="building" size={44} /></div>
             <h3 style={{ fontSize: 18, fontWeight: 800, color: "#0d1b2a", marginBottom: 8 }}>{t("opp_lock_title")}</h3>
             <p style={{ fontSize: 14, color: "#7a8494", marginBottom: 24, lineHeight: 1.6 }}>
               {t("opp_lock_body")}
@@ -1118,7 +1120,7 @@ export default function OportunidadesPage() {
 function EmptyState({ icon, title, sub }: { icon: string; title: string; sub: string }) {
   return (
     <div style={{ textAlign: "center", padding: "60px 24px", backgroundColor: "#fff", borderRadius: 14, border: "1px solid #e8eaed" }}>
-      <div style={{ fontSize: 48, marginBottom: 12 }}>{icon}</div>
+      <div style={{ fontSize: 48, marginBottom: 12 }}><EmojiIcon emoji={icon} size={48} /></div>
       <h3 style={{ fontSize: 18, fontWeight: 700, color: "#0d1b2a", margin: "0 0 8px" }}>{title}</h3>
       <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{sub}</p>
     </div>
@@ -1160,8 +1162,8 @@ function EventCard({ ev, onToggle, past = false, highlighted = false }: { ev: Ap
           </span>
         </div>
         <h3 style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: "0 0 6px", lineHeight: 1.3 }}>{ev.title}</h3>
-        <p style={{ fontSize: 12, color: "#8a93a2", margin: "0 0 6px" }}>📅 {fmtDate(ev.start_date)}</p>
-        {ev.location && <p style={{ fontSize: 12, color: "#8a93a2", margin: "0 0 10px" }}>📍 {ev.location}</p>}
+        <p style={{ fontSize: 12, color: "#8a93a2", margin: "0 0 6px" }}><Icon name="calendar" size={16} style={{ marginRight: 6 }} />{fmtDate(ev.start_date)}</p>
+        {ev.location && <p style={{ fontSize: 12, color: "#8a93a2", margin: "0 0 10px" }}><Icon name="pin" size={16} style={{ marginRight: 6 }} />{ev.location}</p>}
         {!past && (
           <button
             onClick={(e) => { e.stopPropagation(); onToggle(ev); }}

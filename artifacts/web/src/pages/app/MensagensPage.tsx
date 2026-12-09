@@ -24,6 +24,7 @@ import {
   WebMessage,
 } from "@/services/api";
 import { validateChatFile, formatFileSize, MAX_CHAT_FILE_SIZE } from "@/constants/chatUploads";
+import { Icon } from "@/components/ui/Icon";
 
 interface UserSearchResult { id: string; full_name: string; headline?: string | null; avatar_url?: string | null; }
 
@@ -154,7 +155,7 @@ function AttachmentBubble({ url, label, isMe, kind }: { url: string; label?: str
   return (
     <a href={url} target="_blank" rel="noopener noreferrer"
       style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", backgroundColor: isMe ? "rgba(255,255,255,0.15)" : BG, borderRadius: 10, textDecoration: "none", border: `1px solid ${BORDER}` }}>
-      <span style={{ fontSize: 20 }}>📎</span>
+      <span style={{ fontSize: 20 }}><Icon name="clip" size={20} /></span>
       <div>
         <div style={{ fontSize: 12, fontWeight: 700, color: isMe ? NAVY : NAVY }}>{filename}</div>
         <div style={{ fontSize: 11, color: MUTED }}>Clique para baixar</div>
@@ -815,7 +816,7 @@ export default function MensagensPage() {
                 {!isMe && <div style={{ width: 30, flexShrink: 0 }} />}
                 <div style={{ maxWidth: "72%" }}>
                   <div style={{ backgroundColor: BG, color: MUTED, borderRadius: isMe ? "16px 16px 4px 16px" : "16px 16px 16px 4px", padding: "8px 14px", fontSize: 13, border: `1px solid ${BORDER}`, fontStyle: "italic" }}>
-                    🚫 Mensagem apagada
+                    <Icon name="ban" size={16} style={{ marginRight: 6 }} />Mensagem apagada
                   </div>
                   <div style={{ fontSize: 10, color: MUTED, marginTop: 3, textAlign: isMe ? "right" : "left" }}>{timeAgo(msg.created_at)}</div>
                 </div>
@@ -937,7 +938,7 @@ export default function MensagensPage() {
             {attachPreview ? (
               <img src={attachPreview} alt="preview" style={{ width: 44, height: 44, borderRadius: 6, objectFit: "cover" }} />
             ) : (
-              <span style={{ fontSize: 22 }}>📎</span>
+              <span style={{ fontSize: 22 }}><Icon name="clip" size={22} /></span>
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachFile.name}</div>
@@ -978,7 +979,7 @@ export default function MensagensPage() {
             disabled={!canSend}
             style={{ flexShrink: 0, width: 46, height: 46, border: "none", borderRadius: 23, backgroundColor: GOLD, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", outline: "none" }}
           >
-            {busy ? <span style={{ fontSize: 13 }}>⏳</span> : <SendIcon size={18} color={WHITE} />}
+            {busy ? <span style={{ fontSize: 13 }}><Icon name="hourglass" size={14} /></span> : <SendIcon size={18} color={WHITE} />}
           </button>
         )}
       </div>
@@ -1016,13 +1017,13 @@ export default function MensagensPage() {
                 {showConvMenu && (
                   <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 10, boxShadow: "0 4px 16px rgba(0,0,0,0.14)", minWidth: 215, zIndex: 200, overflow: "hidden" }}>
                     {selected.is_group
-                      ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/grupos/${selected.id}/configuracoes`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>⚙️ Configurações do grupo</button>
+                      ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/grupos/${selected.id}/configuracoes`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}><Icon name="settings" size={16} style={{ marginRight: 6 }} />Configurações do grupo</button>
                       : selected.participant
-                        ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/usuario/${selected.participant!.id}`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>👤 Ver perfil</button>
+                        ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/usuario/${selected.participant!.id}`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}><Icon name="user" size={16} style={{ marginRight: 6 }} />Ver perfil</button>
                         : null}
                     <button onClick={() => { setShowConvMenu(false); setMessages([]); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: `none`, borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>🧹 Limpar conversa</button>
-                    <button onClick={() => { setShowConvMenu(false); setDeleteConvConfirm(selected); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: "#dc2626" }}>🗑️ Apagar conversa</button>
-                    <button onClick={() => { setShowConvMenu(false); setChatToast("Denúncia registrada. Obrigado pelo feedback!"); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>🚩 Denunciar</button>
+                    <button onClick={() => { setShowConvMenu(false); setDeleteConvConfirm(selected); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: "#dc2626" }}><Icon name="trash" size={16} style={{ marginRight: 6 }} />Apagar conversa</button>
+                    <button onClick={() => { setShowConvMenu(false); setChatToast("Denúncia registrada. Obrigado pelo feedback!"); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}><Icon name="flag" size={16} style={{ marginRight: 6 }} />Denunciar</button>
                   </div>
                 )}
               </div>
@@ -1092,7 +1093,7 @@ export default function MensagensPage() {
           {/* Search bar */}
           <div style={{ backgroundColor: WHITE, padding: "10px 16px 10px", marginBottom: 6 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, backgroundColor: "#f2f3f5", borderRadius: 20, padding: "9px 14px" }}>
-              <span style={{ fontSize: 14, color: MUTED, lineHeight: 1 }}>🔍</span>
+              <span style={{ fontSize: 14, color: MUTED, lineHeight: 1 }}><Icon name="search" size={14} /></span>
               <input
                 ref={searchInputRef}
                 value={search}
@@ -1112,11 +1113,11 @@ export default function MensagensPage() {
           <div style={{ backgroundColor: WHITE }}>
             {loading ? (
               <div style={{ textAlign: "center", padding: 40, color: MUTED, fontSize: 13 }}>
-                <div style={{ fontSize: 28, marginBottom: 8 }}>💬</div>Carregando…
+                <div style={{ fontSize: 28, marginBottom: 8 }}><Icon name="message" size={28} /></div>Carregando…
               </div>
             ) : filteredConvos.length === 0 && newUserResults.length === 0 && !userSearchLoading ? (
               <div style={{ padding: "48px 24px", textAlign: "center" }}>
-                <div style={{ fontSize: 40, marginBottom: 12 }}>💬</div>
+                <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="message" size={40} /></div>
                 {search.trim().length >= 2 ? (
                   <div style={{ fontSize: 14, color: MUTED }}>Nenhum resultado encontrado.</div>
                 ) : (
@@ -1294,7 +1295,7 @@ export default function MensagensPage() {
                 <div style={{ textAlign: "center", padding: 32, color: MUTED, fontSize: 13 }}>Carregando…</div>
               ) : filteredConvos.length === 0 && newUserResults.length === 0 && !userSearchLoading ? (
                 <div style={{ padding: 24, textAlign: "center" }}>
-                  <div style={{ fontSize: 32, marginBottom: 8 }}>💬</div>
+                  <div style={{ fontSize: 32, marginBottom: 8 }}><Icon name="message" size={32} /></div>
                   {search.trim().length >= 2 ? (
                     <p style={{ fontSize: 13, color: MUTED }}>Nenhum resultado encontrado.</p>
                   ) : (
@@ -1400,7 +1401,7 @@ export default function MensagensPage() {
           <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
             {!selected ? (
               <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: MUTED }}>
-                <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
+                <div style={{ fontSize: 48, marginBottom: 12 }}><Icon name="message" size={48} /></div>
                 <p style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>Selecione uma conversa</p>
                 <p style={{ fontSize: 13 }}>Escolha à esquerda para visualizar as mensagens</p>
               </div>
@@ -1427,13 +1428,13 @@ export default function MensagensPage() {
                     {showConvMenu && (
                       <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 10, boxShadow: "0 4px 16px rgba(0,0,0,0.14)", minWidth: 215, zIndex: 200, overflow: "hidden" }}>
                         {selected.is_group
-                          ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/grupos/${selected.id}/configuracoes`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>⚙️ Configurações do grupo</button>
+                          ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/grupos/${selected.id}/configuracoes`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}><Icon name="settings" size={16} style={{ marginRight: 6 }} />Configurações do grupo</button>
                           : selected.participant
-                            ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/usuario/${selected.participant!.id}`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>👤 Ver perfil</button>
+                            ? <button onClick={() => { setShowConvMenu(false); setLocation(`/app/usuario/${selected.participant!.id}`); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}><Icon name="user" size={16} style={{ marginRight: 6 }} />Ver perfil</button>
                             : null}
                         <button onClick={() => { setShowConvMenu(false); setMessages([]); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>🧹 Limpar conversa</button>
-                        <button onClick={() => { setShowConvMenu(false); setDeleteConvConfirm(selected); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: "#dc2626" }}>🗑️ Apagar conversa</button>
-                        <button onClick={() => { setShowConvMenu(false); setChatToast("Denúncia registrada. Obrigado pelo feedback!"); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}>🚩 Denunciar</button>
+                        <button onClick={() => { setShowConvMenu(false); setDeleteConvConfirm(selected); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: "#dc2626" }}><Icon name="trash" size={16} style={{ marginRight: 6 }} />Apagar conversa</button>
+                        <button onClick={() => { setShowConvMenu(false); setChatToast("Denúncia registrada. Obrigado pelo feedback!"); }} style={{ display: "block", width: "100%", padding: "12px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, textAlign: "left", cursor: "pointer", fontSize: 14, fontFamily: "inherit", color: NAVY }}><Icon name="flag" size={16} style={{ marginRight: 6 }} />Denunciar</button>
                       </div>
                     )}
                   </div>

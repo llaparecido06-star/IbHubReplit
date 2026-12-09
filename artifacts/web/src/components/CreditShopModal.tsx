@@ -4,6 +4,7 @@ import { getCachedSession } from "@/lib/supabase";
 import { fmtBRL } from "@/lib/formatLocale";
 import { usePlans, type DbPlan } from "@/hooks/usePlans";
 import { createCheckoutSession } from "@/services/stripe";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -275,7 +276,7 @@ export function CreditShopModal({ onClose }: Props) {
             )}
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, padding: "8px 12px", backgroundColor: `${GOLD}0A`, border: `1px solid ${GOLD}25`, borderRadius: 8 }}>
-              <span style={{ fontSize: 14 }}>🔒</span>
+              <span style={{ fontSize: 14 }}><Icon name="lock" size={14} /></span>
               <p style={{ margin: 0, fontSize: 11, color: MUTED, lineHeight: 1.5 }}>
                 {t("credit_shop_secure")}
               </p>

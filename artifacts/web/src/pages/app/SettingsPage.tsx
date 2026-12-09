@@ -7,6 +7,7 @@ import { fetchWebCompanyPages, type WebCompanyPage } from "@/services/api";
 import { useTranslation } from "react-i18next";
 import i18n, { normalizeLocale } from "@/i18n";
 import { supabase } from "@/lib/supabase";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -50,7 +51,7 @@ function Row({ row, onNav }: { row: RowItem; onNav: (to: string, external?: bool
         width: 34, height: 34, borderRadius: 10, backgroundColor: BG,
         display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
         fontSize: 16,
-      }} aria-hidden>{row.icon}</div>
+      }} aria-hidden><EmojiIcon emoji={row.icon} size={16} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: NAVY }}>{row.label}</div>
         {row.sub && <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>{row.sub}</div>}

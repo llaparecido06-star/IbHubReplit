@@ -16,6 +16,7 @@ import {
   CompanyAdminApplicant,
   AppEvent,
 } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -200,7 +201,7 @@ export default function EmpresaAdminPage() {
               </div>
               {events.length === 0 ? (
                 <div style={{ padding: 60, textAlign: "center", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, color: MUTED }}>
-                  <div style={{ fontSize: 36, marginBottom: 8 }}>📅</div>
+                  <div style={{ fontSize: 36, marginBottom: 8 }}><Icon name="calendar" size={36} /></div>
                   <p>Nenhum evento por aqui.</p>
                   <p style={{ fontSize: 13 }}>Crie eventos na página "Meus Eventos" e eles aparecerão aqui.</p>
                 </div>
@@ -213,11 +214,11 @@ export default function EmpresaAdminPage() {
                         <p style={{ margin: "0 0 6px", fontSize: 13, color: "#555", lineHeight: 1.5, maxHeight: 60, overflow: "hidden" }}>{ev.description}</p>
                       )}
                       <div style={{ display: "flex", gap: 14, fontSize: 12, color: MUTED, flexWrap: "wrap" }}>
-                        <span>📅 {new Date(ev.start_date).toLocaleDateString("pt-BR")}</span>
-                        {ev.location && <span>📍 {ev.location}</span>}
+                        <span><Icon name="calendar" size={16} style={{ marginRight: 6 }} />{new Date(ev.start_date).toLocaleDateString("pt-BR")}</span>
+                        {ev.location && <span><Icon name="pin" size={16} style={{ marginRight: 6 }} />{ev.location}</span>}
                         {ev.location_type && <span>{ev.location_type === "online" ? "🌐 Online" : "🏛️ Presencial"}</span>}
                         {ev.entry_type && <span style={{ color: GOLD, fontWeight: 700 }}>{ev.entry_type === "pago" ? "💳 Pago" : "🎟️ Gratuito"}</span>}
-                        {ev.attendees_count !== undefined && <span>👥 {ev.attendees_count} inscrito{ev.attendees_count === 1 ? "" : "s"}</span>}
+                        {ev.attendees_count !== undefined && <span><Icon name="users" size={16} style={{ marginRight: 6 }} />{ev.attendees_count} inscrito{ev.attendees_count === 1 ? "" : "s"}</span>}
                       </div>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "stretch", minWidth: 110 }}>
@@ -225,7 +226,7 @@ export default function EmpresaAdminPage() {
                         href={`/app/eventos/${ev.id}`}
                         style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${BORDER}`, backgroundColor: WHITE, color: NAVY, fontWeight: 700, cursor: "pointer", fontSize: 13, textDecoration: "none", textAlign: "center" }}
                       >
-                        👁️ Ver
+                        <Icon name="eye" size={16} style={{ marginRight: 6 }} />Ver
                       </a>
                       <button
                         onClick={async () => {
@@ -236,7 +237,7 @@ export default function EmpresaAdminPage() {
                         }}
                         style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #f1c1c5", backgroundColor: "#fff5f5", color: "#a82a2a", fontWeight: 700, cursor: "pointer", fontSize: 13 }}
                       >
-                        🗑️ Excluir
+                        <Icon name="trash" size={16} style={{ marginRight: 6 }} />Excluir
                       </button>
                     </div>
                   </div>
@@ -267,11 +268,11 @@ export default function EmpresaAdminPage() {
                       </p>
                     ) : null}
                     <div style={{ display: "flex", gap: 14, marginTop: 8, fontSize: 12, color: MUTED, flexWrap: "wrap" }}>
-                      {opp.category && <span>🏷️ {opp.category}</span>}
-                      {opp.contract_type && <span>📄 {opp.contract_type}</span>}
-                      {opp.location && <span>📍 {opp.location}</span>}
+                      {opp.category && <span><Icon name="tag" size={16} style={{ marginRight: 6 }} />{opp.category}</span>}
+                      {opp.contract_type && <span><Icon name="file" size={16} style={{ marginRight: 6 }} />{opp.contract_type}</span>}
+                      {opp.location && <span><Icon name="pin" size={16} style={{ marginRight: 6 }} />{opp.location}</span>}
                       {(opp.salary || opp.price) && <span style={{ color: GOLD, fontWeight: 700 }}>{opp.salary ?? opp.price}</span>}
-                      {opp.expires_at && <span>⏳ até {fmtDate(opp.expires_at)}</span>}
+                      {opp.expires_at && <span><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />até {fmtDate(opp.expires_at)}</span>}
                     </div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "stretch", minWidth: 140 }}>
@@ -280,14 +281,14 @@ export default function EmpresaAdminPage() {
                         onClick={() => setApplicantsOf(opp)}
                         style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${GOLD}`, backgroundColor: `${GOLD}15`, color: GOLD, fontWeight: 700, cursor: "pointer", fontSize: 13 }}
                       >
-                        👥 {opp.applications_count ?? 0} candidato{(opp.applications_count ?? 0) === 1 ? "" : "s"}
+                        <Icon name="users" size={16} style={{ marginRight: 6 }} />{opp.applications_count ?? 0} candidato{(opp.applications_count ?? 0) === 1 ? "" : "s"}
                       </button>
                     )}
                     <button
                       onClick={() => setEditing(opp)}
                       style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${BORDER}`, backgroundColor: WHITE, color: NAVY, fontWeight: 700, cursor: "pointer", fontSize: 13 }}
                     >
-                      ✏️ Editar
+                      <Icon name="pencil" size={16} style={{ marginRight: 6 }} />Editar
                     </button>
                   </div>
                 </div>
@@ -569,11 +570,11 @@ function ApplicantsModal({ opp, onClose }: { opp: CompanyAdminOpportunity; onClo
                       onClick={() => openCv(a)}
                       style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 8, border: "none", backgroundColor: `${GOLD}20`, color: GOLD, fontWeight: 700, fontSize: 12, cursor: "pointer" }}
                     >
-                      📄 Ver CV
+                      <Icon name="file" size={16} style={{ marginRight: 6 }} />Ver CV
                     </button>
                   ) : (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 8, backgroundColor: "#f0f0f0", color: MUTED, fontSize: 12 }}>
-                      📄 Sem CV
+                      <Icon name="file" size={16} style={{ marginRight: 6 }} />Sem CV
                     </span>
                   )}
                 </div>

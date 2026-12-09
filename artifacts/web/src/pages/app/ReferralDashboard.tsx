@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { supabase, getCachedSession } from "@/lib/supabase";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -178,7 +179,7 @@ export default function ReferralDashboard() {
     return (
       <AppShell>
         <div style={{ maxWidth: 520, margin: "80px auto", padding: "0 16px", textAlign: "center" }}>
-          <div style={{ fontSize: 64, marginBottom: 20 }}>🔒</div>
+          <div style={{ fontSize: 64, marginBottom: 20 }}><Icon name="lock" size={48} /></div>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 12 }}>{t("ref_dash_restricted_title")}</h1>
           <p style={{ color: MUTED, fontSize: 15, lineHeight: 1.6 }}>
             {t("ref_dash_restricted_desc")}
@@ -192,7 +193,7 @@ export default function ReferralDashboard() {
     return (
       <AppShell>
         <div style={{ maxWidth: 520, margin: "80px auto", textAlign: "center", padding: "0 16px" }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>📡</div>
+          <div style={{ fontSize: 48, marginBottom: 16 }}><Icon name="radio" size={48} /></div>
           <p style={{ color: "#dc2626", fontWeight: 600, marginBottom: 20 }}>{error}</p>
           <button
             onClick={() => { setError(null); setLoading(true); void (async () => { try { const res = await apiFetch("/referrals/dashboard"); if (!res.ok) { const j = await res.json().catch(() => ({})); setError((j as { error?: string }).error ?? t("ref_dash_load_error")); } else { setDashboard(await res.json() as Dashboard); } } catch { setError(t("ref_dash_conn_error")); } finally { setLoading(false); } })(); }}
@@ -209,7 +210,7 @@ export default function ReferralDashboard() {
     <AppShell>
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}>🎖️ {t("ref_dash_title")}</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}><Icon name="award" size={16} style={{ marginRight: 6 }} />{t("ref_dash_title")}</h1>
           <p style={{ color: MUTED, fontSize: 14 }}>{t("ref_dash_subtitle")}</p>
         </div>
 
@@ -257,7 +258,7 @@ export default function ReferralDashboard() {
         {/* Rank callout */}
         {dashboard?.rank_position && (
           <div style={{ backgroundColor: `${GOLD}14`, border: `1px solid ${GOLD}50`, borderRadius: 12, padding: "14px 20px", marginBottom: 24, display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ fontSize: 28 }}>🏆</span>
+            <span style={{ fontSize: 28 }}><Icon name="trophy" size={28} /></span>
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>
                 {t("ref_dash_rank_text", { position: ordinal(dashboard.rank_position) })}
@@ -283,7 +284,7 @@ export default function ReferralDashboard() {
 
           {filtered.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
-              <div style={{ fontSize: 40, marginBottom: 10 }}>🎁</div>
+              <div style={{ fontSize: 40, marginBottom: 10 }}><Icon name="gift" size={40} /></div>
               <p style={{ color: MUTED, fontWeight: 600 }}>
                 {search ? t("ref_dash_no_results") : t("ref_dash_no_referrals")}
               </p>

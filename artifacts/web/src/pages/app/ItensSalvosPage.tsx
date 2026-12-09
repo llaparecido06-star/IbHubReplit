@@ -12,6 +12,7 @@ import {
   toggleBookmarkPost,
   changeReactionPost,
 } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -149,7 +150,7 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
       {/* Stats */}
       {(post.likes_count > 0 || post.comments_count > 0) && (
         <div style={{ display: "flex", gap: 12, padding: "8px 16px", fontSize: 12, color: MUTED, borderTop: `1px solid ${BORDER}` }}>
-          {post.likes_count > 0 && <span>👍 {post.likes_count}</span>}
+          {post.likes_count > 0 && <span><Icon name="like" size={16} style={{ marginRight: 6 }} />{post.likes_count}</span>}
           {post.comments_count > 0 && <span style={{ marginLeft: "auto" }}>{post.comments_count} {t("itens_salvos_comments")}</span>}
         </div>
       )}
@@ -171,7 +172,7 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
           )}
           <button onMouseEnter={startPicker} onMouseLeave={cancelPicker} onClick={() => handleReact(post.reaction_type ?? "curtir")}
             style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, background: "none", border: "none", cursor: "pointer", padding: "10px 8px", fontSize: 13, fontWeight: 600, color: post.is_liked ? reactionColor(post.reaction_type) : MUTED }}>
-            {post.is_liked ? <span style={{ fontSize: 15 }}>{reactionEmoji(post.reaction_type)}</span> : <span style={{ fontSize: 15 }}>👍</span>}
+            {post.is_liked ? <span style={{ fontSize: 15 }}>{reactionEmoji(post.reaction_type)}</span> : <span style={{ fontSize: 15 }}><Icon name="like" size={15} /></span>}
             <span>{reactionLabel(post.reaction_type ?? (post.is_liked ? "curtir" : null))}</span>
           </button>
         </div>
@@ -232,12 +233,12 @@ export default function ItensSalvosPage() {
 
       {loading ? (
         <div style={{ textAlign: "center", padding: 60, color: MUTED }}>
-          <div style={{ fontSize: 32, marginBottom: 8 }}>🔖</div>
+          <div style={{ fontSize: 32, marginBottom: 8 }}><Icon name="bookmark" size={32} /></div>
           {t("itens_salvos_loading")}
         </div>
       ) : posts.length === 0 ? (
         <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>🔖</div>
+          <div style={{ fontSize: 48, marginBottom: 12 }}><Icon name="bookmark" size={48} /></div>
           <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>{t("saved_empty")}</h2>
           <p style={{ fontSize: 14, color: MUTED, marginBottom: 20 }}>{t("itens_salvos_empty_sub")}</p>
           <button onClick={() => setLocation("/app")} style={{ padding: "10px 24px", backgroundColor: GOLD, color: WHITE, border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>

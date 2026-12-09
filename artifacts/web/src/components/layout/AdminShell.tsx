@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import { useTranslation } from "react-i18next";
 import { canReadCorporateContracts } from "@/services/corporateAccess";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -189,7 +190,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     transition: "all 0.12s",
                   }}
                 >
-                  <span style={{ fontSize: 13, width: 18, textAlign: "center", flexShrink: 0 }}>{item.icon}</span>
+                  <span style={{ fontSize: 13, width: 18, textAlign: "center", flexShrink: 0 }}><EmojiIcon emoji={item.icon} size={13} /></span>
                   <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span>
                 </button>
               );

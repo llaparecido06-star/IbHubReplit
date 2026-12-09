@@ -38,6 +38,8 @@ import {
   ReactionType,
 } from "@/services/api";
 import { fetchMyWineReviews, MyWineReview } from "@/services/wineHub";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -178,11 +180,11 @@ function CoverCropModal({ src, onConfirm, onCancel }: {
           />
         </div>
         <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 13 }}>🔍</span>
+          <span style={{ fontSize: 13 }}><Icon name="search" size={14} /></span>
           <input type="range" min={0.5} max={4} step={0.02} value={scale}
             onChange={e => setScale(parseFloat(e.target.value))}
             style={{ flex: 1, accentColor: GOLD }} />
-          <span style={{ fontSize: 13 }}>🔍</span>
+          <span style={{ fontSize: 13 }}><Icon name="search" size={14} /></span>
         </div>
         <p style={{ fontSize: 12, color: MUTED, margin: "8px 0 18px" }}>Arraste para reposicionar · Slider para zoom</p>
         <div style={{ display: "flex", gap: 10 }}>
@@ -474,13 +476,13 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
                 style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, textAlign: "left" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}12`; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}>
-                <span>✏️</span> Editar publicação
+                <span><Icon name="pencil" size={18} /></span> Editar publicação
               </button>
               <button onClick={() => { setShowMenu(false); if (window.confirm("Tem certeza que deseja apagar esta publicação?")) onDelete?.(post.id); }}
                 style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "#dc2626", textAlign: "left" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "#fef2f2"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}>
-                <span>🗑️</span> Apagar publicação
+                <span><Icon name="trash" size={18} /></span> Apagar publicação
               </button>
             </div>
           )}
@@ -855,7 +857,7 @@ export default function MeuPerfilPage() {
               onClick={() => setLocation("/minha-conta")}
               style={{ position: "absolute", top: 14, right: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(0,0,0,0.28)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}
             >
-              <span style={{ fontSize: 18 }}>⚙️</span>
+              <span style={{ fontSize: 18 }}><Icon name="settings" size={18} /></span>
             </button>
             <button
               onClick={() => coverInputRef.current?.click()}
@@ -863,7 +865,7 @@ export default function MeuPerfilPage() {
               title="Alterar foto de capa"
               style={{ position: "absolute", bottom: 10, left: 14, zIndex: 1, backgroundColor: "rgba(0,0,0,0.4)", border: "1.5px solid rgba(255,255,255,0.6)", borderRadius: 16, padding: "5px 10px", display: "flex", alignItems: "center", gap: 5, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
             >
-              <span>📷</span> {uploadingCover ? "Enviando…" : "Capa"}
+              <span><Icon name="camera" size={18} /></span> {uploadingCover ? "Enviando…" : "Capa"}
             </button>
             <input ref={coverInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleCoverFileSelect} />
           </div>
@@ -963,7 +965,7 @@ export default function MeuPerfilPage() {
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {computedBadges.map(b => (
                     <div key={b.label} style={{ display: "flex", alignItems: "center", gap: 5, backgroundColor: b.isAdmin ? `${GOLD}18` : "#f2f3f5", border: `1px solid ${b.isAdmin ? GOLD + "40" : BORDER}`, borderRadius: 20, padding: "4px 10px" }}>
-                      <span style={{ fontSize: 14 }}>{b.icon}</span>
+                      <span style={{ fontSize: 14 }}><EmojiIcon emoji={b.icon} size={14} /></span>
                       <span style={{ fontSize: 12, fontWeight: 600, color: NAVY }}>{b.label}</span>
                     </div>
                   ))}
@@ -976,7 +978,7 @@ export default function MeuPerfilPage() {
               {/* Empresa card with dual actions when the user has a company page */}
               {myCompanyId && (
                 <div style={{ flex: 1, backgroundColor: "#f8fafc", border: `1px solid ${BORDER}`, borderRadius: 12, padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-                  <span style={{ fontSize: 20 }}>🏢</span>
+                  <span style={{ fontSize: 20 }}><Icon name="building" size={20} /></span>
                   <span style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>Empresa</span>
                   <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
                     <button
@@ -989,7 +991,7 @@ export default function MeuPerfilPage() {
                       onClick={() => setLocation(`/app/empresa/${myCompanyId}/editar`)}
                       style={{ fontSize: 10, fontWeight: 700, color: WHITE, background: GOLD, border: "none", borderRadius: 6, padding: "3px 8px", cursor: "pointer" }}
                     >
-                      ✏️ Editar
+                      <Icon name="pencil" size={16} style={{ marginRight: 6 }} />Editar
                     </button>
                   </div>
                 </div>
@@ -1003,7 +1005,7 @@ export default function MeuPerfilPage() {
                   onClick={card.onClick}
                   style={{ flex: 1, backgroundColor: "#f8fafc", border: `1px solid ${BORDER}`, borderRadius: 12, padding: "12px 8px", cursor: "pointer", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
                 >
-                  <span style={{ fontSize: 20 }}>{card.icon}</span>
+                  <span style={{ fontSize: 20 }}><EmojiIcon emoji={card.icon} size={20} /></span>
                   <span style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{card.label}</span>
                   <span style={{ fontSize: 12, color: MUTED }}>{card.sub}</span>
                 </button>
@@ -1039,7 +1041,7 @@ export default function MeuPerfilPage() {
                 </div>
               ) : posts.length === 0 ? (
                 <div style={{ backgroundColor: "#fff", margin: "0 0 10px", padding: "40px 24px", textAlign: "center" }}>
-                  <div style={{ fontSize: 36, marginBottom: 10 }}>📝</div>
+                  <div style={{ fontSize: 36, marginBottom: 10 }}><Icon name="pencil" size={36} /></div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 6 }}>Nenhuma publicação ainda</div>
                   <div style={{ fontSize: 13, color: MUTED }}>Compartilhe seu conhecimento sobre vinho</div>
                 </div>
@@ -1051,7 +1053,7 @@ export default function MeuPerfilPage() {
             ) : tab === "avaliacoes" ? (
               <div style={{ padding: "0 12px" }}>
                 {loadingWineReviews ? (
-                  <div style={{ textAlign: "center", padding: 40, color: MUTED }}>⏳ Carregando…</div>
+                  <div style={{ textAlign: "center", padding: 40, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />Carregando…</div>
                 ) : myWineReviews.length === 0 ? (
                   <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 40, textAlign: "center", marginTop: 10 }}>
                     <div style={{ fontSize: 36, marginBottom: 10 }}>🍷</div>
@@ -1100,7 +1102,7 @@ export default function MeuPerfilPage() {
                 {(position || company) && (
                   <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14 }}>
                     <div style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      <span style={{ fontSize: 15 }}>🏢</span>
+                      <span style={{ fontSize: 15 }}><Icon name="building" size={15} /></span>
                     </div>
                     <div>
                       {position && <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{position}</div>}
@@ -1155,7 +1157,7 @@ export default function MeuPerfilPage() {
               title="Alterar foto de capa"
               style={{ position: "absolute", bottom: 8, right: 12, zIndex: 1, backgroundColor: "rgba(0,0,0,0.4)", border: "1.5px solid rgba(255,255,255,0.6)", borderRadius: 16, padding: "5px 12px", display: "flex", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
             >
-              <span>📷</span> {uploadingCover ? "Enviando…" : "Alterar capa"}
+              <span><Icon name="camera" size={18} /></span> {uploadingCover ? "Enviando…" : "Alterar capa"}
             </button>
             <input ref={coverInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleCoverFileSelect} />
             {coverUploadError && (
@@ -1221,7 +1223,7 @@ export default function MeuPerfilPage() {
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {computedBadges.map(b => (
                     <div key={b.label} style={{ display: "flex", alignItems: "center", gap: 5, backgroundColor: b.isAdmin ? `${GOLD}18` : "#f2f3f5", border: `1px solid ${b.isAdmin ? GOLD + "40" : BORDER}`, borderRadius: 20, padding: "4px 10px" }}>
-                      <span style={{ fontSize: 14 }}>{b.icon}</span>
+                      <span style={{ fontSize: 14 }}><EmojiIcon emoji={b.icon} size={14} /></span>
                       <span style={{ fontSize: 12, fontWeight: 600, color: NAVY }}>{b.label}</span>
                     </div>
                   ))}
@@ -1258,7 +1260,7 @@ export default function MeuPerfilPage() {
             </div>
           ) : posts.length === 0 ? (
             <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>📝</div>
+              <div style={{ fontSize: 40, marginBottom: 12 }}><Icon name="pencil" size={40} /></div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhuma publicação ainda</h3>
               <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Compartilhe seu conhecimento sobre vinho com a comunidade</p>
             </div>
@@ -1268,7 +1270,7 @@ export default function MeuPerfilPage() {
         ) : tab === "avaliacoes" ? (
           <div>
             {loadingWineReviews ? (
-              <div style={{ textAlign: "center", padding: 48, color: MUTED }}>⏳ Carregando…</div>
+              <div style={{ textAlign: "center", padding: 48, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />Carregando…</div>
             ) : myWineReviews.length === 0 ? (
               <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
                 <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>
@@ -1320,7 +1322,7 @@ export default function MeuPerfilPage() {
                 <div style={{ fontSize: 13, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5 }}>Experiência</div>
                 <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                   <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <span style={{ fontSize: 16 }}>🏢</span>
+                    <span style={{ fontSize: 16 }}><Icon name="building" size={16} /></span>
                   </div>
                   <div>
                     {position && <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{position}</div>}

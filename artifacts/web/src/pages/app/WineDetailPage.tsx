@@ -13,6 +13,7 @@ import {
   WineReview,
   WineScore,
 } from "@/services/wineHub";
+import { Icon } from "@/components/ui/Icon";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -168,12 +169,12 @@ function ReviewForm({
       <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 16, marginTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div style={{ fontWeight: 700, color: NAVY, fontSize: 14 }}>
-            ✅ Sua avaliação — <span style={{ color: GOLD }}>{existing.nota}/100</span>
+            <Icon name="check" size={16} style={{ marginRight: 6 }} />Sua avaliação — <span style={{ color: GOLD }}>{existing.nota}/100</span>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => setEditing(true)}
               style={{ padding: "5px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${BORDER}`, background: WHITE, color: NAVY }}>
-              ✏️ Editar
+              <Icon name="pencil" size={16} style={{ marginRight: 6 }} />Editar
             </button>
             <button
               onClick={async () => {
@@ -321,7 +322,7 @@ export default function WineDetailPage() {
   if (loading) {
     return (
       <AppShell>
-        <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ Carregando…</div>
+        <div style={{ textAlign: "center", padding: 80, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />Carregando…</div>
       </AppShell>
     );
   }
@@ -383,10 +384,10 @@ export default function WineDetailPage() {
                   </span>
                 )}
                 {wine.denominacao && (
-                  <span style={{ fontSize: 12, color: MUTED, fontStyle: "italic" }}>📋 {wine.denominacao}</span>
+                  <span style={{ fontSize: 12, color: MUTED, fontStyle: "italic" }}><Icon name="clipboard" size={16} style={{ marginRight: 6 }} />{wine.denominacao}</span>
                 )}
                 {wine.uva && (
-                  <span style={{ fontSize: 12, color: MUTED }}>🍇 {wine.uva}</span>
+                  <span style={{ fontSize: 12, color: MUTED }}><Icon name="grape" size={16} style={{ marginRight: 6 }} />{wine.uva}</span>
                 )}
                 {wine.teor_alcoolico && (
                   <span style={{ fontSize: 12, color: MUTED }}>🍾 {wine.teor_alcoolico}</span>
@@ -450,7 +451,7 @@ export default function WineDetailPage() {
                     <span style={{ fontSize: 13, color: NAVY, fontWeight: 600 }}>{wine.nivel_doçura}</span></div>
                 )}
                 {wine.potencial_guarda && (
-                  <div><span style={{ fontSize: 11, color: MUTED }}>⏳ Potencial de guarda</span><br/>
+                  <div><span style={{ fontSize: 11, color: MUTED }}><Icon name="hourglass" size={16} style={{ marginRight: 6 }} />Potencial de guarda</span><br/>
                     <span style={{ fontSize: 13, color: NAVY, fontWeight: 600 }}>{wine.potencial_guarda}</span></div>
                 )}
                 {wine.temperatura_servico && (
@@ -468,7 +469,7 @@ export default function WineDetailPage() {
           {/* Importer row */}
           {wine.importador && (
             <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-              <span style={{ fontSize: 13, color: MUTED }}>🏢 Importado por <strong style={{ color: NAVY }}>{wine.importador}</strong></span>
+              <span style={{ fontSize: 13, color: MUTED }}><Icon name="building" size={16} style={{ marginRight: 6 }} />Importado por <strong style={{ color: NAVY }}>{wine.importador}</strong></span>
               {importerCompanyId && (
                 <button
                   onClick={() => setLocation(`/app/empresa/${importerCompanyId}`)}
@@ -489,14 +490,14 @@ export default function WineDetailPage() {
         {officialReviews.length > 0 && (
           <div style={{ margin: "20px 24px 0" }}>
             <h2 style={{ fontSize: 14, fontWeight: 800, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8, margin: "0 0 12px" }}>
-              🏅 Avaliações Oficiais
+              <Icon name="medal" size={16} style={{ marginRight: 6 }} />Avaliações Oficiais
             </h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {officialReviews.map((rev) => (
                 <div key={rev.id} style={{ background: WHITE, border: `1px solid ${GOLD}44`, borderRadius: 14, padding: 18 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
                     <div>
-                      <span style={{ fontWeight: 800, fontSize: 14, color: NAVY }}>🏅 {rev.source}</span>
+                      <span style={{ fontWeight: 800, fontSize: 14, color: NAVY }}><Icon name="medal" size={16} style={{ marginRight: 6 }} />{rev.source}</span>
                       {rev.tasting_date && (
                         <span style={{ fontSize: 11, color: MUTED, marginLeft: 8 }}>
                           {fmtDate(rev.tasting_date, { year: "numeric", month: "short" }, i18n.language)}
@@ -522,7 +523,7 @@ export default function WineDetailPage() {
         {/* ── Community Reviews ── */}
         <div style={{ margin: "24px 24px 0" }}>
           <h2 style={{ fontSize: 14, fontWeight: 800, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8, margin: "0 0 12px" }}>
-            👥 Avaliações da Comunidade
+            <Icon name="users" size={16} style={{ marginRight: 6 }} />Avaliações da Comunidade
             {communityReviews.length > 0 && (
               <span style={{ fontSize: 13, color: MUTED, fontWeight: 400, textTransform: "none", letterSpacing: 0, marginLeft: 6 }}>
                 ({communityReviews.length})
@@ -541,7 +542,7 @@ export default function WineDetailPage() {
           {session && !myReview && (
             <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14, textAlign: "center", marginBottom: 16 }}>
               <p style={{ margin: 0, fontSize: 13, color: MUTED }}>
-                Use o botão <strong style={{ color: NAVY }}>⭐ {t("wine_pg_rate_btn")} este vinho</strong> acima para registrar sua nota.
+                Use o botão <strong style={{ color: NAVY }}><Icon name="star" size={16} style={{ marginRight: 6 }} />{t("wine_pg_rate_btn")} este vinho</strong> acima para registrar sua nota.
               </p>
             </div>
           )}

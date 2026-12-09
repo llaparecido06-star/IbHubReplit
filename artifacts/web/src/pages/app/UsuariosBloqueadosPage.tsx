@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchBlockedUsers, unblockUser, BlockedUser } from "@/services/api";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -36,7 +37,7 @@ export default function UsuariosBloqueadosPage() {
   return (
     <AppShell>
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "24px 16px" }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 6 }}>🚫 {t("blocked_title")}</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 6 }}><Icon name="ban" size={16} style={{ marginRight: 6 }} />{t("blocked_title")}</h1>
         <p style={{ color: MUTED, fontSize: 14, marginBottom: 24 }}>
           {t("blocked_desc")}
         </p>
@@ -54,7 +55,7 @@ export default function UsuariosBloqueadosPage() {
             <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("blocked_loading")}</div>
           ) : blocked.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
-              <div style={{ fontSize: 40, marginBottom: 10 }}>✅</div>
+              <div style={{ fontSize: 40, marginBottom: 10 }}><Icon name="check" size={40} /></div>
               <p style={{ color: MUTED, fontWeight: 600 }}>{t("blocked_empty")}</p>
               <p style={{ color: MUTED, fontSize: 13 }}>{t("blocked_empty_sub")}</p>
             </div>

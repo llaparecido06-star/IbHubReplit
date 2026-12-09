@@ -1,6 +1,7 @@
 import React from "react";
 import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
+import { Icon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -38,7 +39,7 @@ export function PaywallPage({ featureName, description, requiredPlan }: PaywallP
           background: `${GOLD}15`,
           display: "flex", alignItems: "center", justifyContent: "center",
           fontSize: 36,
-        }}>🔒</div>
+        }}><Icon name="lock" size={36} /></div>
         <div style={{ fontSize: 22, fontWeight: 800, color: NAVY, textAlign: "center" }}>
           {t("paywall_title")}
         </div>

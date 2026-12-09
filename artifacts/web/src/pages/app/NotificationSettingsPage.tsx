@@ -9,6 +9,8 @@ import {
   savePrefs,
   type PrefKey,
 } from "@/utils/notificationPrefs";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiIcon } from "@/components/ui/Icon";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -92,7 +94,7 @@ export default function NotificationSettingsPage() {
             <div style={{
               width: 48, height: 48, borderRadius: 12, backgroundColor: `${GOLD}18`,
               display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 22,
-            }} aria-hidden>📱</div>
+            }} aria-hidden><Icon name="phone" size={22} /></div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{t("notif_settings_push_title")}</div>
               <div style={{ fontSize: 12, color: MUTED, marginTop: 4, lineHeight: 1.5 }}>
@@ -117,7 +119,7 @@ export default function NotificationSettingsPage() {
                   width: 36, height: 36, borderRadius: 10, backgroundColor: `${GOLD}18`,
                   display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 16,
                   color: GOLD, fontWeight: 800,
-                }} aria-hidden>{row.icon}</div>
+                }} aria-hidden><EmojiIcon emoji={row.icon} size={16} /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 600, color: NAVY }}>{label}</div>
                   <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>{t(row.subKey)}</div>
