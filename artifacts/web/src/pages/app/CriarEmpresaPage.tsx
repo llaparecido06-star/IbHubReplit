@@ -229,7 +229,7 @@ export default function CriarEmpresaPage() {
 
           {/* Name */}
           <Field label={t("criar_empresa_field_name")} required>
-            <input
+            <input aria-label={t("criar_empresa_name_placeholder")}
               value={form.name}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
               placeholder={t("criar_empresa_name_placeholder")}
@@ -248,7 +248,7 @@ export default function CriarEmpresaPage() {
                 position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)",
                 fontSize: 14, color: MUTED, pointerEvents: "none",
               }}>@</span>
-              <input
+              <input aria-label={t("criar_empresa_username_placeholder")}
                 value={form.username}
                 onChange={e => setForm(f => ({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "") }))}
                 placeholder={t("criar_empresa_username_placeholder")}
@@ -272,7 +272,7 @@ export default function CriarEmpresaPage() {
 
           {/* Location */}
           <Field label={t("criar_empresa_field_location")}>
-            <input
+            <input aria-label={t("criar_empresa_location_placeholder")}
               value={form.location}
               onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
               placeholder={t("criar_empresa_location_placeholder")}
@@ -283,7 +283,7 @@ export default function CriarEmpresaPage() {
 
           {/* Bio */}
           <Field label={t("criar_empresa_field_bio")} hint={t("criar_empresa_bio_hint")}>
-            <textarea
+            <textarea aria-label={t("criar_empresa_bio_placeholder")}
               value={form.bio}
               onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
               placeholder={t("criar_empresa_bio_placeholder")}
@@ -296,7 +296,7 @@ export default function CriarEmpresaPage() {
 
           {/* Website */}
           <Field label={t("criar_empresa_field_website")}>
-            <input
+            <input aria-label={t("criar_empresa_website_placeholder")}
               value={form.website}
               onChange={e => setForm(f => ({ ...f, website: e.target.value }))}
               placeholder={t("criar_empresa_website_placeholder")}

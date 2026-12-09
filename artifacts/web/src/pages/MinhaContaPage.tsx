@@ -271,13 +271,13 @@ export default function MinhaContaPage() {
           ].map(({ label, value, setter, placeholder }) => (
             <div key={label} style={{ marginBottom: 14 }}>
               <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 5 }}>{label}</label>
-              <input value={value} onChange={e => setter(e.target.value)} placeholder={placeholder} style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, outline: "none", fontFamily: "inherit" }} />
+              <input aria-label={placeholder} value={value} onChange={e => setter(e.target.value)} placeholder={placeholder} style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, outline: "none", fontFamily: "inherit" }} />
             </div>
           ))}
 
           <div style={{ marginBottom: 20 }}>
             <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 5 }}>{t("account_profile_bio_label")}</label>
-            <textarea value={bio} onChange={e => setBio(e.target.value)} placeholder={t("account_profile_bio_placeholder")} rows={4} style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, outline: "none", resize: "none", fontFamily: "inherit" }} />
+            <textarea aria-label={t("account_profile_bio_placeholder")} value={bio} onChange={e => setBio(e.target.value)} placeholder={t("account_profile_bio_placeholder")} rows={4} style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, outline: "none", resize: "none", fontFamily: "inherit" }} />
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

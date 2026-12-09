@@ -128,7 +128,7 @@ export default function AdminEmpresasFeed() {
 
         {/* Search */}
         <div style={{ marginBottom: 20 }}>
-          <input
+          <input aria-label={t("adm_search_company_placeholder")}
             value={search}
             onChange={e => handleSearch(e.target.value)}
             placeholder={t("adm_search_company_placeholder")}

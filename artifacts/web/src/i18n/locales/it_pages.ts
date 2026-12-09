@@ -2346,6 +2346,8 @@ export const itPages: Record<string, string> = {
   post_actions_react_destaque: "In evidenza!",
   post_actions_react_incrivel: "Incredibile!",
   post_actions_like: "Mi piace",
+  a11y_send: "Invia messaggio",
+  a11y_remove_attachment: "Rimuovi allegato",
   post_actions_comment: "Commenta",
   post_actions_share: "Condividi",
   post_actions_copy_link: "Copia link",

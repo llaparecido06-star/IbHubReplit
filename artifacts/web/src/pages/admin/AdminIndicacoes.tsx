@@ -205,7 +205,7 @@ function CodeEditor({ repId, currentCode, onSaved }: { repId: string; currentCod
   };
   if (editing) return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, flexWrap: "wrap" }} onClick={e => e.stopPropagation()}>
-      <input ref={ref} value={value} onChange={e => { setValue(e.target.value.toUpperCase()); setError(null); }} placeholder="Ex: JOAO2024" maxLength={20}
+      <input aria-label="Ex: JOAO2024" ref={ref} value={value} onChange={e => { setValue(e.target.value.toUpperCase()); setError(null); }} placeholder="Ex: JOAO2024" maxLength={20}
         style={{ padding: "5px 9px", border: `1px solid ${error ? "#fca5a5" : "#e8eaed"}`, borderRadius: 6, fontSize: 12, fontFamily: "monospace", outline: "none", width: 130, backgroundColor: error ? "#fef2f2" : "#fff" }}
         onKeyDown={e => { if (e.key === "Enter") void save(e); if (e.key === "Escape") setEditing(false); }} />
       <button onClick={e => { void save(e); }} disabled={saving} style={{ padding: "5px 10px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{saving ? "..." : "Salvar"}</button>
@@ -247,7 +247,7 @@ function CommissionEditor({ repId, currentOverride, tierPct, onSaved }: { repId:
   if (editing) return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 6 }} onClick={e => e.stopPropagation()}>
       <div style={{ display: "flex", alignItems: "center", border: `1px solid ${error ? "#fca5a5" : "#e8eaed"}`, borderRadius: 6, overflow: "hidden", backgroundColor: error ? "#fef2f2" : "#fff" }}>
-        <input ref={ref} type="number" min={0} max={100} step={0.5} value={value} onChange={e => { setValue(e.target.value); setError(null); }} placeholder={String(tierPct)}
+        <input aria-label={String(tierPct)} ref={ref} type="number" min={0} max={100} step={0.5} value={value} onChange={e => { setValue(e.target.value); setError(null); }} placeholder={String(tierPct)}
           style={{ padding: "5px 6px", border: "none", fontSize: 13, fontWeight: 700, outline: "none", width: 60, backgroundColor: "transparent" }}
           onKeyDown={e => { if (e.key === "Enter") void save(e); if (e.key === "Escape") setEditing(false); }} />
         <span style={{ padding: "5px 8px 5px 0", fontSize: 13, fontWeight: 700, color: "#555" }}>%</span>
@@ -344,7 +344,7 @@ function AddRepresentanteModal({ open, onClose, existingIds, onAdded }: {
           <div style={{ display: "flex", gap: 8 }}>
             <div style={{ position: "relative", flex: 1 }}>
               <span style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "#aaa", fontSize: 15 }}>🔍</span>
-              <input ref={inputRef} value={query} onChange={e => { setQuery(e.target.value); setSelected(null); }} onKeyDown={e => { if (e.key === "Enter") void search(); }}
+              <input aria-label="Nome ou @username..." ref={inputRef} value={query} onChange={e => { setQuery(e.target.value); setSelected(null); }} onKeyDown={e => { if (e.key === "Enter") void search(); }}
                 placeholder="Nome ou @username..."
                 style={{ width: "100%", padding: "10px 12px 10px 34px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
             </div>
@@ -454,7 +454,7 @@ function AddTerritoryModal({ open, onClose, onAdded, takenCodes }: {
         <div style={{ marginBottom: 16 }}>
           <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>Parceiro (usuário existente)</label>
           <div style={{ display: "flex", gap: 8 }}>
-            <input value={partnerSearch} onChange={e => setPartnerSearch(e.target.value)} placeholder="Buscar por nome ou @username..."
+            <input aria-label="Buscar por nome ou @username..." value={partnerSearch} onChange={e => setPartnerSearch(e.target.value)} placeholder="Buscar por nome ou @username..."
               style={{ flex: 1, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none" }}
               onKeyDown={e => { if (e.key === "Enter") void searchPartners(); }} />
             <button onClick={() => { void searchPartners(); }} disabled={searching || partnerSearch.trim().length < 2} style={{ padding: "9px 16px", backgroundColor: NAVY, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: partnerSearch.trim().length < 2 ? 0.5 : 1 }}>{searching ? "..." : "Buscar"}</button>
@@ -501,7 +501,7 @@ function AddTerritoryModal({ open, onClose, onAdded, takenCodes }: {
         </div>
         <div style={{ marginBottom: 20 }}>
           <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>Observações <span style={{ color: "#aaa", fontWeight: 400 }}>(opcional)</span></label>
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Ex: Acordo assinado em jan/2025..."
+          <textarea aria-label="Ex: Acordo assinado em jan/2025..." value={notes} onChange={e => setNotes(e.target.value)} placeholder="Ex: Acordo assinado em jan/2025..."
             style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", resize: "vertical", minHeight: 60, boxSizing: "border-box", fontFamily: "inherit" }} />
         </div>
         {error && <div style={{ padding: "8px 12px", backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 8, fontSize: 12, color: "#dc2626", marginBottom: 12 }}>{error}</div>}
@@ -545,7 +545,7 @@ function TerritoryCommissionEditor({ territoryId, currentPct, tierPct, onSaved }
   if (editing) return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }} onClick={e => e.stopPropagation()}>
       <div style={{ display: "flex", alignItems: "center", border: `1px solid ${error ? "#fca5a5" : "#e8eaed"}`, borderRadius: 6, overflow: "hidden", backgroundColor: error ? "#fef2f2" : "#fff" }}>
-        <input ref={ref} type="number" min={0} max={100} step={0.5} value={value} onChange={e => { setValue(e.target.value); setError(null); }} placeholder={String(tierPct)}
+        <input aria-label={String(tierPct)} ref={ref} type="number" min={0} max={100} step={0.5} value={value} onChange={e => { setValue(e.target.value); setError(null); }} placeholder={String(tierPct)}
           style={{ padding: "5px 6px", border: "none", fontSize: 13, fontWeight: 700, outline: "none", width: 60, backgroundColor: "transparent" }}
           onKeyDown={e => { if (e.key === "Enter") void save(e); if (e.key === "Escape") setEditing(false); }} />
         <span style={{ padding: "5px 8px 5px 0", fontSize: 13, fontWeight: 700, color: "#555" }}>%</span>
@@ -982,7 +982,7 @@ function RepresentantesTab() {
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 200, position: "relative" }}>
           <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por nome, email ou código..."
+          <input aria-label="Buscar por nome, email ou código..." value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por nome, email ou código..."
             style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
         </div>
         {(["all","paid","free"] as const).map(v => (
@@ -1300,7 +1300,7 @@ function CruzamentoTab() {
       <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ position: "relative" }}>
           <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar usuário..."
+          <input aria-label="Buscar usuário..." value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar usuário..."
             style={{ padding: "8px 10px 8px 32px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 12, outline: "none", width: 180 }} />
         </div>
         {sel("country", setFilterCountry, filterCountry)}
@@ -1537,7 +1537,7 @@ function PainelRepresentanteTab() {
           Busque um usuário para conceder/revogar o papel de representante ou embaixador, ou para visualizar o painel dele.
         </div>
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-          <input
+          <input aria-label="Nome, @username ou e-mail..."
             value={searchQ}
             onChange={e => setSearchQ(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") void searchUsers(); }}

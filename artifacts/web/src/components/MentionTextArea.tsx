@@ -165,7 +165,7 @@ export function MentionTextArea({
         </div>
       )}
 
-      <textarea
+      <textarea aria-label={placeholder}
         ref={ref}
         className="mention-textarea"
         value={value}

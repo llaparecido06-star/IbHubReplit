@@ -944,7 +944,7 @@ export default function MensagensPage() {
               <div style={{ fontSize: 12, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachFile.name}</div>
               <div style={{ fontSize: 11, color: MUTED }}>{(attachFile.size / 1024).toFixed(0)} KB</div>
             </div>
-            <button onClick={clearAttach} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, display: "flex" }}>
+            <button onClick={clearAttach} aria-label={t("a11y_remove_attachment")} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, display: "flex" }}>
               <XIcon size={14} />
             </button>
           </div>
@@ -964,7 +964,7 @@ export default function MensagensPage() {
         </button>
 
         {/* Text input */}
-        <input
+        <input aria-label="Mensagem…"
           value={newMsg}
           onChange={e => { setNewMsg(e.target.value); broadcastTyping(); }}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
@@ -975,7 +975,7 @@ export default function MensagensPage() {
         {/* Send button */}
         {canSend && (
           <button
-            onClick={handleSend}
+            onClick={handleSend} aria-label={t("a11y_send")}
             disabled={!canSend}
             style={{ flexShrink: 0, width: 46, height: 46, border: "none", borderRadius: 23, backgroundColor: GOLD, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", outline: "none" }}
           >
@@ -1094,7 +1094,7 @@ export default function MensagensPage() {
           <div style={{ backgroundColor: WHITE, padding: "10px 16px 10px", marginBottom: 6 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, backgroundColor: "#f2f3f5", borderRadius: 20, padding: "9px 14px" }}>
               <span style={{ fontSize: 14, color: MUTED, lineHeight: 1 }}><Icon name="search" size={14} /></span>
-              <input
+              <input aria-label="Buscar conversas ou pessoas..."
                 ref={searchInputRef}
                 value={search}
                 onChange={e => handleSearchChange(e.target.value)}
@@ -1275,7 +1275,7 @@ export default function MensagensPage() {
           <div style={{ width: 300, flexShrink: 0, borderRight: `1px solid ${BORDER}`, display: "flex", flexDirection: "column" }}>
             <div style={{ padding: "14px 14px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", gap: 8 }}>
-                <input
+                <input aria-label="Buscar conversas ou pessoas..."
                   ref={searchInputRef}
                   value={search}
                   onChange={e => handleSearchChange(e.target.value)}
@@ -1488,7 +1488,7 @@ export default function MensagensPage() {
               <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>Encaminhar para…</div>
               <button onClick={() => { setShowForwardPicker(false); setForwardMsg(null); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, lineHeight: 1, padding: 4, color: MUTED }}>✕</button>
             </div>
-            <input
+            <input aria-label="Buscar conversa…"
               value={forwardSearch}
               onChange={e => setForwardSearch(e.target.value)}
               placeholder="Buscar conversa…"

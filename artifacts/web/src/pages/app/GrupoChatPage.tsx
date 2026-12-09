@@ -694,7 +694,7 @@ export default function GrupoChatPage() {
                   <div style={{ fontSize: 12, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachFile.name}</div>
                   <div style={{ fontSize: 11, color: MUTED }}>{(attachFile.size / 1024).toFixed(0)} KB · {formatFileSize(MAX_CHAT_FILE_SIZE)} máx.</div>
                 </div>
-                <button onClick={clearGroupAttach} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, display: "flex", flexShrink: 0 }}>
+                <button onClick={clearGroupAttach} aria-label={t("a11y_remove_attachment")} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, display: "flex", flexShrink: 0 }}>
                   <XIcon size={14} />
                 </button>
               </div>
@@ -712,7 +712,7 @@ export default function GrupoChatPage() {
             </button>
 
             {!isRecording && (
-              <textarea
+              <textarea aria-label={t("grupo_chat_placeholder")}
                 value={input}
                 onChange={e => { setInput(e.target.value); broadcastGroupTyping(); }}
                 onKeyDown={handleKey}
@@ -733,7 +733,7 @@ export default function GrupoChatPage() {
 
             {!isRecording && (input.trim() || attachFile) && (
               <button
-                onClick={handleSend}
+                onClick={handleSend} aria-label={t("a11y_send")}
                 disabled={(!input.trim() && !attachFile) || sending || uploading}
                 style={{ width: 42, height: 42, borderRadius: 21, background: GOLD, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: NAVY, flexShrink: 0, boxShadow: "0 2px 8px rgba(201,168,76,0.35)" }}
               >

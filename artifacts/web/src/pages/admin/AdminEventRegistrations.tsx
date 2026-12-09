@@ -259,7 +259,7 @@ export default function AdminEventRegistrations() {
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
             <div className="relative w-full md:max-w-md">
               <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <input aria-label="Buscar por nome, email, empresa, WhatsApp..."
                 type="text"
                 placeholder="Buscar por nome, email, empresa, WhatsApp..."
                 value={searchDraft}

@@ -111,11 +111,11 @@ export default function MeusEventosPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div>
                 <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_title")}</label>
-                <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder={t("meus_eventos_title_placeholder")} style={inputStyle} />
+                <input aria-label={t("meus_eventos_title_placeholder")} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder={t("meus_eventos_title_placeholder")} style={inputStyle} />
               </div>
               <div>
                 <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_description")}</label>
-                <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder={t("meus_eventos_description_placeholder")} rows={3} style={{ ...inputStyle, resize: "vertical" }} />
+                <textarea aria-label={t("meus_eventos_description_placeholder")} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder={t("meus_eventos_description_placeholder")} rows={3} style={{ ...inputStyle, resize: "vertical" }} />
               </div>
               <div style={{ display: "flex", gap: 14 }}>
                 <div style={{ flex: 1 }}>
@@ -130,7 +130,7 @@ export default function MeusEventosPage() {
               <div style={{ display: "flex", gap: 14 }}>
                 <div style={{ flex: 2 }}>
                   <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_location")}</label>
-                  <input value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder={t("meus_eventos_location_placeholder")} style={inputStyle} />
+                  <input aria-label={t("meus_eventos_location_placeholder")} value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder={t("meus_eventos_location_placeholder")} style={inputStyle} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_format")}</label>
@@ -150,7 +150,7 @@ export default function MeusEventosPage() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_max")}</label>
-                  <input type="number" min="1" value={form.max_attendees} onChange={e => setForm(f => ({ ...f, max_attendees: e.target.value }))} placeholder={t("meus_eventos_max_placeholder")} style={inputStyle} />
+                  <input aria-label={t("meus_eventos_max_placeholder")} type="number" min="1" value={form.max_attendees} onChange={e => setForm(f => ({ ...f, max_attendees: e.target.value }))} placeholder={t("meus_eventos_max_placeholder")} style={inputStyle} />
                 </div>
               </div>
               {formError && <p style={{ color: "#dc3545", fontSize: 13, fontWeight: 600 }}>{formError}</p>}

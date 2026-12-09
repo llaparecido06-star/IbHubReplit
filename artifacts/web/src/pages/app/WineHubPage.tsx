@@ -190,6 +190,7 @@ function FilterSelect({
 }: { label: string; value: string; options?: string[]; onChange: (v: string) => void }) {
   return (
     <select
+      aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       style={{
@@ -320,7 +321,7 @@ export default function WineHubPage() {
 
           {/* Search */}
           <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
-            <input
+            <input aria-label={t("wine_pg_hub_search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("wine_pg_hub_search")}
@@ -340,7 +341,7 @@ export default function WineHubPage() {
             <FilterSelect label={t("wine_pg_filter_importer")} value={importador} options={facets.importadores} onChange={setImportador} />
             <FilterSelect label={t("wine_pg_filter_source")} value={source} options={facets.sources} onChange={setSource} />
             {/* Price range */}
-            <input
+            <input aria-label={t("wine_pg_price_min")}
               value={precoMin}
               onChange={(e) => setPrecoMin(e.target.value)}
               placeholder={t("wine_pg_price_min")}
@@ -351,7 +352,7 @@ export default function WineHubPage() {
                 color: precoMin ? WHITE : NAVY, outline: "none", width: 72,
               }}
             />
-            <input
+            <input aria-label={t("wine_pg_price_max")}
               value={precoMax}
               onChange={(e) => setPrecoMax(e.target.value)}
               placeholder={t("wine_pg_price_max")}

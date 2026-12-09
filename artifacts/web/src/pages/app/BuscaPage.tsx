@@ -660,7 +660,7 @@ export default function BuscaPage() {
               <span style={{ color: MUTED, display: "flex" }}>
                 <svg width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
               </span>
-              <input
+              <input aria-label={t("search_pg_input_placeholder")}
                 ref={inputRef}
                 value={query}
                 onChange={e => handleChange(e.target.value)}

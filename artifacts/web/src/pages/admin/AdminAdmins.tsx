@@ -525,7 +525,7 @@ export default function AdminAdmins() {
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>{t("adm_add_admin")}</div>
             <div style={{ position: "relative", marginBottom: 16 }}>
-              <input
+              <input aria-label={t("adm_search_user_placeholder")}
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder={t("adm_search_user_placeholder")}
@@ -627,7 +627,7 @@ export default function AdminAdmins() {
                     </div>
 
                     <div style={{ position: "relative" }}>
-                      <input
+                      <input aria-label="Buscar e adicionar usuário..."
                         value={roleSearchQueries[role.id] || ""}
                         onChange={(e) => handleRoleSearchChange(role.id, e.target.value)}
                         placeholder="Buscar e adicionar usuário..."
@@ -692,7 +692,7 @@ export default function AdminAdmins() {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("adm_campaign_name_label")}</label>
-                <input
+                <input aria-label={t("adm_campaign_name_placeholder")}
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   placeholder={t("adm_campaign_name_placeholder")}
@@ -701,7 +701,7 @@ export default function AdminAdmins() {
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("adm_custom_code_label")}</label>
-                <input
+                <input aria-label={t("adm_custom_code_placeholder")}
                   value={newCode}
                   onChange={(e) => setNewCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
                   placeholder={t("adm_custom_code_placeholder")}
@@ -711,7 +711,7 @@ export default function AdminAdmins() {
             </div>
             <div style={{ marginBottom: 12 }}>
               <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("adm_description_label")}</label>
-              <input
+              <input aria-label={t("adm_description_placeholder")}
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder={t("adm_description_placeholder")}
@@ -797,7 +797,7 @@ export default function AdminAdmins() {
 
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#8a93a2", marginBottom: 6 }}>NOME DA FUNÇÃO</label>
-              <input
+              <input aria-label="Ex: Equipe Financeira"
                 value={roleFormName}
                 onChange={e => setRoleFormName(e.target.value)}
                 placeholder="Ex: Equipe Financeira"
@@ -807,7 +807,7 @@ export default function AdminAdmins() {
 
             <div style={{ marginBottom: 20 }}>
               <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#8a93a2", marginBottom: 6 }}>DESCRIÇÃO (OPCIONAL)</label>
-              <input
+              <input aria-label="Ex: Acesso apenas às ferramentas de receita"
                 value={roleFormDesc}
                 onChange={e => setRoleFormDesc(e.target.value)}
                 placeholder="Ex: Acesso apenas às ferramentas de receita"
@@ -983,7 +983,7 @@ export default function AdminAdmins() {
             <div style={{ padding: "24px", overflowY: "auto" }}>
               <div style={{ marginBottom: 16 }}>
                 <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Nome da Função</label>
-                <input
+                <input aria-label="Ex: Equipe Financeira"
                   value={roleFormName}
                   onChange={e => setRoleFormName(e.target.value)}
                   placeholder="Ex: Equipe Financeira"
@@ -993,7 +993,7 @@ export default function AdminAdmins() {
 
               <div style={{ marginBottom: 24 }}>
                 <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Descrição (Opcional)</label>
-                <input
+                <input aria-label="Ex: Acesso restrito a relatórios e painel financeiro"
                   value={roleFormDesc}
                   onChange={e => setRoleFormDesc(e.target.value)}
                   placeholder="Ex: Acesso restrito a relatórios e painel financeiro"

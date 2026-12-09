@@ -2072,7 +2072,7 @@ function MercadoIAPageInner() {
               </button>
             </div>
             <div style={{ display: "flex", gap: 10, alignItems: "flex-end", padding: isMobile ? 6 : 0, backgroundColor: isMobile ? BG : "transparent", borderRadius: isMobile ? 24 : 0 }}>
-              <textarea
+              <textarea aria-label={isBlocked ? "Selecione uma carteira válida" : "Pergunte sobre market share, preços médios, rankings…"}
                 value={question}
                 onChange={e => setQuestion(e.target.value)}
                 placeholder={isBlocked ? "Selecione uma carteira válida" : "Pergunte sobre market share, preços médios, rankings…"}

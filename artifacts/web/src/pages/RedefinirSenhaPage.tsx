@@ -97,7 +97,7 @@ export default function RedefinirSenhaPage() {
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
                   <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>{t("new_password")}</label>
-                  <input
+                  <input aria-label={t("password_min")}
                     type="password"
                     autoComplete="new-password"
                     value={password}
@@ -130,7 +130,7 @@ export default function RedefinirSenhaPage() {
                 </div>
                 <div>
                   <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>{t("confirm_password")}</label>
-                  <input
+                  <input aria-label={t("password_repeat")}
                     type="password"
                     autoComplete="new-password"
                     value={confirm}

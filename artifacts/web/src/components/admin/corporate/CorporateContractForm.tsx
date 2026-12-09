@@ -111,7 +111,7 @@ export function CorporateContractForm({ initial, mode, baseVersion, currentVersi
           <select {...inp("billing_interval")}><option value="month">Mensal</option><option value="year">Anual</option></select>
         </Field>
         <Field id="cc-unit_price" label={`Preço por licença / ${intervalLabel(f.billing_interval)} (R$)`} error={errors.unit_price} hint="Valor negociado por licença em cada período de cobrança, sem multiplicação automática.">
-          <input {...inp("unit_price")} inputMode="decimal" placeholder="0,00" />
+          <input aria-label="0,00" {...inp("unit_price")} inputMode="decimal" placeholder="0,00" />
         </Field>
         <Field id="cc-discount" label="Desconto (%)" error={errors.discount} hint="Ex.: 10,25 equivale a 1025 pontos-base.">
           <input {...inp("discount")} inputMode="decimal" />

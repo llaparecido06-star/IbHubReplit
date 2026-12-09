@@ -450,7 +450,7 @@ function ProductForm({
             <label style={{ fontSize: 12, fontWeight: 700, color: MUTED, marginBottom: 6, display: "block" }}>
               Nome <span style={{ color: "#a82a2a" }}>*</span>
             </label>
-            <input
+            <input aria-label="Ex: Vinho Cabernet Reserva"
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder="Ex: Vinho Cabernet Reserva"
@@ -471,7 +471,7 @@ function ProductForm({
 
           <div>
             <label style={{ fontSize: 12, fontWeight: 700, color: MUTED, marginBottom: 6, display: "block" }}>Preço (opcional)</label>
-            <input
+            <input aria-label="Ex: R$ 89,90"
               value={price}
               onChange={e => setPrice(e.target.value)}
               placeholder="Ex: R$ 89,90"
@@ -481,7 +481,7 @@ function ProductForm({
 
           <div>
             <label style={{ fontSize: 12, fontWeight: 700, color: MUTED, marginBottom: 6, display: "block" }}>Descrição (opcional)</label>
-            <textarea
+            <textarea aria-label="Conte sobre este item, harmonizações, tipo de uva..."
               value={description}
               onChange={e => setDescription(e.target.value)}
               rows={4}

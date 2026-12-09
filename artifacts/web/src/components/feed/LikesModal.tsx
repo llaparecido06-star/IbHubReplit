@@ -105,6 +105,7 @@ export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
           </div>
           <button
             onClick={onClose}
+            aria-label={t("close")}
             style={{ background: "none", border: "none", cursor: "pointer", padding: 4, display: "flex", color: MUTED }}
           >
             <X size={22} />

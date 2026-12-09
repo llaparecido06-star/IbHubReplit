@@ -212,53 +212,53 @@ export function AddWineModal({ editingWine = null, onClose, onSaved }: Props) {
         <div style={{ padding: "24px 28px 40px", display: "flex", flexDirection: "column", gap: 12 }}>
           <small style={{ color: GOLD, fontSize: 11 }}>{t("add_wine_required_fields")}</small>
 
-          <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+          <input aria-label={t("add_wine_ph_name")} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             placeholder={t("add_wine_ph_name")} style={reqInputStyle} />
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <input value={form.grape} onChange={(e) => setForm((f) => ({ ...f, grape: e.target.value }))}
+            <input aria-label={t("add_wine_ph_grape")} value={form.grape} onChange={(e) => setForm((f) => ({ ...f, grape: e.target.value }))}
               placeholder={t("add_wine_ph_grape")} style={reqInputStyle} />
-            <input value={form.vintage} onChange={(e) => setForm((f) => ({ ...f, vintage: e.target.value }))}
+            <input aria-label={t("add_wine_ph_vintage")} value={form.vintage} onChange={(e) => setForm((f) => ({ ...f, vintage: e.target.value }))}
               placeholder={t("add_wine_ph_vintage")} style={reqInputStyle} />
           </div>
 
-          <input value={form.ean} onChange={(e) => setForm((f) => ({ ...f, ean: e.target.value }))}
+          <input aria-label={t("add_wine_ph_ean")} value={form.ean} onChange={(e) => setForm((f) => ({ ...f, ean: e.target.value }))}
             placeholder={t("add_wine_ph_ean")} style={reqInputStyle} />
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <input value={form.producer} onChange={(e) => setForm((f) => ({ ...f, producer: e.target.value }))}
+            <input aria-label={t("add_wine_ph_producer")} value={form.producer} onChange={(e) => setForm((f) => ({ ...f, producer: e.target.value }))}
               placeholder={t("add_wine_ph_producer")} style={inputStyle} />
-            <input value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
+            <input aria-label={t("add_wine_ph_country")} value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
               placeholder={t("add_wine_ph_country")} style={inputStyle} />
           </div>
 
-          <input value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
+          <input aria-label={t("add_wine_ph_region")} value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
             placeholder={t("add_wine_ph_region")} style={inputStyle} />
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <input value={form.qty} onChange={(e) => setForm((f) => ({ ...f, qty: e.target.value }))}
+            <input aria-label={t("add_wine_ph_qty")} value={form.qty} onChange={(e) => setForm((f) => ({ ...f, qty: e.target.value }))}
               placeholder={t("add_wine_ph_qty")} type="number" style={inputStyle} />
-            <input value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+            <input aria-label={t("add_wine_ph_price")} value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
               placeholder={t("add_wine_ph_price")} style={inputStyle} />
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div>
               <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>{t("add_wine_label_buy_date")}</label>
-              <input value={form.buy_date} onChange={(e) => setForm((f) => ({ ...f, buy_date: e.target.value }))}
+              <input aria-label={t("add_wine_ph_date")} value={form.buy_date} onChange={(e) => setForm((f) => ({ ...f, buy_date: e.target.value }))}
                 placeholder={t("add_wine_ph_date")} style={inputStyle} />
             </div>
             <div>
               <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>{t("add_wine_label_drink_by")}</label>
-              <input value={form.drink_by} onChange={(e) => setForm((f) => ({ ...f, drink_by: e.target.value }))}
+              <input aria-label={t("add_wine_ph_date")} value={form.drink_by} onChange={(e) => setForm((f) => ({ ...f, drink_by: e.target.value }))}
                 placeholder={t("add_wine_ph_date")} style={inputStyle} />
             </div>
           </div>
 
-          <input value={form.storage} onChange={(e) => setForm((f) => ({ ...f, storage: e.target.value }))}
+          <input aria-label={t("add_wine_ph_storage")} value={form.storage} onChange={(e) => setForm((f) => ({ ...f, storage: e.target.value }))}
             placeholder={t("add_wine_ph_storage")} style={inputStyle} />
 
-          <textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+          <textarea aria-label={t("add_wine_ph_notes")} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
             placeholder={t("add_wine_ph_notes")} rows={3}
             style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
 
@@ -268,13 +268,13 @@ export function AddWineModal({ editingWine = null, onClose, onSaved }: Props) {
               {t("add_wine_label_sensorial")}
             </label>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <input value={form.aroma} onChange={(e) => setForm((f) => ({ ...f, aroma: e.target.value }))}
+              <input aria-label={t("add_wine_ph_aroma")} value={form.aroma} onChange={(e) => setForm((f) => ({ ...f, aroma: e.target.value }))}
                 placeholder={t("add_wine_ph_aroma")} style={inputStyle} />
-              <input value={form.sabor} onChange={(e) => setForm((f) => ({ ...f, sabor: e.target.value }))}
+              <input aria-label={t("add_wine_ph_sabor")} value={form.sabor} onChange={(e) => setForm((f) => ({ ...f, sabor: e.target.value }))}
                 placeholder={t("add_wine_ph_sabor")} style={inputStyle} />
-              <input value={form.harmonizacao} onChange={(e) => setForm((f) => ({ ...f, harmonizacao: e.target.value }))}
+              <input aria-label={t("add_wine_ph_harmonizacao")} value={form.harmonizacao} onChange={(e) => setForm((f) => ({ ...f, harmonizacao: e.target.value }))}
                 placeholder={t("add_wine_ph_harmonizacao")} style={inputStyle} />
-              <input value={form.score_100}
+              <input aria-label={t("add_wine_ph_score")} value={form.score_100}
                 onChange={(e) => {
                   const v = e.target.value.replace(/\D/g, "").slice(0, 3);
                   setForm((f) => ({ ...f, score_100: v }));

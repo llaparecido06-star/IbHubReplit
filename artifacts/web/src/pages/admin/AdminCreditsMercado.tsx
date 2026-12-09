@@ -319,7 +319,7 @@ function AdjustModal({ user, onClose, onSaved }: { user: IaCreditUser; onClose: 
         <p style={{ margin: "0 0 16px", fontSize: 13, color: MUTED }}>
           {user.full_name ?? user.username ?? user.user_id} — saldo atual: <b style={{ color: NAVY }}>{user.credits_remaining}</b>
         </p>
-        <input
+        <input aria-label="Ex: 10 ou -5"
           type="number"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -452,7 +452,7 @@ function UsersTab() {
             <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Créditos por usuário</h3>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
-            <input
+            <input aria-label="Buscar usuário..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar usuário..."
@@ -681,11 +681,11 @@ function PackageModal({ pkg, onClose, onSaved }: { pkg: IaCreditPackage | null; 
     <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(13,27,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }} onClick={onClose}>
       <div style={{ backgroundColor: "#fff", borderRadius: 16, padding: 24, width: 420, maxWidth: "92vw", maxHeight: "88vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <h3 style={{ margin: "0 0 16px", fontSize: 17, fontWeight: 800, color: NAVY }}>{isNew ? "Novo pacote" : `Editar — ${pkg!.label}`}</h3>
-        {isNew && field("Código (ID)", <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="ex: ia_500" style={inputStyle} />)}
-        {field("Nome", <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="ex: 500 Créditos IA" style={inputStyle} />)}
+        {isNew && field("Código (ID)", <input aria-label="ex: ia_500" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ex: ia_500" style={inputStyle} />)}
+        {field("Nome", <input aria-label="ex: 500 Créditos IA" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="ex: 500 Créditos IA" style={inputStyle} />)}
         {field("Créditos IA", <input type="number" value={credits} onChange={(e) => setCredits(e.target.value)} style={inputStyle} />)}
-        {field("Preço (R$)", <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ex: 100,00" style={inputStyle} />)}
-        {field("Stripe Price ID", <input value={stripeId} onChange={(e) => setStripeId(e.target.value)} placeholder="price_..." style={{ ...inputStyle, fontFamily: "monospace", fontSize: 12 }} />)}
+        {field("Preço (R$)", <input aria-label="ex: 100,00" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ex: 100,00" style={inputStyle} />)}
+        {field("Stripe Price ID", <input aria-label="price_..." value={stripeId} onChange={(e) => setStripeId(e.target.value)} placeholder="price_..." style={{ ...inputStyle, fontFamily: "monospace", fontSize: 12 }} />)}
         {!isNew && (
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: NAVY, cursor: "pointer", marginBottom: 4 }}>
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />

@@ -212,7 +212,7 @@ function ReviewForm({
       {/* Nota */}
       <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14 }}>
         <label style={{ fontSize: 13, color: MUTED, fontWeight: 600, whiteSpace: "nowrap" }}>Nota (0–100)</label>
-        <input type="number" min={0} max={100} value={nota}
+        <input aria-label="0–100" type="number" min={0} max={100} value={nota}
           onChange={(e) => setNota(e.target.value)}
           style={{ width: 72, padding: "7px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 15, fontWeight: 800, fontFamily: "inherit", color: NAVY, outline: "none", background: WHITE, textAlign: "center" }}
           placeholder="0–100" />
@@ -253,7 +253,7 @@ function ReviewForm({
       </div>
 
       {/* Resenha */}
-      <textarea value={resenha} onChange={(e) => setResenha(e.target.value)}
+      <textarea aria-label="Notas de degustação — aromas, paladar, retrogusto…" value={resenha} onChange={(e) => setResenha(e.target.value)}
         placeholder="Notas de degustação — aromas, paladar, retrogusto…"
         rows={3}
         style={{ width: "100%", padding: "10px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, fontFamily: "inherit", color: NAVY, outline: "none", background: WHITE, resize: "vertical", boxSizing: "border-box" }} />

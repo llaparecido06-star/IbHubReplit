@@ -102,7 +102,7 @@ export default function WineRankingPage() {
 
           {/* Filters */}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
-            <input
+            <input aria-label={t("wine_ranking_search_placeholder")}
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={t("wine_ranking_search_placeholder")}

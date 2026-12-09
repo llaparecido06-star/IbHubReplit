@@ -100,7 +100,7 @@ export default function AdminArticlesAccessPage() {
 
         {/* Search */}
         <div style={{ marginBottom: 20 }}>
-          <input
+          <input aria-label={tab === "empresas" ? t("adm_search_company_placeholder") : t("adm_search_user_by_name")}
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
             placeholder={tab === "empresas" ? t("adm_search_company_placeholder") : t("adm_search_user_by_name")}

@@ -382,7 +382,7 @@ function ComposerRow({ row, draft, full, onToggle, onPatch }: { row: BatchRow; d
                   </select>
                 )}
               </div>
-              <textarea value={draft.note} onChange={(e) => onPatch({ note: e.target.value })} rows={2} placeholder="Nota de revisão (o que foi conferido e por quê)" className="w-full border border-slate-300 rounded px-2 py-1" />
+              <textarea aria-label="Nota de revisão (o que foi conferido e por quê)" value={draft.note} onChange={(e) => onPatch({ note: e.target.value })} rows={2} placeholder="Nota de revisão (o que foi conferido e por quê)" className="w-full border border-slate-300 rounded px-2 py-1" />
               <div className="flex flex-wrap gap-4">
                 {needsCountryAck(row) && <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.countryReviewed} onChange={(e) => onPatch({ countryReviewed: e.target.checked })} /> País {row.country ?? "desconhecido"} revisado</label>}
                 {needsFiscalAck(row) && <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.fiscalPendingAccepted} onChange={(e) => onPatch({ fiscalPendingAccepted: e.target.checked })} /> Aceito registrar pendente de dados fiscais, sem nota</label>}
@@ -494,7 +494,7 @@ function BatchCard({ batch: b, open, onToggle, canManage, userId, onChanged }: {
               </ul>
               <label className="flex items-start gap-2"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5" /> Conferi os {b.items.length} itens, valores e notas acima.</label>
               <div className="flex flex-wrap items-center gap-2">
-                <input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Digite IMPORTAR LOTE" className="border border-slate-300 rounded px-2 py-1.5 font-mono" data-testid="input-batch-confirm" />
+                <input aria-label="Digite IMPORTAR LOTE" value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Digite IMPORTAR LOTE" className="border border-slate-300 rounded px-2 py-1.5 font-mono" data-testid="input-batch-confirm" />
                 <button disabled={busy || !ack || phrase !== "IMPORTAR LOTE"} onClick={() => void approve()} className="bg-[#0d1b2a] text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 disabled:opacity-40" data-testid="button-batch-approve">
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Stamp className="w-4 h-4" />} Aprovar importação
                 </button>
@@ -512,7 +512,7 @@ function BatchCard({ batch: b, open, onToggle, canManage, userId, onChanged }: {
               <p className="text-slate-700">A recuperação continua a partir dos pontos registrados, sem repetir etapas concluídas. Nunca é feita automaticamente.</p>
               {rec && <p className="text-amber-800">Há uma recuperação sem confirmação; o reenvio usa a mesma solicitação.</p>}
               <div className="flex flex-wrap items-center gap-2">
-                <input value={recPhrase} onChange={(e) => setRecPhrase(e.target.value)} placeholder="Digite RECUPERAR LOTE" className="border border-slate-300 rounded px-2 py-1.5 font-mono" />
+                <input aria-label="Digite RECUPERAR LOTE" value={recPhrase} onChange={(e) => setRecPhrase(e.target.value)} placeholder="Digite RECUPERAR LOTE" className="border border-slate-300 rounded px-2 py-1.5 font-mono" />
                 <button disabled={busy || recPhrase !== "RECUPERAR LOTE"} onClick={() => void recover()} className="bg-rose-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 disabled:opacity-40" data-testid="button-batch-recover">
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />} {rec ? "Reenviar recuperação" : "Recuperar lote"}
                 </button>

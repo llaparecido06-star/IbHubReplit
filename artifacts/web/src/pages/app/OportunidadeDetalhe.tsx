@@ -376,7 +376,7 @@ export default function OportunidadeDetalhe() {
                 <label style={{ fontSize: 12, fontWeight: 600, color: "#555", display: "block", marginBottom: 6 }}>
                   {t("opor_det_link_label")} <span style={{ color: "#aaa", fontWeight: 400 }}>({t("opor_det_link_alt")})</span>
                 </label>
-                <input
+                <input aria-label={t("opor_det_link_placeholder")}
                   value={cvUrl}
                   onChange={(e) => { setCvUrl(e.target.value); if (e.target.value) setCvFile(null); }}
                   placeholder={t("opor_det_link_placeholder")}
@@ -400,7 +400,7 @@ export default function OportunidadeDetalhe() {
                 <label style={{ fontSize: 12, fontWeight: 600, color: "#555", display: "block", marginBottom: 6 }}>
                   {t("opor_det_msg_label")} <span style={{ color: "#aaa", fontWeight: 400 }}>({t("opor_det_msg_optional")})</span>
                 </label>
-                <textarea
+                <textarea aria-label={t("opp_pitch_placeholder")}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder={t("opp_pitch_placeholder")}

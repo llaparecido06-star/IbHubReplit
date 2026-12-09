@@ -349,7 +349,7 @@ export default function AdminEmpresasCRM() {
 
         {/* Filters */}
         <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-          <input
+          <input aria-label={t("adm_search_company_placeholder")}
             value={search}
             onChange={e => handleSearch(e.target.value)}
             placeholder={t("adm_search_company_placeholder")}

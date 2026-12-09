@@ -439,7 +439,7 @@ export default function AdminMarketAi() {
 
             <div className="relative">
               <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8a93a2]" />
-              <input 
+              <input aria-label="Buscar usuários..." 
                 type="text"
                 placeholder="Buscar usuários..."
                 value={usersSearch}

@@ -163,7 +163,7 @@ export default function ArticlesPage() {
 
         {/* Search */}
         <div style={{ marginBottom: 16 }}>
-          <input
+          <input aria-label={t("article_search_placeholder")}
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
             placeholder={t("article_search_placeholder")}

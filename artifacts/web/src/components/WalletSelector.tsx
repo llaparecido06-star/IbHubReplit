@@ -36,10 +36,11 @@ export function WalletSelector({ options, selectedWalletId, onSelect, loading, d
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
-      <label style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>
+      <label htmlFor="wallet-selector" style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>
         Usar créditos de:
       </label>
       <select
+        id="wallet-selector"
         value={selectedWalletId || "personal"}
         onChange={(e) => {
           const val = e.target.value;

@@ -431,7 +431,7 @@ export default function AdminCRM() {
         <div className="mb-5 rounded-xl border border-[#e1e5ea] bg-white p-4 shadow-sm">
           <div className="relative mb-3">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
-            <input
+            <input aria-label={t("adm_search_user_placeholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("adm_search_user_placeholder")}

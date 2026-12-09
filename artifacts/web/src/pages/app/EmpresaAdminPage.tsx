@@ -414,7 +414,7 @@ function EditOppModal({
           ) : null}
 
           <Field label={isMarket ? "Preço" : "Salário"}>
-            <input
+            <input aria-label={isMarket ? "Ex: R$ 150,00" : "Ex: R$ 3.500 - 5.000"}
               style={inputStyle}
               value={isMarket ? price : salary}
               onChange={e => isMarket ? setPrice(e.target.value) : setSalary(e.target.value)}

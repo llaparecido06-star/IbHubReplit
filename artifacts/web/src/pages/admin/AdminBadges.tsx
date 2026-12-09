@@ -91,7 +91,7 @@ function EmojiPicker({ value, onChange }: { value: string; onChange: (v: string)
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: 12, color: MUTED, whiteSpace: "nowrap" }}>Outro emoji:</span>
-        <input
+        <input aria-label="Cole aqui…"
           value={custom}
           onChange={(e) => handleCustomChange(e.target.value)}
           placeholder="Cole aqui…"
@@ -438,7 +438,7 @@ export default function AdminBadges() {
         {tab === "users" && (
           <div style={{ display: "grid", gridTemplateColumns: selected ? "1fr 1fr" : "1fr", gap: 20 }}>
             <div>
-              <input
+              <input aria-label={t("adm_search_user_badge_placeholder")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("adm_search_user_badge_placeholder")}
@@ -556,7 +556,7 @@ export default function AdminBadges() {
                   </div>
                   <div style={{ marginBottom: 12 }}>
                     <label style={{ fontSize: 12, fontWeight: 600, color: MUTED, display: "block", marginBottom: 4 }}>{t("adm_notes_label")}</label>
-                    <input
+                    <input aria-label={t("adm_notes_placeholder")}
                       value={grantNotes}
                       onChange={(e) => setGrantNotes(e.target.value)}
                       placeholder={t("adm_notes_placeholder")}
@@ -700,7 +700,7 @@ export default function AdminBadges() {
 
             <div style={{ marginBottom: 14 }}>
               <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("adm_badge_name_label")} <span style={{ color: RED }}>*</span></label>
-              <input
+              <input aria-label={t("adm_badge_name_placeholder")}
                 value={formLabel}
                 onChange={(e) => handleFormLabelChange(e.target.value)}
                 placeholder={t("adm_badge_name_placeholder")}
@@ -713,7 +713,7 @@ export default function AdminBadges() {
                 {t("adm_badge_key_label")} <span style={{ color: RED }}>*</span>
                 {defModal === "edit" && <span style={{ color: MUTED, fontWeight: 400, marginLeft: 6 }}>— {t("adm_badge_key_immutable")}</span>}
               </label>
-              <input
+              <input aria-label="ex: sommelier_certificado"
                 value={formKey}
                 onChange={(e) => handleFormKeyChange(e.target.value)}
                 disabled={defModal === "edit"}
@@ -725,7 +725,7 @@ export default function AdminBadges() {
 
             <div style={{ marginBottom: 24 }}>
               <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("adm_description_label")}</label>
-              <input
+              <input aria-label={t("adm_badge_desc_placeholder")}
                 value={formDesc}
                 onChange={(e) => setFormDesc(e.target.value)}
                 placeholder={t("adm_badge_desc_placeholder")}

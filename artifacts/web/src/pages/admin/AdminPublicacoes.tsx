@@ -126,7 +126,7 @@ export default function AdminPublicacoes() {
 
         {/* Filters */}
         <div style={{ display: "flex", gap: 10, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
-          <input
+          <input aria-label={t("adm_search_post_placeholder")}
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder={t("adm_search_post_placeholder")}

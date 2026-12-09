@@ -155,7 +155,7 @@ const inp = (
       {label}
     </label>
     {opts?.multiline ? (
-      <textarea
+      <textarea aria-label={opts?.placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={opts?.placeholder}
@@ -163,7 +163,7 @@ const inp = (
         style={{ width: "100%", padding: "8px 12px", border: "1px solid #e8eaed", borderRadius: 7, fontSize: 13, outline: "none", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit" }}
       />
     ) : (
-      <input
+      <input aria-label={opts?.placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={opts?.placeholder}
@@ -1060,13 +1060,13 @@ export default function AdminSlidesMercado() {
                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
                           <div>
                             <p style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", margin: "0 0 6px", textTransform: "uppercase" }}>Gráfico de Área</p>
-                            <input
+                            <input aria-label="Título do gráfico de área..."
                               value={areaTitle}
                               onChange={e => setAreaTitle(e.target.value)}
                               style={{ width: "100%", padding: "6px 10px", border: "1px solid #c9a84c", borderRadius: 6, fontSize: 13, fontWeight: 700, color: "#0d1b2a", marginBottom: 6, background: "#fffdf5", boxSizing: "border-box", outline: "none" }}
                               placeholder="Título do gráfico de área..."
                             />
-                            <input
+                            <input aria-label="Subtítulo da área..."
                               value={areaSubtitle}
                               onChange={e => setAreaSubtitle(e.target.value)}
                               style={{ width: "100%", padding: "4px 8px", border: "1px solid #e8eaed", borderRadius: 6, fontSize: 12, color: "#8a93a2", marginBottom: 10, background: "#f9f9fb", boxSizing: "border-box", outline: "none" }}
@@ -1078,13 +1078,13 @@ export default function AdminSlidesMercado() {
                           </div>
                           <div>
                             <p style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", margin: "0 0 6px", textTransform: "uppercase" }}>Gráfico de Barras</p>
-                            <input
+                            <input aria-label="Título do gráfico de barras..."
                               value={barTitle}
                               onChange={e => setBarTitle(e.target.value)}
                               style={{ width: "100%", padding: "6px 10px", border: "1px solid #c9a84c", borderRadius: 6, fontSize: 13, fontWeight: 700, color: "#0d1b2a", marginBottom: 6, background: "#fffdf5", boxSizing: "border-box", outline: "none" }}
                               placeholder="Título do gráfico de barras..."
                             />
-                            <input
+                            <input aria-label="Subtítulo das barras..."
                               value={barSubtitle}
                               onChange={e => setBarSubtitle(e.target.value)}
                               style={{ width: "100%", padding: "4px 8px", border: "1px solid #e8eaed", borderRadius: 6, fontSize: 12, color: "#8a93a2", marginBottom: 10, background: "#f9f9fb", boxSizing: "border-box", outline: "none" }}

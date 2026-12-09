@@ -2346,6 +2346,8 @@ export const frPages: Record<string, string> = {
   post_actions_react_destaque: "En vedette !",
   post_actions_react_incrivel: "Incroyable !",
   post_actions_like: "J'aime",
+  a11y_send: "Envoyer le message",
+  a11y_remove_attachment: "Retirer la pièce jointe",
   post_actions_comment: "Commenter",
   post_actions_share: "Partager",
   post_actions_copy_link: "Copier le lien",

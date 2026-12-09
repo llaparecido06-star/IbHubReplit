@@ -100,6 +100,7 @@ function CommentItem({ comment, depth = 0, onReply, currentUserId, mentionMap, h
   highlighted?: boolean;
   highlightRef?: React.RefObject<HTMLDivElement | null>;
 }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [liked, setLiked] = useState(!!comment.is_liked);
   const [likesCount, setLikesCount] = useState(comment.likes_count ?? 0);
@@ -156,7 +157,7 @@ function CommentItem({ comment, depth = 0, onReply, currentUserId, mentionMap, h
               Responder
             </button>
             <button
-              onClick={handleLike}
+              onClick={handleLike} aria-label={t("post_actions_like")} aria-pressed={liked}
               disabled={!currentUserId}
               style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 11, color: liked ? "#e53e3e" : MUTED, fontWeight: liked ? 700 : 500, background: "none", border: "none", cursor: currentUserId ? "pointer" : "default", padding: 0, transition: "color 0.15s" }}
             >

@@ -2346,6 +2346,8 @@ export const ptPages: Record<string, string> = {
   post_actions_react_destaque: "Destaque!",
   post_actions_react_incrivel: "Incrível!",
   post_actions_like: "Curtir",
+  a11y_send: "Enviar mensagem",
+  a11y_remove_attachment: "Remover anexo",
   post_actions_comment: "Comentar",
   post_actions_share: "Compartilhar",
   post_actions_copy_link: "Copiar link",

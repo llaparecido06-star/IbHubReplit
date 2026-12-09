@@ -282,7 +282,7 @@ export default function AdminFinanceiro() {
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+            <input aria-label={t("adm_search_subscriber_placeholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("adm_search_subscriber_placeholder")}
@@ -370,11 +370,11 @@ export default function AdminFinanceiro() {
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wider">{t("adm_courtesy_email_label")}</label>
-                <input value={cortesiaEmail} onChange={(e) => setCortesiaEmail(e.target.value)} placeholder="usuario@email.com" className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#c9a84c]" data-testid="input-courtesy-email" />
+                <input aria-label="usuario@email.com" value={cortesiaEmail} onChange={(e) => setCortesiaEmail(e.target.value)} placeholder="usuario@email.com" className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#c9a84c]" data-testid="input-courtesy-email" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wider">{t("adm_courtesy_reason_label")}</label>
-                <input value={cortesiaMotivo} onChange={(e) => setCortesiaMotivo(e.target.value)} placeholder={t("adm_courtesy_reason_placeholder")} className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#c9a84c]" />
+                <input aria-label={t("adm_courtesy_reason_placeholder")} value={cortesiaMotivo} onChange={(e) => setCortesiaMotivo(e.target.value)} placeholder={t("adm_courtesy_reason_placeholder")} className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#c9a84c]" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wider">{t("adm_plan")}</label>

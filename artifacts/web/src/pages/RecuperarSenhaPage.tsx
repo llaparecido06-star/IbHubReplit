@@ -99,7 +99,7 @@ export default function RecuperarSenhaPage() {
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
                   <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>{t("email")}</label>
-                  <input
+                  <input aria-label={t("email_placeholder")}
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

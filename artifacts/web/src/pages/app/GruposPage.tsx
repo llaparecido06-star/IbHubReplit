@@ -198,13 +198,13 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
 
         <div style={{ marginBottom: 16 }}>
           <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("group_name_label")}</label>
-          <input value={name} onChange={e => setName(e.target.value)} maxLength={60}
+          <input aria-label={t("group_name_placeholder")} value={name} onChange={e => setName(e.target.value)} maxLength={60}
             placeholder={t("group_name_placeholder")} style={{ width: "100%", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
         </div>
 
         <div style={{ marginBottom: 16 }}>
           <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("group_desc_label")}</label>
-          <textarea value={description} onChange={e => setDesc(e.target.value)} maxLength={300} rows={3}
+          <textarea aria-label={t("group_desc_placeholder")} value={description} onChange={e => setDesc(e.target.value)} maxLength={300} rows={3}
             placeholder={t("group_desc_placeholder")} style={{ width: "100%", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", outline: "none", resize: "none", boxSizing: "border-box" }} />
         </div>
 
@@ -372,7 +372,7 @@ export function GruposContent() {
       {/* Search */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
         <svg width="16" height="16" fill="none" stroke={MUTED} strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("group_search_placeholder")}
+        <input aria-label={t("group_search_placeholder")} value={search} onChange={e => setSearch(e.target.value)} placeholder={t("group_search_placeholder")}
           style={{ border: "none", outline: "none", fontSize: 14, flex: 1, fontFamily: "inherit" }} />
       </div>
 

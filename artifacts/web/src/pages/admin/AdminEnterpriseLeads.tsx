@@ -169,7 +169,7 @@ export default function AdminEnterpriseLeads() {
         <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
           <div style={{ position: "relative", flex: 1, minWidth: 200 }}>
             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
-            <input
+            <input aria-label="Buscar por nome, empresa ou email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por nome, empresa ou email..."
@@ -297,7 +297,7 @@ export default function AdminEnterpriseLeads() {
 
                           <div style={{ marginBottom: 16 }}>
                             <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>Anotações Internas</label>
-                            <textarea
+                            <textarea aria-label="Adicione notas sobre as ligações, propostas, próximos passos..."
                               value={editNotes}
                               onChange={(e) => setEditNotes(e.target.value)}
                               placeholder="Adicione notas sobre as ligações, propostas, próximos passos..."
