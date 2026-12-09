@@ -1,4 +1,4 @@
-/* Landing — preto-vinho, marfim e dourado. Celular 3D e cenas presas à rolagem. */
+/* Landing — azul-marinho da marca, marfim e dourado. Celular 3D e cenas presas à rolagem. */
 
 @font-face {
   font-family: "Schibsted Grotesk";
@@ -16,9 +16,9 @@
 }
 
 .ap {
-  --bg: #0b0709;
-  --bg-2: #120a0d;
-  --bg-3: #080506;
+  --bg: #08131f;
+  --bg-2: #0d1b2a;
+  --bg-3: #060e17;
   --ivory: #f3ebdd;
   --ivory-dim: rgba(243, 235, 221, 0.68);
   --line: rgba(243, 235, 221, 0.14);
@@ -58,7 +58,7 @@
 /* ── navegação ── */
 .ap .nav {
   position: sticky; top: 0; z-index: 50;
-  background: rgba(11, 7, 9, 0.72);
+  background: rgba(8, 19, 31, 0.72);
   -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
   border-bottom: 1px solid var(--line);
 }
@@ -89,7 +89,7 @@
 @media (min-width: 768px) { .ap .pw-stage { --pw: min(clamp(240px, 24vw, 330px), 38svh); } }
 
 .ap .stage-light { position: absolute; left: 50%; top: 0; width: min(1100px, 130vw); aspect-ratio: 1.6; transform: translateX(-50%); pointer-events: none;
-  background: radial-gradient(ellipse at 50% 0%, rgba(114, 47, 55, 0.5), rgba(114, 47, 55, 0.12) 45%, transparent 70%); }
+  background: radial-gradient(ellipse at 50% 0%, rgba(58, 96, 140, 0.55), rgba(26, 46, 69, 0.28) 45%, transparent 70%); }
 
 /* ── entrada do hero ── */
 @keyframes rise { from { opacity: 0; transform: translateY(26px); } }
@@ -144,7 +144,7 @@
 .ap .cluster { --pwc: clamp(150px, 20vw, 290px); position: relative; width: 100%; max-width: 640px; height: calc(var(--pwc) * 2 + 80px); margin-inline: auto; }
 .ap .cluster .slot-front { position: absolute; right: 6%; top: 0; z-index: 2; }
 .ap .cluster .slot-back { position: absolute; left: 2%; top: 80px; z-index: 1; }
-.ap .floor { position: absolute; left: 4%; right: 4%; bottom: -30px; height: 110px; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(114, 47, 55, 0.6), transparent 68%); filter: blur(14px); }
+.ap .floor { position: absolute; left: 4%; right: 4%; bottom: -30px; height: 110px; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(46, 86, 130, 0.55), transparent 68%); filter: blur(14px); }
 
 /* ── faixa de indicadores reais ── */
 .ap .ticker { overflow: hidden; border-block: 1px solid var(--line); background: var(--bg); }
