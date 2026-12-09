@@ -29,6 +29,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import i18n from "@/i18n";
 import { fmtDate } from "@/lib/formatLocale";
+import { LoadMore, usePaged } from "@/components/ui/LoadMore";
 
 const lang = i18n.language;
 
@@ -187,6 +188,7 @@ export default function AdminCRM() {
     }
     return true;
   });
+  const pgFiltered = usePaged(filtered);
 
   const activeFilterCount = [planFilter, accountFilter, statusFilter, periodFilter]
     .filter((value) => value !== "all").length;
@@ -486,7 +488,7 @@ export default function AdminCRM() {
             {filtered.length === 0 ? (
               <div style={{ padding: 40, textAlign: "center", color: "#aaa" }}>{t("adm_no_users_found")}</div>
             ) : (
-              filtered.map((user, idx) => {
+              <>{pgFiltered.visible.map((user, idx) => {
                 const isSel = selectedUser?.id === user.id;
                 const initial = getInitial(user.full_name, user.email);
                 return (
@@ -668,7 +670,7 @@ export default function AdminCRM() {
                     )}
                   </div>
                 );
-              })
+              })}<LoadMore p={pgFiltered} /></>
             )}
           </div>
         )}

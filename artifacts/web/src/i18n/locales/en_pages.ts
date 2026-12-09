@@ -2347,6 +2347,7 @@ export const enPages: Record<string, string> = {
   post_actions_react_incrivel: "Amazing!",
   post_actions_like: "Like",
   a11y_send: "Send message",
+  list_load_more: "Load more",
   a11y_remove_attachment: "Remove attachment",
   post_actions_comment: "Comment",
   post_actions_share: "Share",

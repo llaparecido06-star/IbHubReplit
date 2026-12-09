@@ -10,6 +10,7 @@ import {
   ActivityType,
   DailyLoginStats,
 } from "@/services/adminApi";
+import { LoadMore, usePaged } from "@/components/ui/LoadMore";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -95,6 +96,7 @@ export default function AdminLogs() {
     const matchesSearch = !search.trim() || log.text.toLowerCase().includes(search.toLowerCase());
     return matchesFilter && matchesSearch;
   });
+  const pgFilteredLogs = usePaged(filteredLogs);
 
   const periodLabel = PERIOD_OPTIONS.find(p => p.days === days)?.label ?? "7 dias";
   const activeFilterLabel = CATEGORY_FILTERS.find(f => f.value === filter)?.label ?? t("adm_all_activities");
@@ -315,7 +317,7 @@ export default function AdminLogs() {
                   {t("adm_no_activity_found")}
                 </div>
               ) : (
-                filteredLogs.map((log, i) => {
+                <>{pgFilteredLogs.visible.map((log, i) => {
                   const isExpanded = expandedId === log.id;
                   const hasDetail = !!log.detail;
                   const isLast = i === filteredLogs.length - 1;
@@ -406,7 +408,7 @@ export default function AdminLogs() {
                       )}
                     </div>
                   );
-                })
+                })}<LoadMore p={pgFilteredLogs} /></>
               )}
             </div>
 
