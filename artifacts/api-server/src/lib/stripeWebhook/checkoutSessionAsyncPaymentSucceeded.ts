@@ -1,6 +1,5 @@
 // Webhook Stripe: checkout.session.async_payment_succeeded.
 // Delayed payment methods (e.g. boleto) complete asynchronously — same credit logic
-import { type Request } from "express";
 import Stripe from "stripe";
 import { applyPlanChangeToAllCredits } from "../creditUtils.js";
 import { dualStripeReady } from "../stripeAccounts.js";

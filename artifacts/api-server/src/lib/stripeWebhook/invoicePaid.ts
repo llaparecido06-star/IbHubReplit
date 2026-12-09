@@ -1,5 +1,4 @@
 // Webhook Stripe: invoice.paid.
-import { type Request } from "express";
 import Stripe from "stripe";
 import { newPricePlanMap } from "../stripeAccounts.js";
 import { recordLaunchInvoice } from "../launchAttribution.js";

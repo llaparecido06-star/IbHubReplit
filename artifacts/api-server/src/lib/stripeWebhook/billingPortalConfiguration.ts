@@ -1,8 +1,6 @@
 // Webhook Stripe: billing_portal.configuration.created e billing_portal.configuration.updated.
 // Non-financial provider events allow a delivery probe without customers,
 // payments, subscription changes or credit writes.
-import { type Request } from "express";
-import Stripe from "stripe";
 import { salesStripeAccount } from "../stripeAccounts.js";
 import type { StripeWebhookContext } from "./context.js";
 

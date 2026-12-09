@@ -1,5 +1,4 @@
 // Webhook Stripe: charge.refunded.
-import { type Request } from "express";
 import Stripe from "stripe";
 import { recordLaunchRefund } from "../launchAttribution.js";
 import { supabaseAdmin } from "../stripeBilling.js";

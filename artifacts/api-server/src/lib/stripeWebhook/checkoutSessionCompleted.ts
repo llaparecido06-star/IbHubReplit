@@ -1,5 +1,4 @@
 // Webhook Stripe: checkout.session.completed.
-import { type Request } from "express";
 import Stripe from "stripe";
 import { applyPlanChangeToAllCredits } from "../creditUtils.js";
 import { dualStripeReady } from "../stripeAccounts.js";

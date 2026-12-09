@@ -1,5 +1,4 @@
 // Webhook Stripe: invoice.payment_failed.
-import { type Request } from "express";
 import Stripe from "stripe";
 import { enqueueSubscriptionPaymentFailedEmail } from "../subscriptionEmail.js";
 import { getInvoiceSubscriptionId, getProfileSubscriptionState, resolveUserId, updateProfileOrThrow } from "../stripeBilling.js";
