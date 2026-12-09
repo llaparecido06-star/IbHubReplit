@@ -27,6 +27,8 @@
 /* planos */
 .as .as-plans { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; align-items: stretch; }
 .as .as-card { flex: 1 1 262px; max-width: 300px; min-width: 0; }
+/* phones: one column, full width */
+@media (max-width: 640px) { .as .as-card { flex: 1 1 100%; max-width: none; } }
 /* five plans fit on one row on wide screens; narrower screens wrap with the last row centered */
 @media (min-width: 1180px) {
   .as .as-plans[data-n="5"] .as-card { flex: 1 1 0; max-width: none; padding: 32px 20px 26px; }
