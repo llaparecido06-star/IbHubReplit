@@ -15,13 +15,14 @@ import { parseLaunchReferral, resolveLaunchAttribution } from "../lib/launchAttr
 import { validateBody } from "../middlewares/validate.js";
 import { enqueueSubscriptionCancelledEmail, enqueueSubscriptionPaymentFailedEmail } from "../lib/subscriptionEmail.js";
 
-import { buildPriceToplanMap, fetchPlanPriceIds, getBillingDay, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, hasSubscriptionEntitlement, normalizePlanId, resolvePlanFromSubscription, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
+import { fetchPlanPriceIds, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, hasSubscriptionEntitlement, normalizePlanId, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
 import { handleInvoicePaid } from "../lib/stripeWebhook/invoicePaid.js";
 import type { StripeWebhookContext } from "../lib/stripeWebhook/context.js";
 import { handleChargeRefunded } from "../lib/stripeWebhook/chargeRefunded.js";
 import { handleBillingPortalConfiguration } from "../lib/stripeWebhook/billingPortalConfiguration.js";
 import { handleCheckoutSessionCompleted } from "../lib/stripeWebhook/checkoutSessionCompleted.js";
 import { handleCheckoutSessionAsyncPaymentSucceeded } from "../lib/stripeWebhook/checkoutSessionAsyncPaymentSucceeded.js";
+import { handleCustomerSubscriptionUpdated } from "../lib/stripeWebhook/customerSubscriptionUpdated.js";
 
 const router: IRouter = Router();
 
@@ -860,82 +861,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "billing_portal.configuration.updated": await handleBillingPortalConfiguration(context); break;
       case "checkout.session.completed": await handleCheckoutSessionCompleted(context); break;
       case "checkout.session.async_payment_succeeded": await handleCheckoutSessionAsyncPaymentSucceeded(context); break;
-
-      case "customer.subscription.updated": {
-        const sub         = event.data.object as Stripe.Subscription;
-        const custId      = typeof sub.customer === "string" ? sub.customer : undefined;
-        const userId      = await resolveUserId(sub.metadata?.supabase_user_id, custId, account);
-        const priceToplan = await buildPriceToplanMap(account);
-        const plan        = resolvePlanFromSubscription(sub, priceToplan, account);
-        if (userId) {
-          const current = await getProfileSubscriptionState(userId);
-          if (current.subscriptionId && (current.subscriptionId !== sub.id || current.account !== account)) {
-            // Do not let another account's old event supersede the active owner.
-            break;
-          }
-          // Out-of-order webhooks must not roll an entitlement back.
-          const live = await stripe.subscriptions.retrieve(sub.id, { expand: ["items.data.price"] });
-          if (live.status !== sub.status || live.items.data[0]?.price.id !== sub.items.data[0]?.price.id) break;
-          const incomingEntitled = hasSubscriptionEntitlement(sub.status);
-          const currentEntitled = current.status === "active"
-            || current.status === "trialing"
-            || current.status === "past_due";
-          if (
-            current.subscriptionId
-            && current.subscriptionId !== sub.id
-            && currentEntitled
-            && !incomingEntitled
-          ) {
-            req.log.warn(
-              {
-                userId,
-                ignoredSubscriptionId: sub.id,
-                ignoredStatus: sub.status,
-                activeSubscriptionId: current.subscriptionId,
-              },
-              "ignored stale inactive subscription update because another subscription is active",
-            );
-            break;
-          }
-          const periodEnd  = getPeriodEnd(live);
-          const billingDay = getBillingDay(live);
-          if (incomingEntitled && !plan) throw new Error("Unknown subscription price; no benefit changed");
-          const update: Record<string, unknown> = {
-            stripe_subscription_id:     sub.id,
-            stripe_subscription_status: sub.status,
-            ...(dualStripeReady() ? { stripe_subscription_account: account } : {}),
-            ...(periodEnd  ? { stripe_current_period_end: periodEnd } : {}),
-            ...(billingDay ? { billing_day: billingDay }               : {}),
-          };
-          if (incomingEntitled && plan) {
-            update.plan = plan;
-          } else {
-            update.plan = "gratuito";
-          }
-          await updateProfileOrThrow(userId, update);
-          // Adjust AI credits immediately on upgrade or downgrade
-          if ((incomingEntitled && plan) || !incomingEntitled) {
-            await applyPlanChangeToAllCredits(userId);
-            req.log.info(
-              { userId, plan: incomingEntitled ? plan : "gratuito", status: sub.status },
-              "all credit pools synchronized after subscription update",
-            );
-          }
-          if (sub.cancel_at_period_end) {
-            const cancelledPlan = plan ?? current.plan;
-            if (cancelledPlan && cancelledPlan !== "gratuito") {
-              await enqueueSubscriptionCancelledEmail({
-                userId,
-                planId: cancelledPlan,
-                accessUntil: periodEnd,
-                provider: "stripe",
-                cancellationKey: `stripe:${sub.id}:${periodEnd ?? "scheduled"}`,
-              });
-            }
-          }
-        }
-        break;
-      }
+      case "customer.subscription.updated": await handleCustomerSubscriptionUpdated(context); break;
 
       case "customer.subscription.deleted": {
         const sub    = event.data.object as Stripe.Subscription;
