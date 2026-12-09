@@ -5,7 +5,7 @@ import { captureOmieSale } from "../lib/omieAutomation.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { GetStripeSalesCatalogResponse } from "@workspace/api-zod";
-import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
+
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
 import { customerColumn, dualStripeReady, NEW_STRIPE_PRICES, portalConfiguration, salesStripeAccount, stripeClient, subscriptionAccount, validateNewPrice, verifyStripeWebhook, type StripeAccount, verifyNewStripeIdentity } from "../lib/stripeAccounts.js";
@@ -13,9 +13,9 @@ import { claimStripeEvent, createReservedStripeCheckout, finishStripeEvent } fro
 import { LaunchOfferError, prepareLaunchOffer, LAUNCH_OFFER_END } from "../lib/launchOffer.js";
 import { parseLaunchReferral, resolveLaunchAttribution } from "../lib/launchAttribution.js";
 import { validateBody } from "../middlewares/validate.js";
-import { enqueueSubscriptionCancelledEmail, enqueueSubscriptionPaymentFailedEmail } from "../lib/subscriptionEmail.js";
+import { enqueueSubscriptionPaymentFailedEmail } from "../lib/subscriptionEmail.js";
 
-import { fetchPlanPriceIds, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, hasSubscriptionEntitlement, normalizePlanId, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
+import { fetchPlanPriceIds, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, normalizePlanId, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
 import { handleInvoicePaid } from "../lib/stripeWebhook/invoicePaid.js";
 import type { StripeWebhookContext } from "../lib/stripeWebhook/context.js";
 import { handleChargeRefunded } from "../lib/stripeWebhook/chargeRefunded.js";
@@ -23,6 +23,7 @@ import { handleBillingPortalConfiguration } from "../lib/stripeWebhook/billingPo
 import { handleCheckoutSessionCompleted } from "../lib/stripeWebhook/checkoutSessionCompleted.js";
 import { handleCheckoutSessionAsyncPaymentSucceeded } from "../lib/stripeWebhook/checkoutSessionAsyncPaymentSucceeded.js";
 import { handleCustomerSubscriptionUpdated } from "../lib/stripeWebhook/customerSubscriptionUpdated.js";
+import { handleCustomerSubscriptionDeleted } from "../lib/stripeWebhook/customerSubscriptionDeleted.js";
 
 const router: IRouter = Router();
 
@@ -862,48 +863,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "checkout.session.completed": await handleCheckoutSessionCompleted(context); break;
       case "checkout.session.async_payment_succeeded": await handleCheckoutSessionAsyncPaymentSucceeded(context); break;
       case "customer.subscription.updated": await handleCustomerSubscriptionUpdated(context); break;
-
-      case "customer.subscription.deleted": {
-        const sub    = event.data.object as Stripe.Subscription;
-        const custId = typeof sub.customer === "string" ? sub.customer : undefined;
-        const userId = await resolveUserId(sub.metadata?.supabase_user_id, custId, account);
-        if (userId) {
-          const current = await getProfileSubscriptionState(userId);
-          if (current.subscriptionId !== sub.id || current.account !== account) {
-            req.log.warn(
-              {
-                userId,
-                ignoredSubscriptionId: sub.id,
-                activeSubscriptionId: current.subscriptionId,
-              },
-              "ignored deletion of a non-current subscription",
-            );
-            break;
-          }
-          const live = await stripe.subscriptions.retrieve(sub.id);
-          if (hasSubscriptionEntitlement(live.status)) break;
-          const periodEnd = getPeriodEnd(live);
-          await updateProfileOrThrow(userId, {
-            plan: current.annualUntil && Date.parse(current.annualUntil) > Date.now() ? current.plan : "gratuito",
-            stripe_subscription_status: "canceled",
-            ...(periodEnd ? { stripe_current_period_end: periodEnd } : {}),
-          });
-          // Revert credits to the free plan allocation
-           await applyPlanChangeToAllCredits(userId);
-           const cancelledPlan = normalizePlanId(sub.metadata?.plan) ?? current.plan;
-           if (cancelledPlan && cancelledPlan !== "gratuito") {
-             await enqueueSubscriptionCancelledEmail({
-               userId,
-               planId: cancelledPlan,
-               accessUntil: periodEnd,
-               provider: "stripe",
-               cancellationKey: `stripe:${sub.id}:${periodEnd ?? "ended"}`,
-             });
-           }
-           req.log.info({ userId }, "all credit pools synchronized after subscription cancellation");
-        }
-        break;
-      }
+      case "customer.subscription.deleted": await handleCustomerSubscriptionDeleted(context); break;
 
       case "invoice.payment_failed": {
         const inv      = event.data.object as Stripe.Invoice;
