@@ -11,7 +11,7 @@ import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
 import { customerColumn, dualStripeReady, NEW_STRIPE_PRICES, portalConfiguration, salesStripeAccount, stripeClient, subscriptionAccount, validateNewPrice, verifyStripeWebhook, type StripeAccount, verifyNewStripeIdentity } from "../lib/stripeAccounts.js";
 import { claimStripeEvent, createReservedStripeCheckout, finishStripeEvent } from "../lib/stripeCheckoutReservation.js";
 import { LaunchOfferError, prepareLaunchOffer, LAUNCH_OFFER_END } from "../lib/launchOffer.js";
-import { parseLaunchReferral, resolveLaunchAttribution, recordLaunchRefund } from "../lib/launchAttribution.js";
+import { parseLaunchReferral, resolveLaunchAttribution } from "../lib/launchAttribution.js";
 import { validateBody } from "../middlewares/validate.js";
 import {
   enqueueSubscriptionActivatedEmail,
@@ -22,6 +22,7 @@ import { isPaidOnboardingCheckout } from "../lib/subscriptionOnboarding.js";
 import { buildPriceToplanMap, canFulfillCreditPurchase, fetchPlanPriceIds, fulfillCreditPurchase, getBillingDay, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, hasSubscriptionEntitlement, normalizePlanId, resolvePlanFromSubscription, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
 import { handleInvoicePaid } from "../lib/stripeWebhook/invoicePaid.js";
 import type { StripeWebhookContext } from "../lib/stripeWebhook/context.js";
+import { handleChargeRefunded } from "../lib/stripeWebhook/chargeRefunded.js";
 
 const router: IRouter = Router();
 
@@ -855,10 +856,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
     const context: StripeWebhookContext = { req, stripe, account, event };
     switch (event.type) {
       case "invoice.paid": await handleInvoicePaid(context); break;
-      case "charge.refunded": {
-        await recordLaunchRefund(stripe, supabaseAdmin, account, (event.data.object as Stripe.Charge).id);
-        break;
-      }
+      case "charge.refunded": await handleChargeRefunded(context); break;
       // Non-financial provider events allow a delivery probe without customers,
       // payments, subscription changes or credit writes.
       case "billing_portal.configuration.created":
