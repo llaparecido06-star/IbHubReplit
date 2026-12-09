@@ -166,3 +166,20 @@
   .ap .ticker-track { animation: none; flex-wrap: wrap; width: auto; }
   .ap .manifesto span { color: var(--ivory); transition: none; }
 }
+
+/* ── como funciona / para quem é ── */
+.ap .how { list-style: none; padding: 0; margin-bottom: 0; }
+.ap .how li { position: relative; border-top: 1px solid var(--line); padding-top: 26px; }
+.ap .how li::before { content: ""; position: absolute; top: -5px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+.ap .how-n { display: block; font-size: 3.6rem; font-weight: 700; letter-spacing: -0.05em; line-height: 1; color: rgba(243, 235, 221, 0.2); font-variant-numeric: tabular-nums; }
+.ap .how h3 { margin-top: 16px; font-size: 1.4rem; line-height: 1.15; }
+.ap .how p { margin-top: 10px; color: var(--ivory-dim); line-height: 1.55; }
+.ap .who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.ap .who > div { padding: 38px 36px 38px 0; border-bottom: 1px solid var(--line); }
+.ap .who > div:nth-child(even) { padding-left: 36px; padding-right: 0; border-left: 1px solid var(--line); }
+.ap .who h3 { font-size: clamp(1.7rem, 3vw, 2.5rem); line-height: 1.05; }
+.ap .who p { margin-top: 12px; max-width: 42ch; color: var(--ivory-dim); font-size: 1.1rem; line-height: 1.55; }
+@media (max-width: 760px) {
+  .ap .who { grid-template-columns: 1fr; }
+  .ap .who > div, .ap .who > div:nth-child(even) { padding: 30px 0; border-left: 0; }
+}

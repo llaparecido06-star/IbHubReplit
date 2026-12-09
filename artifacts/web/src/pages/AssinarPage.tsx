@@ -27,7 +27,7 @@ interface PlanCopy {
   features: PlanFeature[];
 }
 
-const PLAN_COPY: Record<string, PlanCopy> = {
+export const PLAN_COPY: Record<string, PlanCopy> = {
   starter: {
     tag: "Para acompanhar o mercado",
     tagline: "Acesso ao Mercado, sem créditos de IA de Mercado.",
@@ -82,7 +82,7 @@ const PLAN_COPY: Record<string, PlanCopy> = {
   },
 };
 
-const PLAN_COPY_ALIASES: Record<string, string> = {
+export const PLAN_COPY_ALIASES: Record<string, string> = {
   basic: "basico",
   professional: "profissional",
   exclusive: "empresa",
@@ -98,7 +98,7 @@ const FAQS = [
 
 const TRUST = ["Pagamento seguro via Stripe", "Cartão de crédito", "Cancele quando quiser", "Preços em reais", "Recibo por e-mail"];
 
-function PriceDisplay({ priceStr }: { priceStr: string }) {
+export function PriceDisplay({ priceStr }: { priceStr: string }) {
   if (priceStr === "Grátis") return <span className="price-free">{priceStr}</span>;
   const parts   = priceStr.replace("R$ ", "").split(",");
   const integer = parts[0] ?? "0";
@@ -112,7 +112,7 @@ function PriceDisplay({ priceStr }: { priceStr: string }) {
   );
 }
 
-function Mark({ ok }: { ok: boolean }) {
+export function Mark({ ok }: { ok: boolean }) {
   return (
     <svg className="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {ok ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M6 12h12" />}
