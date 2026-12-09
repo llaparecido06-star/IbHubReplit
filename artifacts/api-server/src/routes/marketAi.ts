@@ -16,9 +16,9 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import marketAiSessionTitleRouter from "./marketAiSessionTitle.js";
 import { createHash, randomUUID } from "node:crypto";
-import { createSupabaseClient as createClient } from "../lib/supabase.js";
+
 import OpenAI from "openai";
-import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
+
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
@@ -222,28 +222,15 @@ const AGGREGATES_RPC: Record<string, string> = {
 import { logger } from "../lib/logger.js";
 import { GEO_DIM_RE, GEO_NAMES, mergeCountryRows, normalizeBrasilImportsLabelAlias, normalizeGeoValue, normalizePaisOrigem, stripAccents } from "../lib/marketAiGeoNormalization.js";
 import { applyRetailQuestionConstraints, brasilImportsMarginUnavailableMsg, enforceRetailSkuVolumeOrder, inferBrazilExportForeignOriginMismatch, inferRetailNamedBrandPriceQuery, inferRetailNamedProductPriceQueries, inferRetailStructuredFollowUp, inferRetailUnsupportedRegionClarification, isBrasilImportsMarginQuestion, isRetailMarginQuestion, matchesRetailBrandName, matchesRetailProductDescription, matchesRetailWineType, retailMarginUnavailableMsg } from "../lib/marketAiRetailQuestion.js";
+import { openai, supabaseAdmin } from "../lib/marketAiClients.js";
 export { normalizeRetailBrandAlias, matchesRetailBrandName, inferRetailNamedBrandPriceQuery, applyRetailQuestionConstraints, matchesRetailProductDescription, type RetailNamedProductQuery, inferRetailNamedProductPriceQueries, matchesRetailWineType, type RetailStructuredFollowUp, inferRetailStructuredFollowUp, isRetailMarginQuestion, inferRetailUnsupportedRegionClarification, inferBrazilExportForeignOriginMismatch, retailMarginUnavailableMsg, isBrasilImportsMarginQuestion, brasilImportsMarginUnavailableMsg, shouldScanRetailProductRows, enforceRetailSkuVolumeOrder } from "../lib/marketAiRetailQuestion.js";
 export { mergeCountryRows, normalizeBrasilImportsLabelAlias, normalizeGeoValue } from "../lib/marketAiGeoNormalization.js";
 
 const router: IRouter = Router();
 
-const supabaseAdmin = createClient(
-  process.env.EXPO_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { autoRefreshToken: false, persistSession: false } },
-  "background",
-);
-
 async function requireMarketAiAdmin(req: Request, res: Response, userId: string, key = "admin.market_ai"): Promise<boolean> {
   return requireAdminPermission(req, res, userId, key);
 }
-
-// OpenAI client — prefer Replit AI Integrations proxy, fallback to direct key
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ?? undefined,
-  timeout: PROVIDER_TIMEOUTS_MS.openAi,
-});
 
 // ── Controlled rollout gate ───────────────────────────────────────────────────
 // This status endpoint must remain before the middleware so blocked users can
