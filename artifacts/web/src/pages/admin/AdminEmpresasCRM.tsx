@@ -8,6 +8,7 @@ import { fmtDate } from "@/lib/formatLocale";
 import { useAuth } from "@/context/AuthContext";
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import { DeleteCompanyPageAction } from "@/components/DeleteCompanyPageAction";
+import { LoadMore, usePaged } from "@/components/ui/LoadMore";
 
 const lang = i18n.language;
 
@@ -313,6 +314,7 @@ export default function AdminEmpresasCRM() {
   const filtered = filterPlan
     ? companies.filter(c => (c.plan ?? "gratuito").toLowerCase() === filterPlan)
     : companies;
+  const pgFiltered = usePaged(filtered);
 
   const plans = [...new Set(companies.map(c => (c.plan ?? "gratuito").toLowerCase()))].sort();
 
@@ -396,14 +398,14 @@ export default function AdminEmpresasCRM() {
             <div style={{ fontSize: 12, color: MUTED, marginBottom: 10 }}>
               {filtered.length} empresa{filtered.length !== 1 ? "s" : ""}{filterPlan ? ` — plano ${filterPlan}` : ""}
             </div>
-            {filtered.map(c => (
+            {pgFiltered.visible.map(c => (
               <CompanyRow
                 key={c.id}
                 company={c}
                 canDelete={is_super_admin}
                 onDeleted={handleCompanyDeleted}
               />
-            ))}
+            ))}<LoadMore p={pgFiltered} />
           </div>
         )}
       </div>

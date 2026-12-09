@@ -9,6 +9,7 @@ import {
 } from "@/services/adminApi";
 import i18n from "@/i18n";
 import { fmtDate } from "@/lib/formatLocale";
+import { LoadMore, usePaged } from "@/components/ui/LoadMore";
 
 const lang = i18n.language;
 
@@ -62,6 +63,7 @@ export default function AdminPublicacoes() {
     const matchPin = filterPin === "all" || p.is_pinned;
     return matchText && matchPin;
   });
+  const pgFiltered = usePaged(filtered);
 
   const pinnedCount = posts.filter(p => p.is_pinned).length;
 
@@ -171,7 +173,7 @@ export default function AdminPublicacoes() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {filtered.map(post => {
+            {pgFiltered.visible.map(post => {
               const isPinned = !!post.is_pinned;
               const isBusy   = busy === post.id;
               return (
@@ -258,7 +260,7 @@ export default function AdminPublicacoes() {
                   </div>
                 </div>
               );
-            })}
+            })}<LoadMore p={pgFiltered} />
           </div>
         )}
         <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>

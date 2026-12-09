@@ -2347,6 +2347,7 @@ export const esPages: Record<string, string> = {
   post_actions_react_incrivel: "¡Increíble!",
   post_actions_like: "Me gusta",
   a11y_send: "Enviar mensaje",
+  list_load_more: "Cargar más",
   a11y_remove_attachment: "Quitar adjunto",
   post_actions_comment: "Comentar",
   post_actions_share: "Compartir",

@@ -16,6 +16,7 @@ import {
   ProfilePerson,
 } from "@/services/api";
 import { Icon } from "@/components/ui/Icon";
+import { LoadMore, usePaged } from "@/components/ui/LoadMore";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -68,6 +69,11 @@ export default function ConexoesPage() {
   const [followers, setFollowers] = useState<ProfilePerson[]>([]);
   const [following, setFollowing] = useState<ProfilePerson[]>([]);
   const [loading, setLoading]   = useState(false);
+  const pRecv = usePaged(received);
+  const pSent = usePaged(sent);
+  const pConn = usePaged(connected);
+  const pFoll = usePaged(followers);
+  const pFing = usePaged(following);
 
   const load = useCallback(async () => {
     if (!profile?.id) return;
@@ -172,7 +178,7 @@ export default function ConexoesPage() {
                 {received.length > 0 && (
                   <>
                     <div style={{ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase", marginTop: 4 }}>{t("conn_received_label")}</div>
-                    {received.map(person => (
+                    {pRecv.visible.map(person => (
                       <PersonCard
                         key={person.connectionId}
                         person={person}
@@ -195,12 +201,13 @@ export default function ConexoesPage() {
                         }
                       />
                     ))}
+                    <LoadMore p={pRecv} />
                   </>
                 )}
                 {sent.length > 0 && (
                   <>
                     <div style={{ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase", marginTop: received.length > 0 ? 12 : 4 }}>{t("conn_sent_label")}</div>
-                    {sent.map(person => (
+                    {pSent.visible.map(person => (
                       <PersonCard
                         key={person.connectionId}
                         person={person}
@@ -210,6 +217,7 @@ export default function ConexoesPage() {
                         }
                       />
                     ))}
+                    <LoadMore p={pSent} />
                   </>
                 )}
                 {received.length === 0 && sent.length === 0 && (
@@ -229,11 +237,11 @@ export default function ConexoesPage() {
                   <p style={{ color: MUTED, fontWeight: 600 }}>{emptyMsg.conexoes}</p>
                 </div>
               ) : (
-                connected.map(person => (
+                <>{pConn.visible.map(person => (
                   <PersonCard key={person.connectionId} person={person} onClick={() => setLocation(`/app/usuario/${person.id}`)}
                     actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{t("conn_view_profile")}</div>}
                   />
-                ))
+                ))}<LoadMore p={pConn} /></>
               )
             )}
 
@@ -245,11 +253,11 @@ export default function ConexoesPage() {
                   <p style={{ color: MUTED, fontWeight: 600 }}>{emptyMsg.seguidores}</p>
                 </div>
               ) : (
-                followers.map(person => (
+                <>{pFoll.visible.map(person => (
                   <PersonCard key={person.id} person={person} onClick={() => setLocation(`/app/usuario/${person.id}`)}
                     actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{t("conn_view_profile")}</div>}
                   />
-                ))
+                ))}<LoadMore p={pFoll} /></>
               )
             )}
 
@@ -261,11 +269,11 @@ export default function ConexoesPage() {
                   <p style={{ color: MUTED, fontWeight: 600 }}>{emptyMsg.seguindo}</p>
                 </div>
               ) : (
-                following.map(person => (
+                <>{pFing.visible.map(person => (
                   <PersonCard key={person.id} person={person} onClick={() => setLocation(`/app/usuario/${person.id}`)}
                     actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{t("conn_view_profile")}</div>}
                   />
-                ))
+                ))}<LoadMore p={pFing} /></>
               )
             )}
           </div>
