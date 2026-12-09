@@ -4,6 +4,9 @@ import { useAuth } from "@/context/AuthContext";
 import { useTranslation } from "react-i18next";
 import { AuthBar, AlertIcon, PasswordInput } from "./authParts";
 
+// Google sign-in is hidden for now; flip to true to bring the button back.
+const SHOW_GOOGLE_LOGIN = false;
+
 export default function LoginPage() {
   const { signIn, signInWithGoogle, suspensionMsg, clearSuspensionMsg } = useAuth();
   const { t } = useTranslation();
@@ -74,6 +77,7 @@ export default function LoginPage() {
             </button>
           </form>
 
+          {SHOW_GOOGLE_LOGIN && (<>
           <div className="au-or">{t("or_continue_with")}</div>
 
           <button onClick={handleGoogle} disabled={googleLoading} className="btn btn-ghost block" style={{ gap: 10 }}>
@@ -85,6 +89,7 @@ export default function LoginPage() {
             </svg>
             {googleLoading ? t("connecting") : t("continue_with_google")}
           </button>
+          </>)}
 
           <p className="au-foot">
             {t("no_account")} <Link href="/cadastro">{t("create_free_account")}</Link>
