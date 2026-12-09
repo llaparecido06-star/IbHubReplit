@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
+import { usePlans, formatPlanPrice } from "@/hooks/usePlans";
+import { PLAN_COPY, PLAN_COPY_ALIASES, PriceDisplay, Mark } from "./AssinarPage";
 import "./landing.css";
+import "./assinar.css";
 
 const base = import.meta.env.BASE_URL;
 const EDGES = 14; // stacked slabs give the phone real thickness when it turns
@@ -92,7 +95,10 @@ function Phone({ shots, alts, active, className, innerRef }: {
 }
 
 export default function LandingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { paidPlans, loading: plansLoading, error: plansError } = usePlans();
+  const showPlans = !plansLoading && !plansError && paidPlans.length > 0;
+  const planCopyInPt = !!i18n.language?.startsWith("pt"); // plan feature copy is Portuguese only (same as /assinar)
   const root = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
@@ -111,7 +117,7 @@ export default function LandingPage() {
     { img: "screenshot-perfil.jpg", title: t("landing_showcase_profiles_title"), desc: t("landing_showcase_profiles_desc") },
     { img: "screenshot-empresa.jpg", title: t("landing_feat_jobs"), desc: t("landing_feat_jobs_desc") },
   ];
-  const words = ["market", "ai", "network", "jobs", "events", "cellar", "chat"].map((k) => t(`landing_feat_${k}_desc`)).join(" ").split(/\s+/);
+  const words = ["network", "events", "cellar", "chat"].map((k) => t(`landing_feat_${k}_desc`)).join(" ").split(/\s+/);
   const faqs = [1, 2, 3, 4].map((n) => ({ q: t(`landing_faq${n}_q`), a: t(`landing_faq${n}_a`) }));
   const tickerItems = (
     <>
@@ -131,13 +137,8 @@ export default function LandingPage() {
     if (!el) return;
     el.classList.add("ready");
 
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).dataset.in = "true"; io.unobserve(e.target); } }),
-      { threshold: 0.18, rootMargin: "0px 0px -6% 0px" },
-    );
-    el.querySelectorAll("[data-reveal]").forEach((n) => io.observe(n));
     const spans = Array.from(manifestoEl.current?.querySelectorAll("span") ?? []) as HTMLElement[];
-    if (reduced) return () => io.disconnect();
+    if (reduced) return;
 
     let px = 0, py = 0, raf = 0, prev = performance.now(), lastStep = -1, lastLit = -1;
     // start tilted back and turned away, so the page opens with the phones settling into place
@@ -195,8 +196,20 @@ export default function LandingPage() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); removeEventListener("pointermove", onMove); io.disconnect(); };
+    return () => { cancelAnimationFrame(raf); removeEventListener("pointermove", onMove); };
   }, [reduced, steps.length]);
+
+  // reveal-on-scroll; re-runs when the plans section appears after its data loads
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).dataset.in = "true"; io.unobserve(e.target); } }),
+      { threshold: 0.18, rootMargin: "0px 0px -6% 0px" },
+    );
+    el.querySelectorAll("[data-reveal]:not([data-in])").forEach((n) => io.observe(n));
+    return () => io.disconnect();
+  }, [showPlans]);
 
   return (
     <div className="ap" ref={root}>
@@ -206,6 +219,8 @@ export default function LandingPage() {
           <Link href="/" aria-label="ibhub"><img src={`${base}logo-ibhub-branco.png`} alt="ibhub" width={96} height={48} style={{ height: 30, width: "auto" }} /></Link>
           <div className="hidden items-center gap-8 md:flex">
             <a className="link" href="#recursos">{t("landing_nav_recursos")}</a>
+            <a className="link" href="#como">{t("landing_nav_como")}</a>
+            {showPlans && <a className="link" href="#planos">{t("landing_nav_planos")}</a>}
             <a className="link" href="#faq">{t("landing_nav_faq")}</a>
           </div>
           <div className="flex items-center gap-4">
@@ -289,6 +304,82 @@ export default function LandingPage() {
           {words.map((w, i) => <span key={i} aria-hidden="true">{w}{" "}</span>)}
         </div>
       </section>
+
+      {/* ── Como funciona ── */}
+      <section id="como" className="mx-auto max-w-[1240px] scroll-mt-16 px-6 py-24 md:px-10 md:py-32">
+        <h2 data-reveal style={{ fontSize: "clamp(2.2rem, 5vw, 4rem)", lineHeight: 1.03 }}>{t("landing_how_title")}</h2>
+        <ol className="how mt-14 grid gap-12 md:grid-cols-4 md:gap-8">
+          {[1, 2, 3, 4].map((n) => (
+            <li key={n} data-reveal style={{ "--rd": `${n * 0.08}s` } as CSSProperties}>
+              <span className="how-n" aria-hidden="true">{n}</span>
+              <h3>{t(`landing_how_${n}_t`)}</h3>
+              <p>{t(`landing_how_${n}_d`)}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* ── Para quem é ── */}
+      <section className="py-24 md:py-32" style={{ background: "var(--bg-2)" }}>
+        <div className="mx-auto max-w-[1240px] px-6 md:px-10">
+          <h2 data-reveal style={{ fontSize: "clamp(2.2rem, 5vw, 4rem)", lineHeight: 1.03 }}>{t("landing_who_title")}</h2>
+          <div className="who mt-14">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} data-reveal>
+                <h3>{t(`landing_who_${n}_t`)}</h3>
+                <p>{t(`landing_who_${n}_d`)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Planos (mesmos dados do /assinar; o pagamento fica lá) ── */}
+      {showPlans && (
+        <section id="planos" className="scroll-mt-16 px-6 py-24 md:py-32">
+          <div className="mx-auto max-w-[1240px]">
+            <div className="mb-12 text-center">
+              <h2 data-reveal style={{ fontSize: "clamp(2.2rem, 5vw, 4rem)", lineHeight: 1.03 }}>{t("plans_invest_growth")}</h2>
+              <p data-reveal className="mx-auto mt-4 max-w-[40ch]" style={{ "--rd": "0.1s", color: "var(--ivory-dim)", fontSize: "1.1rem" } as CSSProperties}>{t("plans_no_fine_print")}</p>
+            </div>
+            <div className="as" data-reveal>
+              <div className="as-plans">
+                {[...paidPlans].sort((a, b) => a.price_cents - b.price_cents).map((plan) => {
+                  const planKey = plan.name.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+                  const isPopular = plan.id === "empresa" || planKey.includes("exclusive") || plan.price_cents === 37500;
+                  const copy = PLAN_COPY[plan.id] ?? PLAN_COPY[planKey] ?? PLAN_COPY[PLAN_COPY_ALIASES[planKey] ?? ""] ?? null;
+                  const price = formatPlanPrice(plan);
+                  const highlights = planCopyInPt ? (copy?.features.filter((f) => f.included).slice(0, 4) ?? []) : [];
+                  return (
+                    <article key={plan.id} className={`as-card${isPopular ? " pop" : ""}`}>
+                      {isPopular && <span className="as-flag">{t("landing_plans_rec")}</span>}
+                      <h3 className="as-name">{plan.name}</h3>
+                      {planCopyInPt && copy?.tagline && <p className="as-tagline">{copy.tagline}</p>}
+                      <p className="as-credits">{t("landing_plans_credits", { n: plan.ai_search_credits ?? 0 })}</p>
+                      <div className="as-price">
+                        <PriceDisplay priceStr={price.main} />
+                        {price.period && <div className="per">{price.period}</div>}
+                      </div>
+                      {highlights.length > 0 && (
+                        <ul className="as-feats">
+                          {highlights.map((f) => (
+                            <li key={f.label}><Mark ok /><div><strong>{f.label}</strong></div></li>
+                          ))}
+                        </ul>
+                      )}
+                      <a href="/assinar#planos" className={`${isPopular ? "btn btn-ink" : "btn btn-ghost"} block`} style={{ marginTop: "auto" }}>{t("landing_plans_cta")}</a>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+            <p className="mt-10 flex flex-wrap items-center justify-center gap-x-3 text-center" style={{ color: "var(--ivory-dim)" }}>
+              {t("landing_plans_free")}
+              <Link href="/cadastro" className="more">{t("landing_cta_full")} <Chevron /></Link>
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* ── FAQ ── */}
       <section id="faq" className="scroll-mt-16 py-28" style={{ background: "var(--bg-2)" }}>
