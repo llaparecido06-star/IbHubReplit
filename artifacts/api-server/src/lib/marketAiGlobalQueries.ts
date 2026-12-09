@@ -1,4 +1,4 @@
-// Consultas à base global de comércio exterior (rankings, totais, séries temporais).
+// Consultas à base global de comércio exterior e totais exatos (também usados pelas consultas do Brasil).
 import { toSlug, PAIS_LABELS, getTradePriceInfo, FILTERED_RPC_DIMENSIONS } from "./marketAiRouter.js";
 import { type SessionFiltros, buildPeriodFilter, emptyResultMsg, toolFailureMsg, unsupportedToolFilterMsg, retailNum } from "./marketAiQueryBasics.js";
 import { normalizeGeoValue, stripAccents, normalizePaisOrigem, mergeCountryRows } from "./marketAiGeoNormalization.js";
