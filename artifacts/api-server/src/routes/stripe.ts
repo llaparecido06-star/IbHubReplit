@@ -13,9 +13,9 @@ import { claimStripeEvent, createReservedStripeCheckout, finishStripeEvent } fro
 import { LaunchOfferError, prepareLaunchOffer, LAUNCH_OFFER_END } from "../lib/launchOffer.js";
 import { parseLaunchReferral, resolveLaunchAttribution } from "../lib/launchAttribution.js";
 import { validateBody } from "../middlewares/validate.js";
-import { enqueueSubscriptionPaymentFailedEmail } from "../lib/subscriptionEmail.js";
 
-import { fetchPlanPriceIds, getInvoiceSubscriptionId, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, normalizePlanId, resolveUserId, supabaseAdmin, supabaseUrl, updateProfileOrThrow } from "../lib/stripeBilling.js";
+
+import { fetchPlanPriceIds, getLegacyStripePlanOptions, getPeriodEnd, getProfileSubscriptionState, normalizePlanId, resolveUserId, supabaseAdmin, supabaseUrl } from "../lib/stripeBilling.js";
 import { handleInvoicePaid } from "../lib/stripeWebhook/invoicePaid.js";
 import type { StripeWebhookContext } from "../lib/stripeWebhook/context.js";
 import { handleChargeRefunded } from "../lib/stripeWebhook/chargeRefunded.js";
@@ -24,6 +24,7 @@ import { handleCheckoutSessionCompleted } from "../lib/stripeWebhook/checkoutSes
 import { handleCheckoutSessionAsyncPaymentSucceeded } from "../lib/stripeWebhook/checkoutSessionAsyncPaymentSucceeded.js";
 import { handleCustomerSubscriptionUpdated } from "../lib/stripeWebhook/customerSubscriptionUpdated.js";
 import { handleCustomerSubscriptionDeleted } from "../lib/stripeWebhook/customerSubscriptionDeleted.js";
+import { handleInvoicePaymentFailed } from "../lib/stripeWebhook/invoicePaymentFailed.js";
 
 const router: IRouter = Router();
 
@@ -864,44 +865,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "checkout.session.async_payment_succeeded": await handleCheckoutSessionAsyncPaymentSucceeded(context); break;
       case "customer.subscription.updated": await handleCustomerSubscriptionUpdated(context); break;
       case "customer.subscription.deleted": await handleCustomerSubscriptionDeleted(context); break;
-
-      case "invoice.payment_failed": {
-        const inv      = event.data.object as Stripe.Invoice;
-        const custId   = typeof inv.customer === "string" ? inv.customer : undefined;
-        const userId   = await resolveUserId(undefined, custId, account);
-        if (userId) {
-          const current = await getProfileSubscriptionState(userId);
-          const failedSubscriptionId = getInvoiceSubscriptionId(inv);
-          if (!failedSubscriptionId || failedSubscriptionId !== current.subscriptionId || current.account !== account) {
-            req.log.warn(
-              {
-                userId,
-                ignoredSubscriptionId: failedSubscriptionId,
-                activeSubscriptionId: current.subscriptionId,
-              },
-              "ignored failed invoice from a non-current subscription",
-            );
-            break;
-          }
-          const live = await stripe.subscriptions.retrieve(failedSubscriptionId);
-          if (live.status !== "past_due") break;
-          await updateProfileOrThrow(userId, { stripe_subscription_status: "past_due" });
-          if (current.plan && current.plan !== "gratuito") {
-            const paymentUrl = typeof (inv as any).hosted_invoice_url === "string"
-              ? (inv as any).hosted_invoice_url
-              : null;
-            await enqueueSubscriptionPaymentFailedEmail({
-              userId,
-              planId: current.plan,
-              paymentUrl,
-              failureKey: `stripe:${inv.id}`,
-            });
-          }
-        } else if (custId) {
-          throw new Error(`Could not resolve profile for failed invoice customer ${custId}`);
-        }
-        break;
-      }
+      case "invoice.payment_failed": await handleInvoicePaymentFailed(context); break;
     }
     if (lease && !lease.duplicate) await finishStripeEvent(supabaseAdmin, account, event.id, lease.token, true);
   } catch (err: unknown) {
