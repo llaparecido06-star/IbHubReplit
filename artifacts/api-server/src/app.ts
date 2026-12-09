@@ -103,7 +103,7 @@ app.use("/api/uploads", requireBearerToken);
 // chat/video routes stream through temporary files and do not use this parser.
 app.use("/api/uploads", express.json({ limit: "75mb" }));
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true, limit: "75mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // ─── Rate limiting ─────────────────────────────────────────────────────────
 // Tight cap on the highest-risk surfaces (admin actions, billing/checkout,
