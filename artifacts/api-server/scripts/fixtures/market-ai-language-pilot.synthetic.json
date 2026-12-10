@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "source": "synthetic_only",
+  "cases": [
+    {
+      "id": "imports-top-destinations",
+      "question": "Quais foram os três principais destinos das exportações da Vinícola Aurora em 2026?",
+      "baselineAnswer": "Ranking de países de destino por participação no valor FOB — Vinícola Aurora, 2026:\n1. Itália — 42,5%\n2. Japão — 31,0%\n3. Canadá — 18,2%",
+      "requiredFacts": ["Vinícola Aurora", "2026", "destinos", "valor FOB", "Itália", "42,5%", "Japão", "31,0%", "Canadá", "18,2%"]
+    },
+    {
+      "id": "imports-empty-origin",
+      "question": "Quais importadores não compraram vinho de origem Chile em 2026?",
+      "baselineAnswer": "No recorte de 2026, não foram encontrados importadores sem compras de origem Chile nesta consulta. A base não permite afirmar ausência fora desse período e filtro.",
+      "requiredFacts": ["2026", "Chile", "não foram encontrados importadores", "não permite afirmar ausência fora desse período e filtro"]
+    },
+    {
+      "id": "imports-share-evolution",
+      "question": "Como evoluiu a participação da Importadora Serra Alta nas compras de vinhos da Argentina entre 2025 e 2026?",
+      "baselineAnswer": "Evolução da participação no valor FOB — Importadora Serra Alta, origem Argentina:\n2025: 18,2%\n2026: 21,4%\nVariação: +3,2 p.p.",
+      "requiredFacts": ["Importadora Serra Alta", "Argentina", "2025", "18,2%", "2026", "21,4%", "+3,2 p.p."]
+    },
+    {
+      "id": "retail-monthly",
+      "question": "Quais foram os três rótulos de vinho tinto mais vendidos no varejo em março de 2026?",
+      "baselineAnswer": "Ranking de rótulos de vinho tinto no varejo — março de 2026, por unidades vendidas:\n1. Rótulo Vale Dourado — 1.240 unidades\n2. Rótulo Serra Azul — 980 unidades\n3. Rótulo Campo Alto — 760 unidades",
+      "requiredFacts": ["rótulos", "vinho tinto", "varejo", "março de 2026", "unidades vendidas", "Rótulo Vale Dourado", "1.240 unidades", "Rótulo Serra Azul", "980 unidades", "Rótulo Campo Alto", "760 unidades"]
+    },
+    {
+      "id": "clarification-metric",
+      "question": "Quais foram os maiores importadores de vinho francês?",
+      "baselineAnswer": "Você quer comparar os importadores pelo valor FOB ou pelo volume? A lista muda conforme a métrica.",
+      "requiredFacts": ["importadores", "valor FOB", "volume", "a lista muda conforme a métrica"]
+    },
+    {
+      "id": "price-average",
+      "question": "Qual foi o preço médio das importações de vinho italiano em 2026?",
+      "baselineAnswer": "Preço médio das importações com origem Itália em 2026: US$ 3,75 por C9L.",
+      "requiredFacts": ["preço médio", "Itália", "2026", "US$ 3,75 por C9L"]
+    }
+  ]
+}

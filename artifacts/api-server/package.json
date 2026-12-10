@@ -13,6 +13,7 @@
     "market-ai:review-corpus": "node --experimental-strip-types ./scripts/review-market-ai-regression-corpus.mjs",
     "market-ai:adjudicate-corpus": "node --experimental-strip-types ./scripts/adjudicate-market-ai-regression-corpus.mjs",
     "market-ai:import-corpus": "node --experimental-strip-types ./scripts/import-market-ai-regression-corpus.mjs",
+    "market-ai:language-pilot": "node --experimental-strip-types ./scripts/market-ai-language-pilot.ts",
     "test:market-migrations": "bash ./scripts/verify-market-ai-migrations.sh"
   },
   "dependencies": {
@@ -45,6 +46,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@electric-sql/pglite": "^0.5.11",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
