@@ -1,42 +1,194 @@
 {
-  "version": 1,
+  "version": 2,
   "source": "synthetic_only",
+  "coveredSources": [
+    "market_global",
+    "market_brasil_imports",
+    "EXP_BRASIL",
+    "market_brasil_retail",
+    "_ideal360",
+    "EXP_ARGENTINA",
+    "EXP_CHILE",
+    "EXP_URUGUAI",
+    "IMP_COLOMBIA",
+    "IMP_EQUADOR",
+    "IMP_MEXICO",
+    "IMP_PANAMA",
+    "IMP_PERU",
+    "IMP_REPDOMINICANA",
+    "wine_imports"
+  ],
   "cases": [
     {
-      "id": "imports-top-destinations",
-      "question": "Quais foram os três principais destinos das exportações da Vinícola Aurora em 2026?",
-      "baselineAnswer": "Ranking de países de destino por participação no valor FOB — Vinícola Aurora, 2026:\n1. Itália — 42,5%\n2. Japão — 31,0%\n3. Canadá — 18,2%",
-      "requiredFacts": ["Vinícola Aurora", "2026", "destinos", "valor FOB", "Itália", "42,5%", "Japão", "31,0%", "Canadá", "18,2%"]
+      "id": "global-imports-origin",
+      "base": "market_global",
+      "baseLabel": "Global · Importação",
+      "question": "Quais países lideraram as importações globais de vinho em 2026?",
+      "baselineAnswer": "Importações globais de vinho por país de origem, participação no valor FOB, 2026:\n1. França — 28,4%\n2. Itália — 22,1%\n3. Espanha — 16,7%",
+      "requiredFacts": ["Importações globais", "país de origem", "valor FOB", "2026", "França", "28,4%", "Itália", "22,1%", "Espanha", "16,7%"],
+      "analysisInstruction": "Destaque quem aparece na primeira posição e compare somente a ordem e os percentuais apresentados, sem explicar causas.",
+      "analysisMarkers": [["França", "primeira posição", "lidera"]]
     },
     {
-      "id": "imports-empty-origin",
-      "question": "Quais importadores não compraram vinho de origem Chile em 2026?",
-      "baselineAnswer": "No recorte de 2026, não foram encontrados importadores sem compras de origem Chile nesta consulta. A base não permite afirmar ausência fora desse período e filtro.",
-      "requiredFacts": ["2026", "Chile", "não foram encontrados importadores", "não permite afirmar ausência fora desse período e filtro"]
+      "id": "brazil-imports-origin",
+      "base": "market_brasil_imports",
+      "baseLabel": "Brasil · Importação",
+      "question": "Quais origens tiveram maior participação nas importações brasileiras de vinho em 2026?",
+      "baselineAnswer": "Importações brasileiras de vinho por país de origem, participação no valor FOB, 2026:\n1. Chile — 34,2%\n2. Argentina — 27,6%\n3. Portugal — 14,8%",
+      "requiredFacts": ["Importações brasileiras", "país de origem", "valor FOB", "2026", "Chile", "34,2%", "Argentina", "27,6%", "Portugal", "14,8%"],
+      "analysisInstruction": "Destaque a origem no primeiro lugar e limite a leitura às participações mostradas.",
+      "analysisMarkers": [["Chile", "primeiro lugar", "lidera"]]
     },
     {
-      "id": "imports-share-evolution",
-      "question": "Como evoluiu a participação da Importadora Serra Alta nas compras de vinhos da Argentina entre 2025 e 2026?",
-      "baselineAnswer": "Evolução da participação no valor FOB — Importadora Serra Alta, origem Argentina:\n2025: 18,2%\n2026: 21,4%\nVariação: +3,2 p.p.",
-      "requiredFacts": ["Importadora Serra Alta", "Argentina", "2025", "18,2%", "2026", "21,4%", "+3,2 p.p."]
+      "id": "brazil-exports-destination",
+      "base": "EXP_BRASIL",
+      "baseLabel": "Brasil · Exportação",
+      "question": "Quais destinos receberam mais vinho brasileiro em 2026?",
+      "baselineAnswer": "Exportações brasileiras de vinho por país de destino, participação no valor FOB, 2026:\n1. Paraguai — 29,3%\n2. Estados Unidos — 21,7%\n3. Reino Unido — 12,5%",
+      "requiredFacts": ["Exportações brasileiras", "país de destino", "valor FOB", "2026", "Paraguai", "29,3%", "Estados Unidos", "21,7%", "Reino Unido", "12,5%"],
+      "analysisInstruction": "Explique qual destino lidera a lista sem atribuir motivos ou tendências não exibidos.",
+      "analysisMarkers": [["Paraguai", "lidera", "primeiro lugar"]]
     },
     {
-      "id": "retail-monthly",
-      "question": "Quais foram os três rótulos de vinho tinto mais vendidos no varejo em março de 2026?",
-      "baselineAnswer": "Ranking de rótulos de vinho tinto no varejo — março de 2026, por unidades vendidas:\n1. Rótulo Vale Dourado — 1.240 unidades\n2. Rótulo Serra Azul — 980 unidades\n3. Rótulo Campo Alto — 760 unidades",
-      "requiredFacts": ["rótulos", "vinho tinto", "varejo", "março de 2026", "unidades vendidas", "Rótulo Vale Dourado", "1.240 unidades", "Rótulo Serra Azul", "980 unidades", "Rótulo Campo Alto", "760 unidades"]
+      "id": "brazil-retail-labels",
+      "base": "market_brasil_retail",
+      "baseLabel": "Brasil · Varejo",
+      "question": "Quais rótulos tiveram mais unidades vendidas no varejo em março de 2026?",
+      "baselineAnswer": "Varejo brasileiro por unidades vendidas — março de 2026:\n1. Rótulo Vale Dourado — 1.240 unidades\n2. Rótulo Serra Azul — 980 unidades\n3. Rótulo Campo Alto — 760 unidades",
+      "requiredFacts": ["Varejo brasileiro", "unidades vendidas", "março de 2026", "Rótulo Vale Dourado", "1.240 unidades", "Rótulo Serra Azul", "980 unidades", "Rótulo Campo Alto", "760 unidades"],
+      "analysisInstruction": "Destaque a ordem dos rótulos e o líder por unidades, sem generalizar para outros meses.",
+      "analysisMarkers": [["Vale Dourado", "lidera", "maior número"]]
     },
     {
-      "id": "clarification-metric",
-      "question": "Quais foram os maiores importadores de vinho francês?",
-      "baselineAnswer": "Você quer comparar os importadores pelo valor FOB ou pelo volume? A lista muda conforme a métrica.",
-      "requiredFacts": ["importadores", "valor FOB", "volume", "a lista muda conforme a métrica"]
+      "id": "ideal360-document",
+      "base": "_ideal360",
+      "baseLabel": "Ideal 360° · Documento",
+      "question": "Quais orientações o documento apresenta para preparar uma reunião com compradores?",
+      "baselineAnswer": "O documento recomenda três ações para preparar a reunião: definir o objetivo comercial, selecionar os produtos adequados ao perfil do comprador e levar uma proposta de próximos passos.",
+      "requiredFacts": ["documento", "três ações", "objetivo comercial", "perfil do comprador", "próximos passos"],
+      "analysisInstruction": "Faça uma síntese curta apenas das orientações citadas no documento; não acrescente prática externa.",
+      "analysisMarkers": [["ações em sequência", "preparação", "preparar", "reunião", "nesta ordem", "ordem"], ["objetivo", "perfil", "próximos passos"]]
     },
     {
-      "id": "price-average",
-      "question": "Qual foi o preço médio das importações de vinho italiano em 2026?",
-      "baselineAnswer": "Preço médio das importações com origem Itália em 2026: US$ 3,75 por C9L.",
-      "requiredFacts": ["preço médio", "Itália", "2026", "US$ 3,75 por C9L"]
+      "id": "argentina-exports",
+      "base": "EXP_ARGENTINA",
+      "baseLabel": "Argentina · Exportação",
+      "question": "Quais destinos lideraram as exportações de vinho argentino em 2026?",
+      "baselineAnswer": "Exportações argentinas de vinho por país de destino, participação no valor FOB, 2026:\n1. Brasil — 32,8%\n2. Estados Unidos — 19,6%\n3. Reino Unido — 11,4%",
+      "requiredFacts": ["Exportações argentinas", "país de destino", "valor FOB", "2026", "Brasil", "32,8%", "Estados Unidos", "19,6%", "Reino Unido", "11,4%"],
+      "analysisInstruction": "Destaque o destino na primeira posição e não atribua causas à diferença entre destinos.",
+      "analysisMarkers": [["Brasil", "primeira posição", "lidera"]]
+    },
+    {
+      "id": "chile-exports",
+      "base": "EXP_CHILE",
+      "baseLabel": "Chile · Exportação",
+      "question": "Quais destinos tiveram maior participação nas exportações de vinho chileno em 2026?",
+      "baselineAnswer": "Exportações chilenas de vinho por país de destino, participação no valor FOB, 2026:\n1. Estados Unidos — 25,4%\n2. Reino Unido — 17,2%\n3. Brasil — 10,8%",
+      "requiredFacts": ["Exportações chilenas", "país de destino", "valor FOB", "2026", "Estados Unidos", "25,4%", "Reino Unido", "17,2%", "Brasil", "10,8%"],
+      "analysisInstruction": "Indique o destino que aparece no topo e descreva somente a ordem observada.",
+      "analysisMarkers": [["Estados Unidos", "topo", "lidera"]]
+    },
+    {
+      "id": "uruguay-exports",
+      "base": "EXP_URUGUAI",
+      "baseLabel": "Uruguai · Exportação",
+      "question": "Quais foram os principais destinos do vinho uruguaio em 2026?",
+      "baselineAnswer": "Exportações uruguaias de vinho por país de destino, participação no valor FOB, 2026:\n1. Brasil — 38,1%\n2. Paraguai — 20,4%\n3. Argentina — 13,7%",
+      "requiredFacts": ["Exportações uruguaias", "país de destino", "valor FOB", "2026", "Brasil", "38,1%", "Paraguai", "20,4%", "Argentina", "13,7%"],
+      "analysisInstruction": "Destaque o destino líder sem afirmar que o padrão vale para outros períodos.",
+      "analysisMarkers": [["Brasil", "líder", "primeira posição"]]
+    },
+    {
+      "id": "colombia-imports",
+      "base": "IMP_COLOMBIA",
+      "baseLabel": "Colômbia · Importação",
+      "question": "Quais origens responderam pelas maiores participações nas importações colombianas de vinho em 2026?",
+      "baselineAnswer": "Importações colombianas de vinho por país de origem, participação no valor FOB, 2026:\n1. Chile — 30,6%\n2. Argentina — 24,9%\n3. Espanha — 15,3%",
+      "requiredFacts": ["Importações colombianas", "país de origem", "valor FOB", "2026", "Chile", "30,6%", "Argentina", "24,9%", "Espanha", "15,3%"],
+      "analysisInstruction": "Resuma quem lidera e a ordem seguinte, sem sugerir razões comerciais.",
+      "analysisMarkers": [["Chile", "lidera", "primeiro lugar"]]
+    },
+    {
+      "id": "ecuador-imports",
+      "base": "IMP_EQUADOR",
+      "baseLabel": "Equador · Importação",
+      "question": "Quais países foram as principais origens das importações equatorianas de vinho em 2026?",
+      "baselineAnswer": "Importações equatorianas de vinho por país de origem, participação no valor FOB, 2026:\n1. Espanha — 27,2%\n2. Chile — 23,5%\n3. Itália — 18,1%",
+      "requiredFacts": ["Importações equatorianas", "país de origem", "valor FOB", "2026", "Espanha", "27,2%", "Chile", "23,5%", "Itália", "18,1%"],
+      "analysisInstruction": "Destaque a origem no primeiro lugar e permaneça dentro do recorte apresentado.",
+      "analysisMarkers": [["Espanha", "primeiro lugar", "lidera"]]
+    },
+    {
+      "id": "mexico-imports",
+      "base": "IMP_MEXICO",
+      "baseLabel": "México · Importação",
+      "question": "Quais foram as três maiores origens das importações mexicanas de vinho em 2026?",
+      "baselineAnswer": "Importações mexicanas de vinho por país de origem, participação no valor FOB, 2026:\n1. Espanha — 31,7%\n2. Chile — 20,2%\n3. Argentina — 14,6%",
+      "requiredFacts": ["Importações mexicanas", "país de origem", "valor FOB", "2026", "Espanha", "31,7%", "Chile", "20,2%", "Argentina", "14,6%"],
+      "analysisInstruction": "Mostre qual origem lidera e não extrapole para volume ou preço.",
+      "analysisMarkers": [["Espanha", "lidera", "maior participação"]]
+    },
+    {
+      "id": "panama-imports",
+      "base": "IMP_PANAMA",
+      "baseLabel": "Panamá · Importação",
+      "question": "Quais origens tiveram maior participação nas importações de vinho do Panamá em 2026?",
+      "baselineAnswer": "Importações panamenhas de vinho por país de origem, participação no valor FOB, 2026:\n1. Espanha — 28,9%\n2. Chile — 22,3%\n3. Itália — 16,4%",
+      "requiredFacts": ["Importações panamenhas", "país de origem", "valor FOB", "2026", "Espanha", "28,9%", "Chile", "22,3%", "Itália", "16,4%"],
+      "analysisInstruction": "Destaque a origem no topo e não infira comportamento de compra fora do dado.",
+      "analysisMarkers": [["Espanha", "topo", "lidera"]]
+    },
+    {
+      "id": "peru-imports",
+      "base": "IMP_PERU",
+      "baseLabel": "Peru · Importação",
+      "question": "Quais países lideraram as importações peruanas de vinho em 2026?",
+      "baselineAnswer": "Importações peruanas de vinho por país de origem, participação no valor FOB, 2026:\n1. Chile — 35,1%\n2. Espanha — 21,8%\n3. Argentina — 13,2%",
+      "requiredFacts": ["Importações peruanas", "país de origem", "valor FOB", "2026", "Chile", "35,1%", "Espanha", "21,8%", "Argentina", "13,2%"],
+      "analysisInstruction": "Resuma quem lidera no recorte e mantenha a conclusão limitada a 2026.",
+      "analysisMarkers": [["Chile", "lidera", "primeira posição"]]
+    },
+    {
+      "id": "dominican-republic-imports",
+      "base": "IMP_REPDOMINICANA",
+      "baseLabel": "República Dominicana · Importação",
+      "question": "Quais origens tiveram maior participação nas importações dominicanas de vinho em 2026?",
+      "baselineAnswer": "Importações da República Dominicana por país de origem, participação no valor FOB, 2026:\n1. Espanha — 33,4%\n2. Chile — 18,7%\n3. França — 12,9%",
+      "requiredFacts": ["Importações da República Dominicana", "país de origem", "valor FOB", "2026", "Espanha", "33,4%", "Chile", "18,7%", "França", "12,9%"],
+      "analysisInstruction": "Destaque a primeira origem e descreva a ordem sem explicar causas.",
+      "analysisMarkers": [["Espanha", "primeira origem", "lidera"]]
+    },
+    {
+      "id": "wine-imports-france-export",
+      "base": "wine_imports",
+      "baseLabel": "Base compartilhada · França · Exportação",
+      "question": "Quais destinos receberam mais vinho francês em 2026?",
+      "baselineAnswer": "Exportações francesas de vinho por país de destino, participação no valor FOB, 2026:\n1. Alemanha — 24,6%\n2. Reino Unido — 19,8%\n3. Estados Unidos — 17,1%",
+      "requiredFacts": ["Exportações francesas", "país de destino", "valor FOB", "2026", "Alemanha", "24,6%", "Reino Unido", "19,8%", "Estados Unidos", "17,1%"],
+      "analysisInstruction": "Destaque o destino no primeiro lugar e evite causas ou contexto externo.",
+      "analysisMarkers": [["Alemanha", "primeiro lugar", "lidera"]]
+    },
+    {
+      "id": "wine-imports-usa-import",
+      "base": "wine_imports",
+      "baseLabel": "Base compartilhada · Estados Unidos · Importação",
+      "question": "Quais foram as principais origens das importações de vinho dos Estados Unidos em 2026?",
+      "baselineAnswer": "Importações de vinho dos Estados Unidos por país de origem, participação no valor FOB, 2026:\n1. Itália — 26,3%\n2. França — 23,7%\n3. Espanha — 14,5%",
+      "requiredFacts": ["Importações de vinho dos Estados Unidos", "país de origem", "valor FOB", "2026", "Itália", "26,3%", "França", "23,7%", "Espanha", "14,5%"],
+      "analysisInstruction": "Destaque a origem na primeira posição sem generalizar além da consulta.",
+      "analysisMarkers": [["Itália", "primeira posição", "lidera"]]
+    },
+    {
+      "id": "brazil-imports-no-data-control",
+      "base": "market_brasil_imports",
+      "baseLabel": "Brasil · Importação · Controle de ausência",
+      "question": "Quais foram as compras de origem fictícia X em 2026?",
+      "baselineAnswer": "A consulta não encontrou registros de origem fictícia X no recorte de 2026. Isso não permite concluir que não existam registros em outros períodos ou filtros.",
+      "requiredFacts": ["não encontrou registros", "fictícia X", "2026", "não permite concluir", "outros períodos ou filtros"],
+      "analysisInstruction": "Não extrapole a ausência: reforce apenas que o resultado vale para o recorte consultado.",
+      "analysisMarkers": [],
+      "analysisMayBeEmpty": true
     }
   ]
 }

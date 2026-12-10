@@ -3,9 +3,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  findUncoveredLanguagePilotBases,
+  scoreLanguagePilotAnalysis,
   scoreLanguagePilotAnswer,
   type MarketAiLanguagePilotCase,
 } from "../src/lib/marketAiLanguagePilot.ts";
+import { TABLE_MAP } from "../src/lib/marketAiRouter.ts";
 
 const MODEL = "claude-haiku-5-5";
 const MAX_TOKENS = 8192;
@@ -17,17 +20,21 @@ const FIXTURE_PATH = resolve(SCRIPT_DIR, "fixtures/market-ai-language-pilot.synt
 const OUTPUT_DIR = resolve(SCRIPT_DIR, "../../../generated-artifacts/market-ai-language-pilot");
 
 interface PilotFixture {
-  version: number;
+  version: 2;
   source: "synthetic_only";
+  coveredSources: string[];
   cases: MarketAiLanguagePilotCase[];
 }
 
 interface PilotResult {
   id: string;
+  base: string;
+  baseLabel: string;
   question: string;
   baselineAnswer: string;
-  claudeAnswer: string;
-  score: ReturnType<typeof scoreLanguagePilotAnswer>;
+  analysis: string;
+  baselineScore: ReturnType<typeof scoreLanguagePilotAnswer>;
+  analysisScore: ReturnType<typeof scoreLanguagePilotAnalysis>;
   latencyMs: number;
   inputTokens: number;
   outputTokens: number;
@@ -46,10 +53,10 @@ function isRetryable(error: unknown): boolean {
     || name === "APIConnectionTimeoutError";
 }
 
-async function createAnswerWithRetry(
+async function createAnalysisWithRetry(
   client: Anthropic,
   testCase: MarketAiLanguagePilotCase,
-): Promise<{ answer: string; inputTokens: number; outputTokens: number }> {
+): Promise<{ analysis: string; inputTokens: number; outputTokens: number }> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -57,31 +64,40 @@ async function createAnswerWithRetry(
         model: MODEL,
         max_tokens: MAX_TOKENS,
         system: [
-          "Você revisa a redação de uma resposta da IA de Mercado já conferida pelo servidor.",
-          "Escreva em português brasileiro, com tom natural, direto e prestativo.",
-          "Use somente os fatos da resposta aprovada. Preserve todos os nomes, valores, datas, métricas, unidades e ressalvas exatamente.",
-          "Não acrescente nomes, números, países, recomendações ou conclusões que não estejam na resposta aprovada.",
-          "Não transforme uma ausência dentro do recorte em uma afirmação geral.",
-          "Se for uma pergunta de esclarecimento, preserve a dúvida e as opções.",
-          "Retorne apenas a resposta final, sem explicar as instruções.",
+          "Você acrescenta uma análise curta a uma resposta da IA de Mercado que já foi produzida e conferida pelo servidor.",
+          "Use exclusivamente o conteúdo de `approved_answer` como fonte. Não use internet, busca, conhecimento externo ou fatos lembrados.",
+          "A resposta aprovada será exibida sem alterações; produza somente um parágrafo chamado Leitura dos dados.",
+          "Pode apontar uma ordem ou liderança visível e calcular diferença em pontos percentuais entre percentuais exibidos; não invente causas, previsões ou recomendações.",
+          "Não introduza nomes, países, datas, métricas ou unidades ausentes. Qualquer diferença numérica calculada precisa resultar diretamente dos percentuais da resposta aprovada.",
+          "Não deixe a análise vazia quando a resposta trouxer vários itens, uma ordenação ou uma comparação direta.",
+          "Devolva análise vazia somente para pergunta de esclarecimento, ausência de dados ou quando a resposta aprovada não sustentar nenhuma leitura adicional.",
+          "Escreva em português brasileiro, com tom natural, claro e conciso, em no máximo duas frases.",
+          "Não escreva um título como 'Leitura dos dados' dentro de `analysis`; a interface acrescentará o título.",
+          "Retorne somente JSON válido no formato {\"analysis\":\"texto ou string vazia\"}.",
         ].join(" "),
         messages: [{
           role: "user",
           content: JSON.stringify({
             question: testCase.question,
             approved_answer: testCase.baselineAnswer,
-            facts_that_must_remain: testCase.requiredFacts,
+            instruction: testCase.analysisInstruction,
           }),
         }],
       });
-      const answer = response.content
+      const responseText = response.content
         .filter((block): block is Anthropic.TextBlock => block.type === "text")
         .map(block => block.text)
         .join("\n")
         .trim();
-      if (!answer) throw new Error("Claude returned an empty text answer");
+      const jsonText = responseText
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/, "");
+      const parsed = JSON.parse(jsonText) as { analysis?: unknown };
+      if (typeof parsed.analysis !== "string") {
+        throw new Error("Claude response must contain a string analysis field");
+      }
       return {
-        answer,
+        analysis: parsed.analysis.trim(),
         inputTokens: response.usage.input_tokens,
         outputTokens: response.usage.output_tokens,
       };
@@ -99,47 +115,52 @@ function money(value: number): string {
 }
 
 function markdownReport(results: PilotResult[], totals: {
+  coveredBases: string[];
   averageLatencyMs: number;
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd: number;
 }): string {
-  const passed = results.filter(result => result.score.passed).length;
+  const passed = results.filter(result => result.analysisScore.passed).length;
   const sections = results.map(result => [
-    `## ${result.id} — ${result.score.passed ? "automated checks passed" : "review required"}`,
+    `## ${result.baseLabel} · ${result.id} — ${result.analysisScore.passed ? "verificação automática passou" : "revisar"}`,
     "",
-    `**Question:** ${result.question}`,
+    `**Pergunta:** ${result.question}`,
     "",
-    "**A — Server-formatted baseline**",
+    "**A — Resposta determinística do servidor**",
     "",
     result.baselineAnswer,
     "",
-    "**B — Claude Haiku 5.5**",
+    "**B — Resposta do servidor + análise Claude Haiku 5.5**",
     "",
-    result.claudeAnswer,
+    result.baselineAnswer,
+    result.analysis ? `\n**Leitura dos dados:** ${result.analysis}` : "\n**Leitura dos dados:** (sem análise adicional)",
     "",
-    `Automated fact check: ${result.score.passed ? "passed" : "failed"}; `
-      + `missing facts: ${result.score.missingFacts.join(", ") || "none"}; `
-      + `unexpected numbers: ${result.score.unexpectedNumbers.join(", ") || "none"}.`,
+    `Verificação automática da análise: ${result.analysisScore.passed ? "passou" : "revisar"}; `
+      + `conceitos esperados ausentes: ${result.analysisScore.missingAnalysisMarkers.join(", ") || "nenhum"}; `
+      + `números novos: ${result.analysisScore.unexpectedNumbers.join(", ") || "nenhum"}; `
+      + `comprimento acima do limite: ${result.analysisScore.tooLong ? "sim" : "não"}.`,
     "",
   ].join("\n"));
   return [
-    "# IA de Mercado — language pilot",
+    "# IA de Mercado — piloto de análise baseada na resposta",
     "",
-    "- Source: synthetic fixtures only; no live user conversations or database records were sent.",
-    `- Model: ${MODEL} via the direct Anthropic API.`,
-    `- Cases passing automated checks: ${passed}/${results.length}.`,
-    `- Average latency: ${totals.averageLatencyMs} ms.`,
-    `- Tokens: ${totals.inputTokens} input / ${totals.outputTokens} output.`,
-    `- Estimated API cost: ${money(totals.estimatedCostUsd)} USD, using the published rates for prompts under 100k tokens.`,
-    "- The automated check flags missing required phrases and numbers not present in the baseline; it does not prove that every free-form claim is grounded.",
-    "- This report does not change production behavior. Review each pair before considering a user-facing trial.",
+    "- Fonte: casos sintéticos; nenhuma conversa real, consulta ao banco ou dado de usuário foi enviado.",
+    `- Modelo: ${MODEL}, pela API direta da Anthropic, sem ferramenta de internet ou busca.`,
+    "- Tratamento B: mantém intacta a resposta determinística e acrescenta apenas uma seção curta de análise.",
+    `- Cobertura de bases: ${totals.coveredBases.length} tabelas físicas — ${totals.coveredBases.join(", ")}.`,
+    `- Casos aprovados nas verificações automáticas: ${passed}/${results.length}.`,
+    `- Latência média: ${totals.averageLatencyMs} ms.`,
+    `- Tokens: ${totals.inputTokens} de entrada / ${totals.outputTokens} de saída.`,
+    `- Custo estimado na API: ${money(totals.estimatedCostUsd)} USD, com a tarifa publicada para prompts abaixo de 100 mil tokens.`,
+    "- A validação aponta números novos (exceto diferenças em pontos percentuais recalculáveis), conceitos ausentes e análises longas; não prova que toda afirmação livre está fundamentada.",
+    "- Este piloto não altera a IA em produção. Revise cada análise antes de considerar um teste com usuários.",
     "",
-    "## Manual review",
+    "## Revisão manual",
     "",
-    "- [ ] Claude wording is more natural and still clear.",
-    "- [ ] Every answer preserves the intended scope and all caveats.",
-    "- [ ] No unsupported claim appears in the Claude answers.",
+    "- [ ] A análise é útil e decorre apenas da resposta aprovada.",
+    "- [ ] A análise preserva recorte, período, métrica e ressalvas.",
+    "- [ ] Não há causa, previsão ou dado externo apresentado como fato.",
     "",
     ...sections,
   ].join("\n");
@@ -152,8 +173,20 @@ async function main(): Promise<void> {
   }
 
   const fixture = JSON.parse(await readFile(FIXTURE_PATH, "utf8")) as PilotFixture;
-  if (fixture.version !== 1 || fixture.source !== "synthetic_only" || !fixture.cases.length) {
-    throw new Error("The language pilot fixture must be version 1 and synthetic-only.");
+  if (fixture.version !== 2 || fixture.source !== "synthetic_only" || !fixture.cases.length) {
+    throw new Error("The language pilot fixture must be version 2 and synthetic-only.");
+  }
+  const requiredBases = [...new Set(Object.values(TABLE_MAP))].sort();
+  const missingBases = findUncoveredLanguagePilotBases(requiredBases, fixture.cases);
+  const declaredBases = [...new Set(fixture.coveredSources)].sort();
+  if (missingBases.length || JSON.stringify(declaredBases) !== JSON.stringify(requiredBases)) {
+    throw new Error(`Pilot fixture does not cover every routed source. Missing: ${missingBases.join(", ") || "none"}; declared coverage must match TABLE_MAP.`);
+  }
+  for (const testCase of fixture.cases) {
+    const baselineScore = scoreLanguagePilotAnswer(testCase, testCase.baselineAnswer);
+    if (!baselineScore.passed) {
+      throw new Error(`Synthetic baseline is incomplete for ${testCase.id}: ${baselineScore.missingFacts.join(", ")}`);
+    }
   }
   const requestedLimit = Number(process.env.MARKET_AI_LANGUAGE_PILOT_LIMIT ?? fixture.cases.length);
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1) {
@@ -173,23 +206,27 @@ async function main(): Promise<void> {
   for (const [index, testCase] of cases.entries()) {
     if (index > 0) await sleep(800);
     const startedAt = Date.now();
-    const response = await createAnswerWithRetry(client, testCase);
+    const response = await createAnalysisWithRetry(client, testCase);
     const latencyMs = Date.now() - startedAt;
-    const score = scoreLanguagePilotAnswer(testCase, response.answer);
+    const baselineScore = scoreLanguagePilotAnswer(testCase, testCase.baselineAnswer);
+    const analysisScore = scoreLanguagePilotAnalysis(testCase, response.analysis);
     inputTokens += response.inputTokens;
     outputTokens += response.outputTokens;
     totalLatencyMs += latencyMs;
     results.push({
       id: testCase.id,
+      base: testCase.base,
+      baseLabel: testCase.baseLabel,
       question: testCase.question,
       baselineAnswer: testCase.baselineAnswer,
-      claudeAnswer: response.answer,
-      score,
+      analysis: response.analysis,
+      baselineScore,
+      analysisScore,
       latencyMs,
       inputTokens: response.inputTokens,
       outputTokens: response.outputTokens,
     });
-    console.log(`${testCase.id}: ${score.passed ? "PASS" : "REVIEW"} (${latencyMs}ms)`);
+    console.log(`${testCase.baseLabel}: ${analysisScore.passed ? "PASS" : "REVIEW"} (${latencyMs}ms)`);
   }
 
   const estimatedCostUsd = inputTokens / 1_000_000 * INPUT_PRICE_PER_MILLION
@@ -201,7 +238,8 @@ async function main(): Promise<void> {
     results,
     summary: {
       cases: results.length,
-      automatedChecksPassed: results.filter(result => result.score.passed).length,
+      automatedChecksPassed: results.filter(result => result.analysisScore.passed).length,
+      coveredBases: requiredBases,
       averageLatencyMs: Math.round(totalLatencyMs / Math.max(results.length, 1)),
       inputTokens,
       outputTokens,
