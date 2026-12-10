@@ -49,10 +49,3 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-fake-anon-key
           SUPABASE_SERVICE_ROLE_KEY: ci-fake-service-role-key
           OPENAI_API_KEY: ci-fake-openai-key
-      - name: TEMP debug sandbox build
-        if: failure()
-        run: |
-          export PORT=4173 BASE_PATH=/
-          (cd artifacts/mockup-sandbox && pnpm run build) && echo "A exit=0" || echo "A exit=$?"
-          pnpm --workspace-concurrency=1 --filter @workspace/mockup-sandbox run build && echo "B exit=0" || echo "B exit=$?"
-          pnpm run build:ci && echo "C exit=0" || echo "C exit=$?"
