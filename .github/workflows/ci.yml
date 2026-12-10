@@ -52,4 +52,6 @@ jobs:
       - name: TEMP debug sandbox build
         if: failure()
         working-directory: artifacts/mockup-sandbox
-        run: PORT=4173 BASE_PATH=/ npx vite build 2>&1 | cat
+        run: |
+          code=0; PORT=4173 BASE_PATH=/ node --trace-exit --trace-uncaught node_modules/vite/bin/vite.js build || code=$?
+          echo "vite exit=$code"
