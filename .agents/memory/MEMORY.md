@@ -78,6 +78,7 @@
 - [Paridade de políticas multilíngues](multilingual-policy-parity.md) — valide equivalência semântica entre idiomas e plataformas; adicionar chaves não corrige traduções antigas ou resumidas.
 - [Idioma das notificações](notification-recipient-language.md) — push e central interna sempre usam o idioma persistido do destinatário; conteúdo escrito por usuários não é traduzido.
 - [Respostas ancoradas da IA de Mercado](market-ai-grounded-responses.md) — após consultar dados, só o texto formatado pelo servidor pode chegar ao usuário; síntese livre não é confiável.
+- [Privacidade do piloto Claude](market-ai-claude-pilot-privacy.md) — piloto de linguagem usa apenas casos sintéticos; enviar consultas reais à Anthropic exige autorização explícita separada.
 - [Padrão de análise temporal](market-ai-grounded-responses.md) — evoluções filtradas mantêm períodos, share, preço médio, ganhos/perdas e detalhamento, sem absolutos em dimensões confidenciais.
 - [Expo web preview 404](expo-web-preview-404.md) — o preview web do ibhub pode ficar em branco por 404 do bundle Metro; isso bloqueia testes de interface web/mobile-web.
 - [Publish image-layer failures](publish-image-layer-failures.md) — erro explícito de 8 GiB pede remover ferramentas Nix duplicadas; falha sem causa acionável pode ser do serviço.
