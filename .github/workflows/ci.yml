@@ -37,5 +37,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The isolated SQL tests call initdb/pg_ctl/psql, which the runner ships off PATH.
+      - name: Put PostgreSQL on PATH
+        run: ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1 >> "$GITHUB_PATH"
+
       - name: Run mandatory checks
         run: pnpm run ci
+        # Fake values only: modules read them at import time. ".invalid" never resolves.
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://ci.invalid
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-fake-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: ci-fake-service-role-key
+          OPENAI_API_KEY: ci-fake-openai-key
