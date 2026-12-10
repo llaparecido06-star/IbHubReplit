@@ -172,7 +172,8 @@ describe("assertNoWhitespaceDuplicates (unit)", () => {
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY  = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const SKIP_INTEGRATION = !SUPABASE_URL || !SERVICE_KEY;
+// CI sets a fake ".invalid" URL so modules can load; there is no database behind it.
+const SKIP_INTEGRATION = !SUPABASE_URL || !SERVICE_KEY || SUPABASE_URL.endsWith(".invalid");
 
 /**
  * Calls a Supabase RPC via the REST API using the service role key.
