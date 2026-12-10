@@ -49,3 +49,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-fake-anon-key
           SUPABASE_SERVICE_ROLE_KEY: ci-fake-service-role-key
           OPENAI_API_KEY: ci-fake-openai-key
+      - name: TEMP debug sandbox build
+        if: failure()
+        working-directory: artifacts/mockup-sandbox
+        run: PORT=4173 BASE_PATH=/ npx vite build 2>&1 | cat
