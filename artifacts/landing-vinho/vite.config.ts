@@ -43,6 +43,8 @@ function localizedSeoPlugin() {
     },
     closeBundle() {
       const out = path.resolve(import.meta.dirname, "dist/public");
+      // closeBundle also runs after a failed build; throwing here would hide the real error.
+      if (!fs.existsSync(path.join(out, "index.html"))) return;
       const shell = fs.readFileSync(path.join(out, "index.html"), "utf8");
       const alternates = SEO_LOCALES.map((l) =>
         `<link rel="alternate" hreflang="${l}" href="${seoUrl(l)}" />`,
