@@ -51,7 +51,8 @@ jobs:
           OPENAI_API_KEY: ci-fake-openai-key
       - name: TEMP debug sandbox build
         if: failure()
-        working-directory: artifacts/mockup-sandbox
         run: |
-          code=0; PORT=4173 BASE_PATH=/ node --trace-exit --trace-uncaught node_modules/vite/bin/vite.js build || code=$?
-          echo "vite exit=$code"
+          export PORT=4173 BASE_PATH=/
+          (cd artifacts/mockup-sandbox && pnpm run build) && echo "A exit=0" || echo "A exit=$?"
+          pnpm --workspace-concurrency=1 --filter @workspace/mockup-sandbox run build && echo "B exit=0" || echo "B exit=$?"
+          pnpm run build:ci && echo "C exit=0" || echo "C exit=$?"
