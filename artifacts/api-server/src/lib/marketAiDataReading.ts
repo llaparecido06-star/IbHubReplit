@@ -40,8 +40,20 @@ export interface MarketAiDataReadingClient {
       max_tokens: number;
       system: string;
       messages: Array<{ role: "user"; content: string }>;
+      tools: Array<{
+        name: string;
+        description: string;
+        input_schema: {
+          type: "object";
+          properties: Record<string, unknown>;
+          required: string[];
+          additionalProperties?: boolean;
+        };
+      }>;
+      tool_choice: { type: "tool"; name: string; disable_parallel_tool_use?: boolean };
     }) => Promise<{
-      content: Array<{ type: string; text?: string }>;
+      content: Array<{ type: string; text?: string; name?: string; input?: unknown }>;
+        stop_reason?: string | null;
       usage?: { input_tokens?: number; output_tokens?: number };
     }>;
   };
@@ -106,6 +118,60 @@ export function validateMarketAiDataReading(
     return { ok: false, cleaned, unexpectedNumbers, reason: "unexpected_numbers" };
   }
   return { ok: true, cleaned, unexpectedNumbers: [] };
+}
+
+export function parseMarketAiDataReadingResponse(
+  content: Array<{ type: string; text?: string; name?: string; input?: unknown }>,
+  stopReason?: string | null,
+): { analysis: string | null; reason?: string } {
+  const toolBlock = content.find(block =>
+    block.type === "tool_use" && block.name === "submit_market_ai_data_reading",
+  );
+  if (toolBlock) {
+    const input = toolBlock.input;
+    if (input && typeof input === "object" && "analysis" in input && typeof input.analysis === "string") {
+      return { analysis: input.analysis };
+    }
+    return { analysis: null, reason: "invalid_tool_input" };
+  }
+
+  const text = content
+    .filter(block => block.type === "text" && typeof block.text === "string")
+    .map(block => block.text ?? "")
+    .join("\n")
+    .trim();
+  if (!text) return { analysis: null, reason: "empty_content" };
+
+  const unwrapped = text
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "")
+    .trim();
+  const firstBrace = unwrapped.indexOf("{");
+  const lastBrace = unwrapped.lastIndexOf("}");
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    try {
+      const parsed = JSON.parse(unwrapped.slice(firstBrace, lastBrace + 1)) as { analysis?: unknown };
+      if (typeof parsed.analysis === "string") {
+        return { analysis: parsed.analysis };
+      }
+      return { analysis: null, reason: "invalid_json_shape" };
+    } catch {
+      return { analysis: null, reason: "malformed_json" };
+    }
+  }
+
+  if (unwrapped.startsWith("{")) {
+    return { analysis: null, reason: "malformed_json" };
+  }
+
+  // Do not surface an incomplete response when the model hit its output cap.
+  if (stopReason === "max_tokens") {
+    return { analysis: null, reason: "truncated_at_max_tokens" };
+  }
+
+  // Some valid responses ignore the JSON-only instruction. The caller still
+  // applies the same length and numeric-grounding checks before display.
+  return { analysis: unwrapped, reason: "plain_text" };
 }
 
 let cachedClient: Anthropic | null = null;
@@ -173,7 +239,7 @@ export async function maybeAttachMarketAiDataReading(input: {
         "Devolva análise vazia somente para pergunta de esclarecimento, ausência de dados ou quando a resposta aprovada não sustentar nenhuma leitura adicional.",
         `Escreva em ${langLabel}, com tom natural, claro e conciso, em no máximo duas frases.`,
         "Não escreva um título como 'Leitura dos dados' dentro de `analysis`; a interface acrescentará o título.",
-        'Retorne somente JSON válido no formato {"analysis":"texto ou string vazia"}.',
+        "Retorne a análise usando exclusivamente a ferramenta submit_market_ai_data_reading, preenchendo somente o campo analysis.",
       ].join(" "),
       messages: [{
         role: "user",
@@ -182,19 +248,36 @@ export async function maybeAttachMarketAiDataReading(input: {
           approved_answer: body,
         }),
       }],
+      tools: [{
+        name: "submit_market_ai_data_reading",
+        description: "Retorna a análise curta e fundamentada da resposta aprovada.",
+        input_schema: {
+          type: "object",
+          properties: {
+            analysis: { type: "string" },
+          },
+          required: ["analysis"],
+          additionalProperties: false,
+        },
+      }],
+      tool_choice: {
+        type: "tool",
+        name: "submit_market_ai_data_reading",
+        disable_parallel_tool_use: true,
+      },
     });
 
-    const responseText = response.content
-      .filter((block): block is { type: "text"; text: string } => block.type === "text" && typeof block.text === "string")
-      .map(block => block.text)
-      .join("\n")
-      .trim();
-    const jsonText = responseText
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "");
-    const parsed = JSON.parse(jsonText) as { analysis?: unknown };
-    if (typeof parsed.analysis !== "string") {
-      logger?.warn({ latencyMs: Date.now() - startedAt }, "market-ai data reading returned non-string analysis");
+    const parsed = parseMarketAiDataReadingResponse(response.content, response.stop_reason);
+    if (parsed.analysis == null) {
+      logger?.warn({
+        reason: parsed.reason,
+        stopReason: response.stop_reason,
+        contentTypes: response.content.map(block => block.type),
+        textLength: response.content.reduce((sum, block) =>
+          sum + ("text" in block && typeof block.text === "string" ? block.text.length : 0), 0),
+        outputTokens: response.usage?.output_tokens ?? 0,
+        latencyMs: Date.now() - startedAt,
+      }, "market-ai data reading returned unusable response");
       return answer;
     }
 

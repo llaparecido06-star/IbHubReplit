@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   appendMarketAiDataReading,
   maybeAttachMarketAiDataReading,
+  parseMarketAiDataReadingResponse,
   validateMarketAiDataReading,
   type MarketAiDataReadingClient,
 } from "../lib/marketAiDataReading.js";
@@ -124,6 +125,30 @@ describe("marketAiDataReading", () => {
     });
     expect(result).toBe(BASELINE_WITH_SUGGESTIONS);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts plain-text output but rejects truncated JSON", () => {
+    expect(parseMarketAiDataReadingResponse([
+      {
+        type: "tool_use",
+        name: "submit_market_ai_data_reading",
+        input: { analysis: "O Chile lidera com 34,2% do valor FOB." },
+      },
+    ], "tool_use")).toEqual({
+      analysis: "O Chile lidera com 34,2% do valor FOB.",
+    });
+    expect(parseMarketAiDataReadingResponse([
+      { type: "text", text: "O Chile lidera com 34,2% do valor FOB." },
+    ], "end_turn")).toEqual({
+      analysis: "O Chile lidera com 34,2% do valor FOB.",
+      reason: "plain_text",
+    });
+    expect(parseMarketAiDataReadingResponse([
+      { type: "text", text: "{\"analysis\":\"O Chile lidera com 34,2%" },
+    ], "max_tokens")).toEqual({
+      analysis: null,
+      reason: "malformed_json",
+    });
   });
 
   it("localizes heading and strips redundant heading prefix from analysis", () => {
