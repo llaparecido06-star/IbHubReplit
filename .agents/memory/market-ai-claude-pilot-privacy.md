@@ -16,3 +16,9 @@ Para validar números da Leitura dos dados, aceite diferenças de pontos percent
 **Why:** A análise correta dos dois maiores itens foi descartada porque a diferença veio como `1.4 p.p.` e a soma como `15.4%`, enquanto a validação guardava apenas os valores originais e diferenças com outra formatação.
 
 **How to apply:** Derive somas apenas do prefixo de linhas ranqueadas no mesmo bloco, normalize o separador decimal e a unidade antes da comparação, e continue rejeitando qualquer alegação numérica que não conste na resposta ou não seja derivável diretamente dela.
+
+O usuário escolheu ampliar a Leitura dos dados para uma análise de mercado curta, normalmente em 3–4 frases, com participação acumulada do ranking e dispersão de preços FOB/C9L quando disponíveis.
+
+**Why:** Uma leitura limitada à liderança e à diferença entre os dois primeiros não contextualiza a estrutura do mercado que o usuário quer entender.
+
+**How to apply:** Forneça ao Claude fatos agregados calculados no servidor (Top 2/5/10/15, saldo fora do ranking e extremos de preço), limite a análise ao recorte consultado e não infira tendências, causas, margem de varejo ou qualidade.

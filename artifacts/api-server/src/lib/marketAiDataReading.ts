@@ -6,9 +6,9 @@ import {
 } from "./marketAiLanguagePilot.js";
 
 const MODEL = "claude-haiku-5-5";
-const MAX_TOKENS = 400;
+const MAX_TOKENS = 650;
 const REQUEST_TIMEOUT_MS = 8_000;
-const MAX_ANALYSIS_LENGTH = 420;
+const MAX_ANALYSIS_LENGTH = 720;
 const MIN_BASELINE_LENGTH = 40;
 
 const SUGGESTION_HEADING_RE = /\n*(?=💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)\s*:)/iu;
@@ -49,6 +49,7 @@ export interface MarketAiDataReadingClient {
           required: string[];
           additionalProperties?: boolean;
         };
+        strict?: boolean;
       }>;
       tool_choice: { type: "tool"; name: string; disable_parallel_tool_use?: boolean };
     }) => Promise<{
@@ -117,36 +118,150 @@ function canonicalizeNumberClaim(value: string): string {
   return `${sign}${normalized}${suffix}`;
 }
 
+interface MarketRankedRow {
+  rank: number;
+  label: string;
+  share: number;
+  sharePrecision: number;
+  averageFobPrice?: number;
+  pricePrecision?: number;
+}
+
+interface MarketRankedBlock {
+  heading?: string;
+  rows: MarketRankedRow[];
+}
+
+export interface MarketAiDataReadingFacts {
+  heading?: string;
+  rankedEntries: number;
+  cumulativeFobShare: Record<string, string>;
+  outsideDisplayedRankingShare?: string;
+  averageFobPriceRange?: {
+    lowest: { label: string; value: string };
+    highest: { label: string; value: string };
+  };
+  highestAverageFobPrices?: Array<{ label: string; value: string }>;
+}
+
+function formatMarketMetric(value: number, precision: number): string {
+  return value.toFixed(precision);
+}
+
+function collectMarketRankedBlocks(answer: string): MarketRankedBlock[] {
+  const blocks: MarketRankedBlock[] = [];
+  let heading: string | undefined;
+  let rows: MarketRankedRow[] = [];
+  const flush = () => {
+    if (rows.length > 0) blocks.push({ heading, rows });
+    rows = [];
+  };
+
+  for (const line of answer.split(/\r?\n/u)) {
+    const match = line.match(/^\s*(\d+)[.)]\s+(.+?)\s+[—–-]\s*([+-]?\d+(?:[.,]\d+)?)\s*%(.*)$/u);
+    if (match) {
+      const rank = Number(match[1]);
+      if (rows.length > 0 && rank !== rows[rows.length - 1].rank + 1) flush();
+      const label = match[2].trim();
+      const rawShare = match[3];
+      const tail = match[4];
+      const rawPrice = tail.match(/US\$\s*([+-]?\d+(?:[.,]\d+)*)\s*\/\s*C9L/iu)?.[1];
+      rows.push({
+        rank,
+        label,
+        share: Number(rawShare.replace(",", ".")),
+        sharePrecision: (rawShare.split(/[.,]/u)[1] ?? "").length,
+        ...(rawPrice ? {
+          averageFobPrice: Number(rawPrice.replace(",", ".")),
+          pricePrecision: (rawPrice.split(/[.,]/u)[1] ?? "").length,
+        } : {}),
+      });
+      continue;
+    }
+
+    // Formatting often puts blank lines between ranked entries; keep those
+    // entries together while still separating headings and other sections.
+    if (!line.trim()) continue;
+    flush();
+    const headingMatch = line.match(/^\s*#{1,4}\s+(.+?)\s*$/u);
+    if (headingMatch) heading = headingMatch[1];
+  }
+  flush();
+  return blocks;
+}
+
 function deriveRankedShareConcentrations(answer: string): Set<string> {
   const concentrations = new Set<string>();
-  const shares: Array<{ value: number; precision: number }> = [];
-  const flush = () => {
+  for (const block of collectMarketRankedBlocks(answer)) {
+    if (block.rows[0]?.rank !== 1) continue;
     let total = 0;
     let precision = 0;
-    for (const [index, share] of shares.entries()) {
-      total += share.value;
-      precision = Math.max(precision, share.precision);
+    for (const [index, row] of block.rows.entries()) {
+      total += row.share;
+      precision = Math.max(precision, row.sharePrecision);
       if (index >= 1) {
         concentrations.add(`${total.toFixed(precision).replace(".", ",")}%`);
       }
     }
-    shares.length = 0;
-  };
-
-  for (const line of answer.split(/\r?\n/u)) {
-    const match = line.match(/^\s*\d+[.)]\s+.+?\s+[—–-]\s*([+-]?\d+(?:[.,]\d+)?)\s*%/u);
-    if (!match) {
-      flush();
-      continue;
+    if (block.rows[0]?.rank === 1 && block.rows.every((row, index) => row.rank === index + 1)) {
+      concentrations.add(`${(100 - total).toFixed(precision).replace(".", ",")}%`);
     }
-    const rawValue = match[1];
-    shares.push({
-      value: Number(rawValue.replace(",", ".")),
-      precision: (rawValue.split(/[.,]/u)[1] ?? "").length,
-    });
   }
-  flush();
   return concentrations;
+}
+
+export function deriveMarketAiDataReadingFacts(answer: string): MarketAiDataReadingFacts[] {
+  const targets = [2, 5, 10, 15];
+  return collectMarketRankedBlocks(answer).map(block => {
+    const cumulativeFobShare: Record<string, string> = {};
+    let total = 0;
+    let precision = 0;
+    const prices: Array<{ label: string; value: number; precision: number }> = [];
+
+    for (const [index, row] of block.rows.entries()) {
+      total += row.share;
+      precision = Math.max(precision, row.sharePrecision);
+      const count = index + 1;
+      if (block.rows[0]?.rank === 1 && targets.includes(count)) {
+        cumulativeFobShare[`top${count}`] = `${total.toFixed(precision)}%`;
+      }
+      if (row.averageFobPrice != null && row.pricePrecision != null) {
+        prices.push({
+          label: row.label,
+          value: row.averageFobPrice,
+          precision: row.pricePrecision,
+        });
+      }
+    }
+
+    const isCompleteRankedPrefix = block.rows[0]?.rank === 1
+      && block.rows.every((row, index) => row.rank === index + 1);
+    const sortedPrices = [...prices].sort((a, b) => a.value - b.value);
+    const highestAverageFobPrices = [...prices]
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 3)
+      .map(price => ({ label: price.label, value: formatMarketMetric(price.value, price.precision) }));
+    const lowestPrice = sortedPrices[0];
+    const highestPrice = sortedPrices.at(-1);
+
+    return {
+      ...(block.heading ? { heading: block.heading } : {}),
+      rankedEntries: block.rows.length,
+      cumulativeFobShare,
+      ...(isCompleteRankedPrefix
+        ? { outsideDisplayedRankingShare: `${(100 - total).toFixed(precision)}%` }
+        : {}),
+      ...(lowestPrice && highestPrice
+        ? {
+          averageFobPriceRange: {
+            lowest: { label: lowestPrice.label, value: formatMarketMetric(lowestPrice.value, lowestPrice.precision) },
+            highest: { label: highestPrice.label, value: formatMarketMetric(highestPrice.value, highestPrice.precision) },
+          },
+          highestAverageFobPrices,
+        }
+        : {}),
+    };
+  });
 }
 
 export function appendMarketAiDataReading(answer: string, analysis: string, lang?: string): string {
@@ -301,14 +416,15 @@ export async function maybeAttachMarketAiDataReading(input: {
       model: MODEL,
       max_tokens: MAX_TOKENS,
       system: [
-        "Você acrescenta uma análise curta a uma resposta da IA de Mercado que já foi produzida e conferida pelo servidor.",
-        "Use exclusivamente o conteúdo de `approved_answer` como fonte. Não use internet, busca, conhecimento externo ou fatos lembrados.",
-        "A resposta aprovada será exibida sem alterações; produza somente um parágrafo curto de interpretação.",
-        "Pode apontar ordem, liderança ou concentração visível e calcular diferença em pontos percentuais entre percentuais exibidos; não invente causas, previsões ou recomendações.",
-        "Não introduza nomes, países, datas, métricas ou unidades ausentes. Qualquer diferença numérica calculada precisa resultar diretamente dos percentuais da resposta aprovada.",
-        "Não deixe a análise vazia quando a resposta trouxer vários itens, uma ordenação ou uma comparação direta.",
-        "Devolva análise vazia somente para pergunta de esclarecimento, ausência de dados ou quando a resposta aprovada não sustentar nenhuma leitura adicional.",
-        `Escreva em ${langLabel}, com tom natural, claro e conciso, em no máximo duas frases.`,
+        "Você acrescenta uma análise curta de mercado a uma resposta da IA de Mercado já produzida e conferida pelo servidor.",
+        "Use exclusivamente `approved_answer` e `derived_market_facts`, que são fatos calculados pelo servidor a partir da resposta. Não use internet, conhecimento externo ou lembranças.",
+        "A resposta aprovada será exibida sem alterações; a análise deve interpretar a estrutura do ranking, a participação acumulada, os principais degraus e a dispersão dos preços FOB/C9L quando disponíveis.",
+        "Use os indicadores cumulativos fornecidos para falar de concentração; não classifique o mercado como concentrado sem base suficiente e informe quando os dados cobrem apenas o ranking exibido.",
+        "Compare preço médio somente como valor unitário FOB/C9L; não o trate como preço de varejo, margem, qualidade ou popularidade.",
+        "Não invente causas, tendências, previsões ou recomendações. Não introduza nomes, períodos, métricas ou unidades ausentes; qualquer número deve aparecer na resposta aprovada ou nos fatos derivados.",
+        "Não deixe a análise vazia quando a resposta trouxer dados suficientes para uma leitura do mercado.",
+        "Devolva análise vazia somente para pergunta de esclarecimento, ausência de dados ou quando a resposta não sustentar nenhuma leitura.",
+        `Escreva em ${langLabel}, com tom natural, claro e conciso, em três ou quatro frases com no máximo ${MAX_ANALYSIS_LENGTH} caracteres.`,
         "Não escreva um título como 'Leitura dos dados' dentro de `analysis`; a interface acrescentará o título.",
         "Retorne a análise usando exclusivamente a ferramenta submit_market_ai_data_reading, preenchendo somente o campo analysis.",
       ].join(" "),
@@ -317,6 +433,7 @@ export async function maybeAttachMarketAiDataReading(input: {
         content: JSON.stringify({
           question,
           approved_answer: body,
+          derived_market_facts: deriveMarketAiDataReadingFacts(body),
         }),
       }],
       tools: [{
@@ -330,6 +447,7 @@ export async function maybeAttachMarketAiDataReading(input: {
           required: ["analysis"],
           additionalProperties: false,
         },
+        strict: true,
       }],
       tool_choice: {
         type: "tool",
