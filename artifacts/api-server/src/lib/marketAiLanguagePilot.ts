@@ -42,7 +42,7 @@ export function extractLanguagePilotNumbers(value: string): string[] {
   )];
 }
 
-function derivedPercentagePointDifferences(value: string): Set<string> {
+export function derivedPercentagePointDifferences(value: string): Set<string> {
   const matches = [...value.matchAll(/([+-]?\d+(?:[.,]\d+)?)\s*%/gu)];
   const percentages = matches.map(match => ({
     value: Number(match[1].replace(",", ".")),

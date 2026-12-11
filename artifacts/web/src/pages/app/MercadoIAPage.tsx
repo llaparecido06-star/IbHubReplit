@@ -489,6 +489,33 @@ function stripSuggestionBlock(text: string): string {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
+const DATA_READING_BLOCK_RE = /\n{2,}---\n\*\*(Leitura dos dados|Data reading|Lectura de datos|Lecture des données|Lettura dei dati)\*\*\n([\s\S]+)$/iu;
+
+function dataReadingFootnote(heading: string): string {
+  const key = heading.toLowerCase();
+  if (key.startsWith("data")) return "Interpretation based solely on the numbers shown above.";
+  if (key.startsWith("lectura")) return "Interpretación basada únicamente en los datos mostrados arriba.";
+  if (key.startsWith("lecture")) return "Interprétation fondée uniquement sur les chiffres affichés ci-dessus.";
+  if (key.startsWith("lettura")) return "Interpretazione basata esclusivamente sui numeri mostrati sopra.";
+  return "Interpretação baseada somente nos números exibidos acima.";
+}
+
+function splitDataReadingBlock(text: string): {
+  mainText: string;
+  reading: { heading: string; text: string; footnote: string } | null;
+} {
+  const match = DATA_READING_BLOCK_RE.exec(text);
+  if (!match || match.index < 0) return { mainText: text, reading: null };
+  const mainText = text.slice(0, match.index).trimEnd();
+  const heading = match[1].trim();
+  const readingText = match[2].trim();
+  if (!readingText) return { mainText, reading: null };
+  return {
+    mainText,
+    reading: { heading, text: readingText, footnote: dataReadingFootnote(heading) },
+  };
+}
+
 function hasBrazilImportScopeSummary(text: string): boolean {
   return /entendimento validado|validated understanding|comprensi[oó]n validada|vou consultar .+ na base brasil importa[cç][aã]o|consulta(?:\s+a\s+realizar)?\s*\*\*?\s*[-—:]|query to run|search scope|per[ií]odo\s*=|period\s*=|dimens[oõ]es?\s*:|dimensions?\s*:/i.test(text);
 }
@@ -1931,7 +1958,59 @@ function MercadoIAPageInner() {
                 ? <div style={{ backgroundColor: NAVY, color: WHITE, padding: "10px 16px", borderRadius: "16px 16px 4px 16px", fontSize: 14, lineHeight: 1.5 }}>{msg.content}</div>
                 : <div>
                     <div style={{ backgroundColor: BG, border: isMobile ? "none" : `1px solid ${BORDER}`, padding: isMobile ? "13px 14px" : "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
-                      {renderMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}
+                      {(() => {
+                        const cleanedContent = msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content;
+                        const { mainText, reading } = splitDataReadingBlock(cleanedContent);
+                        return (
+                          <>
+                            {renderMarkdown(mainText)}
+                            {reading && (
+                              <section
+                                aria-label={reading.heading}
+                                style={{
+                                  marginTop: 14,
+                                  paddingTop: 12,
+                                  borderTop: "1px solid #ded9ca",
+                                }}
+                              >
+                                <div style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 7,
+                                  marginBottom: 7,
+                                  color: "#8a6a16",
+                                  fontSize: 10,
+                                  fontWeight: 800,
+                                  letterSpacing: "0.055em",
+                                  textTransform: "uppercase",
+                                }}>
+                                  <span
+                                    aria-hidden="true"
+                                    style={{
+                                      display: "inline-grid",
+                                      width: 19,
+                                      height: 19,
+                                      placeItems: "center",
+                                      borderRadius: 6,
+                                      backgroundColor: `${GOLD}2b`,
+                                      fontSize: 11,
+                                    }}
+                                  >
+                                    ↗
+                                  </span>
+                                  <span>{reading.heading}</span>
+                                </div>
+                                <p style={{ margin: 0, color: "#374151", fontSize: 13.5, lineHeight: 1.6 }}>
+                                  {reading.text}
+                                </p>
+                                <p style={{ margin: "7px 0 0", color: MUTED, fontSize: 11 }}>
+                                  {reading.footnote}
+                                </p>
+                              </section>
+                            )}
+                          </>
+                        );
+                      })()}
                       {msg.pendingConfirmation && messages[messages.length - 1]?.id === msg.id ? (
                         <div style={{ marginTop: 12, padding: 12, border: `1px solid ${GOLD}55`, borderRadius: 10, backgroundColor: `${GOLD}0a` }}>
                           {!msg.retailConfirmation && <>

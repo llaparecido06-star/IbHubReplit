@@ -178,6 +178,33 @@ function parseSuggestions(text: string): string[] {
   return suggestions.slice(0, 4);
 }
 
+const DATA_READING_BLOCK_RE = /\n{2,}---\n\*\*(Leitura dos dados|Data reading|Lectura de datos|Lecture des données|Lettura dei dati)\*\*\n([\s\S]+)$/iu;
+
+function dataReadingFootnote(heading: string): string {
+  const key = heading.toLowerCase();
+  if (key.startsWith("data")) return "Interpretation based solely on the numbers shown above.";
+  if (key.startsWith("lectura")) return "Interpretación basada únicamente en los datos mostrados arriba.";
+  if (key.startsWith("lecture")) return "Interprétation fondée uniquement sur les chiffres affichés ci-dessus.";
+  if (key.startsWith("lettura")) return "Interpretazione basata esclusivamente sui numeri mostrati sopra.";
+  return "Interpretação baseada somente nos números exibidos acima.";
+}
+
+function splitDataReadingBlock(text: string): {
+  mainText: string;
+  reading: { heading: string; text: string; footnote: string } | null;
+} {
+  const match = DATA_READING_BLOCK_RE.exec(text);
+  if (!match || match.index < 0) return { mainText: text, reading: null };
+  const mainText = text.slice(0, match.index).trimEnd();
+  const heading = match[1].trim();
+  const readingText = match[2].trim();
+  if (!readingText) return { mainText, reading: null };
+  return {
+    mainText,
+    reading: { heading, text: readingText, footnote: dataReadingFootnote(heading) },
+  };
+}
+
 function hasBrazilImportScopeSummary(text: string): boolean {
   return /entendimento validado|validated understanding|comprensi[oó]n validada|vou consultar .+ na base brasil importa[cç][aã]o|consulta(?:\s+a\s+realizar)?\s*\*\*?\s*[-—:]|query to run|search scope|per[ií]odo\s*=|period\s*=|dimens[oõ]es?\s*:|dimensions?\s*:/i.test(text);
 }
@@ -1322,12 +1349,29 @@ function MarketAIScreenInner() {
                   )}
                   {msg.role === "assistant"
                     ? <View style={[styles.assistantBubble, msg.id === "intro" && styles.introMessage]}>
-                        <View style={{ gap: 2 }}>
-                          {renderInlineMarkdown(
-                            msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content,
-                            { intro: msg.id === "intro" },
-                          )}
-                        </View>
+                        {(() => {
+                          const cleanedContent = msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content;
+                          const { mainText, reading } = splitDataReadingBlock(cleanedContent);
+                          return (
+                            <>
+                              <View style={{ gap: 2 }}>
+                                {renderInlineMarkdown(mainText, { intro: msg.id === "intro" })}
+                              </View>
+                              {reading && (
+                                <View style={styles.dataReadingBox}>
+                                  <View style={styles.dataReadingHeader}>
+                                    <View style={styles.dataReadingIcon}>
+                                      <Feather name="arrow-up-right" size={11} color="#8a6a16" />
+                                    </View>
+                                    <Text style={styles.dataReadingTitle}>{reading.heading.toUpperCase()}</Text>
+                                  </View>
+                                  <Text style={styles.dataReadingText}>{reading.text}</Text>
+                                  <Text style={styles.dataReadingFootnote}>{reading.footnote}</Text>
+                                </View>
+                              )}
+                            </>
+                          );
+                        })()}
                         {msg.pendingConfirmation && messages[messages.length - 1]?.id === msg.id ? (
                           <View style={styles.confirmationReceipt}>
                             {!msg.retailConfirmation && <>
@@ -1547,6 +1591,12 @@ const styles = StyleSheet.create({
   thinkingBubble:   { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}55`, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10 },
   thinkingText:     { color: NAVY, fontSize: 13, fontWeight: "700" },
   assistantBubble:  { flexShrink: 1, maxWidth: "92%", backgroundColor: WHITE, borderWidth: 1, borderColor: BORDER, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
+  dataReadingBox:   { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#ded9ca" },
+  dataReadingHeader:{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
+  dataReadingIcon:  { width: 18, height: 18, borderRadius: 5, backgroundColor: `${GOLD}2b`, alignItems: "center", justifyContent: "center" },
+  dataReadingTitle: { fontSize: 10, fontWeight: "800", color: "#8a6a16", letterSpacing: 0.5 },
+  dataReadingText:  { fontSize: 13.5, lineHeight: 20, color: "#374151" },
+  dataReadingFootnote: { marginTop: 6, fontSize: 11, color: MUTED },
   confirmationReceipt: { marginTop: 12, padding: 11, borderRadius: 10, backgroundColor: SOFT_GOLD, borderWidth: 1, borderColor: `${GOLD}55`, gap: 7 },
   confirmationReceiptTitle: { color: NAVY, fontSize: 13, fontWeight: "800" },
   confirmationReceiptNote: { color: MUTED, fontSize: 11, lineHeight: 16 },

@@ -94,6 +94,7 @@ import { brasilImportsQueryInconsistencyMsg, buildPeriodFilter, emptyResultMsg, 
 import { buildDedicatedCountrySystemPrompt, buildGlobalSystemPrompt, buildIdeal360SystemMessage, buildSystemPrompt, buildSystemPromptRetail, getUserLang, ideal360PartnerRecommendationUnavailableMsg, isIdeal360PartnerRecommendationQuestion, resolveUserLang } from "../lib/marketAiPrompts.js";
 import { applyBrasilImportsDefaultEvolutionPeriod, attachExplicitBrasilImportsCountryFilter, attachExplicitBrasilImportsCountryToToolArgs, buildBrasilImportsGrowthContinuationArgs, buildGlobalGrowthContinuationArgs, extractBrasilImportsFourNamedWines, extractEvolutionYearRangeFromQuestion, getBrasilImportsRollingMonths, getBrasilImportsUnsupportedPriceClarification, getMarketIntentConfirmationAction, getTemporalContinuationDimensions, inferBrasilImportsConfidentialRankingFollowUp, inferBrasilImportsCountryMetricIntent, inferBrasilImportsFourNamedBordeauxIntent, inferBrasilImportsLabelShareAfterAbsoluteRefusal, inferBrasilImportsNamedWineAbsoluteRefusal, inferBrasilImportsOversizedBordeauxRanking, inferBrasilImportsPositionEntity, inferBrasilImportsProducerAveragePriceEvolutionIntent, inferBrasilImportsRegionListingIntent, inferBrasilImportsWineRegionRankingIntent, inferPublicAggregateEvolutionMetric, isBrasilImportsAveragePriceAnnualSeriesQuestion, isBrasilImportsDenominationVolumeQuestion, isBrasilImportsDenominationYearSeriesQuestion, isBrasilImportsNamedBusinessDetailEvolutionIntent, isBrasilImportsPublicAggregateEvolutionQuestion, isBrasilImportsRollingYearQuestion, isExplicitMarketIntentConfirmationSubmission, isGlobalEvolutionQuestion, materializeBrasilImportsTemporalExecutionIntent, preservePendingCountryRegionConflict, removeCountryFiltersDerivedFromCommercialNames, removeImplicitDedicatedImportMarketOrigin, requestedRankingLimit, requiresExactAbsoluteMetrics, resolveBrasilImportsEvolutionYearArgs, resolveBrasilImportsReceiptIntent } from "../lib/marketAiQuestionIntent.js";
 import { canDisplayAbsoluteMetricsForDimension, canDisplayAbsoluteMetricsForScope, confidentialAbsoluteMetricsMsg, containsAbsoluteNumbers, formatAnnualRankingsUnderstanding, formatBrasilImportsDistributorScope, formatBrasilImportsScopeFilter, formatCompactAbsolute, formatDirectFirstMatchResult, formatMarketEvolutionGrowthLine, formatTemporalDimensionResults } from "../lib/marketAiResultFormatting.js";
+import { maybeAttachMarketAiDataReading } from "../lib/marketAiDataReading.js";
 import { extractBareGlobalCountry, extractGlobalAvailabilityCountry, extractGlobalImporterScopeCountry, formatGlobalCountryAvailability, formatGlobalUnsupportedBusinessDimensions, getGlobalUnsupportedBusinessDimensions, queryExactSinglePublicAggregate, queryExactSinglePublicAggregateTotals, queryExactSinglePublicShare, queryGlobalCountryAvailability, queryScopedGlobalTimeSeries } from "../lib/marketAiGlobalQueries.js";
 import { brasilImportsSourceConfirmsScope, buildBrasilImportsFilteredRpcParams, mergeValidatedTimeSeriesScope, queryBrasilImportsAnnualAveragePrice, queryBrasilImportsAnnualBrandComparison, queryBrasilImportsDenominationAnnualValue, queryBrasilImportsEntityPosition, queryBrasilImportsProducerVsMarketAnnualAveragePrice, queryBrasilImportsRollingBrandComparison, queryBrasilImportsRollingYearRanking, queryDedicatedTimeSeries, queryFourNamedWineShares } from "../lib/marketAiBrasilImportsQueries.js";
 import { explainRetailPriceSegment, queryRetailBrandPriceStats, queryRetailProductPriceStats, queryRetailProducts, queryRetailStats } from "../lib/marketAiRetailQueries.js";
@@ -855,6 +856,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let executedPaidTurnIntent: ValidatedRankingIntent | null = null;
     let executedPaidTurnManifest: ReturnType<typeof buildValidatedIntentExecutionManifest> | null = null;
     let finalSessionId  = session_id ?? null;
+    let cachedAdminCheck: Promise<boolean> | null = null;
+    const checkIsAdmin = (targetUserId: string): Promise<boolean> => {
+      if (!cachedAdminCheck) {
+        cachedAdminCheck = Promise.resolve(
+          supabaseAdmin
+            .from("profiles")
+            .select("is_admin")
+            .eq("id", targetUserId)
+            .maybeSingle(),
+        ).then(({ data }) => Boolean(data?.is_admin)).catch(() => false);
+      }
+      return cachedAdminCheck;
+    };
 
     const retailRegionClarification = filtros.direcao === "retail"
       ? inferRetailUnsupportedRegionClarification(question)
@@ -1135,6 +1149,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       usedTools = true;
       toolReturnedData = Boolean(context && aiAnswer.trim());
       aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
+      aiAnswer = await maybeAttachMarketAiDataReading({
+        userId,
+        question,
+        answer: aiAnswer,
+        lang: userLang,
+        toolReturnedData,
+        checkIsAdmin,
+        logger,
+      });
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       const idealTurn = createMarketAiPaidTurnArtifacts({
@@ -1808,6 +1831,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && retailMonthlyContext.selection.source === "ytd") {
       aiAnswer = appendRetailYtdSourceOffers(aiAnswer, userLang);
     }
+    aiAnswer = await maybeAttachMarketAiDataReading({
+      userId,
+      question,
+      answer: aiAnswer,
+      lang: userLang,
+      toolReturnedData: toolReturnedData && !retailDynamicPlanInvalid,
+      checkIsAdmin,
+      logger,
+    });
 
     const retailTurn = createMarketAiPaidTurnArtifacts({
       tableName: resolveTable(filtros.pais ?? "", filtros.direcao) ?? "market_brasil_retail",
@@ -2194,6 +2226,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
     aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
+    aiAnswer = await maybeAttachMarketAiDataReading({
+      userId,
+      question,
+      answer: aiAnswer,
+      lang: userLang,
+      toolReturnedData: toolReturnedData && !globalDynamicPlanInvalid,
+      checkIsAdmin,
+      logger,
+    });
 
     const globalTurn = createMarketAiPaidTurnArtifacts({
       tableName: "market_global",
@@ -2699,9 +2740,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         if (activeRecentRequest.kind === "latest_value") answer += " Nenhum crédito foi descontado.";
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         if (paidMonthlyExecution) {
+          const enrichedAnswer = await maybeAttachMarketAiDataReading({
+            userId,
+            question: activeQuestion,
+            answer,
+            lang: userLang,
+            toolReturnedData: true,
+            checkIsAdmin,
+            logger,
+          });
           const paidTurn = createMarketAiPaidTurnArtifacts({
             tableName, mode: "recent_label", question: activeQuestion, filtros: activeFilters,
-            execution: paidMonthlyExecution, answer,
+            execution: paidMonthlyExecution, answer: enrichedAnswer,
             usedTools: true, toolReturnedData: true,
             preQueryOk: true, postQueryOk: true,
             executedBlocks: paidMonthlyBlocks,
@@ -2711,7 +2761,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           });
           if (!paidTurn.receipt.charged) throw new Error("Monthly label result was not approved for billing");
           const { ok, credits_remaining, credits_total, replayed_answer } = await consumeIaCredit(
-            userId, finalSessionId, activeQuestion, answer, paidTurn.plan, paidTurn.receipt,
+            userId, finalSessionId, activeQuestion, enrichedAnswer, paidTurn.plan, paidTurn.receipt,
             req.header("X-Company-Wallet-Id") ?? undefined,
           );
           if (!ok) {
@@ -2720,7 +2770,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
           await clearRecentPending(finalSessionId);
           res.json({
-            answer: replayed_answer ?? answer, suggestions: [], session_id: finalSessionId,
+            answer: replayed_answer ?? enrichedAnswer, suggestions: [], session_id: finalSessionId,
             credits_remaining, credits_total, turn_id: paidTurn.receipt.turn_id,
             plan_hash: paidTurn.plan.plan_hash, replayed: replayed_answer != null,
             confirmation_plan_hash: paidTurn.receipt.confirmation_plan_hash,
@@ -4939,6 +4989,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
       });
       return;
+    }
+    const standardHasRealData = toolReturnedData || (usedTools && groundedToolResults.some(isToolDataResult));
+    if (standardHasRealData) {
+      aiAnswer = await maybeAttachMarketAiDataReading({
+        userId,
+        question: paidTurnQuestion,
+        answer: aiAnswer,
+        lang: userLang,
+        toolReturnedData: true,
+        checkIsAdmin,
+        logger,
+      });
     }
     const standardTurn = createMarketAiPaidTurnArtifacts({
       tableName,
