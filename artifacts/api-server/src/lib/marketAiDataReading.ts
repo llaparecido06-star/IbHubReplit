@@ -99,9 +99,9 @@ function canonicalizeNumberClaim(value: string): string {
 
   if (decimalIndex >= 0) {
     const afterDecimal = numeric.slice(decimalIndex + 1);
-    const separatorCount = [...numeric].filter(char => char === "." || char === ",").length;
-    const repeatedThousands = lastDot === lastComma
-      && separatorCount > 1
+    const dotCount = [...numeric].filter(char => char === ".").length;
+    const commaCount = [...numeric].filter(char => char === ",").length;
+    const repeatedThousands = (dotCount > 1 && commaCount === 0 || commaCount > 1 && dotCount === 0)
       && afterDecimal.length === 3;
     if (!repeatedThousands) {
       integerPart = numeric.slice(0, decimalIndex).replace(/[.,]/gu, "");
@@ -177,6 +177,7 @@ export function validateMarketAiDataReading(
     extractLanguagePilotNumbers(approvedAnswerBody).map(canonicalizeNumberClaim),
   );
   for (const derived of derivedPercentagePointDifferences(approvedAnswerBody)) {
+    allowedNumbers.add(canonicalizeNumberClaim(derived));
     allowedNumbers.add(canonicalizeNumberClaim(`${derived}p.p.`));
   }
   for (const concentration of deriveRankedShareConcentrations(approvedAnswerBody)) {

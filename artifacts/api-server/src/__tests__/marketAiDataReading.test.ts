@@ -106,6 +106,26 @@ describe("marketAiDataReading", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("allows only ranking share sums and percentage-point differences derived from the answer", () => {
+    const rankedAnswer = [
+      "1. VCT BRASIL — 8.4% do faturamento (valor FOB)",
+      "2. WINE.COM.BR — 7.0% do faturamento (valor FOB)",
+      "3. CANTU IMPORTADORA — 4.6% do faturamento (valor FOB)",
+    ].join("\n");
+    expect(validateMarketAiDataReading(
+      rankedAnswer,
+      "Os dois primeiros somam 15,4% do faturamento, com diferença de 1,4 p.p.",
+    ).ok).toBe(true);
+    expect(validateMarketAiDataReading(
+      rankedAnswer,
+      "Os dois primeiros somam 16,4% do faturamento.",
+    ).reason).toBe("unexpected_numbers");
+    expect(validateMarketAiDataReading(
+      rankedAnswer,
+      "A WINE.COM.BR representa 7,0% do faturamento.",
+    ).ok).toBe(true);
+  });
+
   it("falls back silently when Anthropic errors or times out", async () => {
     const warn = vi.fn();
     const client: MarketAiDataReadingClient = {
