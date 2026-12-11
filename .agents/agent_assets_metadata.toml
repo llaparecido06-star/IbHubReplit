@@ -329,3 +329,17 @@ mtime_ms = 1793720681197
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/cf057381-85aa-456c-b412-b4035d446c12/66a65e72-4f4a-481c-b323-e41e086b9ffe"
 storage_version_token = "1793720702326646"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "XVp0DnVqcYCr_g-Pb4huO"
+uri = "file://generated-artifacts/market-ai-language-pilot/relatorio-piloto-claude-haiku.html"
+type = "html"
+title = "Relatório do piloto — Claude Haiku"
+description = "17 casos sintéticos em 15 tabelas, sem consultas reais nem alterações em produção."
+logical_id = "9c09b368-4cc5-4e18-8d5f-310c88ca4611"
+content_hash = "sha256:4b6a9f29091f7c4933c7f41038c6097825c9ac52845cb56556885d329af17633"
+size = 22038
+mtime_ms = 1796994456264
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/9c09b368-4cc5-4e18-8d5f-310c88ca4611/8f66c008-3a2a-40d6-9f40-0e938a0add14"
+storage_version_token = "1796994456985602"
+content_type = "text/html"
