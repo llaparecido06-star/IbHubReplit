@@ -84,6 +84,71 @@ export function splitAnswerAndSuggestions(answer: string): { body: string; sugge
   return { body, suggestionsBlock };
 }
 
+function canonicalizeNumberClaim(value: string): string {
+  const token = value.toLocaleLowerCase("pt-BR").replace(/\s+/g, "");
+  const suffixMatch = token.match(/(%|p\.p\.?)$/u);
+  const suffix = suffixMatch?.[1] === "%" ? "%" : suffixMatch ? "p.p." : "";
+  let numeric = suffix ? token.slice(0, -suffixMatch![1].length) : token;
+  const sign = numeric.startsWith("-") || numeric.startsWith("+") ? numeric[0] : "";
+  numeric = sign ? numeric.slice(1) : numeric;
+  const lastDot = numeric.lastIndexOf(".");
+  const lastComma = numeric.lastIndexOf(",");
+  const decimalIndex = Math.max(lastDot, lastComma);
+  let integerPart = numeric;
+  let fractionalPart = "";
+
+  if (decimalIndex >= 0) {
+    const afterDecimal = numeric.slice(decimalIndex + 1);
+    const separatorCount = [...numeric].filter(char => char === "." || char === ",").length;
+    const repeatedThousands = lastDot === lastComma
+      && separatorCount > 1
+      && afterDecimal.length === 3;
+    if (!repeatedThousands) {
+      integerPart = numeric.slice(0, decimalIndex).replace(/[.,]/gu, "");
+      fractionalPart = afterDecimal.replace(/[.,]/gu, "");
+    } else {
+      integerPart = numeric.replace(/[.,]/gu, "");
+    }
+  }
+
+  integerPart = integerPart.replace(/^0+(?=\d)/u, "") || "0";
+  fractionalPart = fractionalPart.replace(/0+$/u, "");
+  const normalized = fractionalPart ? `${integerPart}.${fractionalPart}` : integerPart;
+  return `${sign}${normalized}${suffix}`;
+}
+
+function deriveRankedShareConcentrations(answer: string): Set<string> {
+  const concentrations = new Set<string>();
+  const shares: Array<{ value: number; precision: number }> = [];
+  const flush = () => {
+    let total = 0;
+    let precision = 0;
+    for (const [index, share] of shares.entries()) {
+      total += share.value;
+      precision = Math.max(precision, share.precision);
+      if (index >= 1) {
+        concentrations.add(`${total.toFixed(precision).replace(".", ",")}%`);
+      }
+    }
+    shares.length = 0;
+  };
+
+  for (const line of answer.split(/\r?\n/u)) {
+    const match = line.match(/^\s*\d+[.)]\s+.+?\s+[—–-]\s*([+-]?\d+(?:[.,]\d+)?)\s*%/u);
+    if (!match) {
+      flush();
+      continue;
+    }
+    const rawValue = match[1];
+    shares.push({
+      value: Number(rawValue.replace(",", ".")),
+      precision: (rawValue.split(/[.,]/u)[1] ?? "").length,
+    });
+  }
+  flush();
+  return concentrations;
+}
+
 export function appendMarketAiDataReading(answer: string, analysis: string, lang?: string): string {
   const cleanAnalysis = analysis.trim().replace(LEADING_HEADING_RE, "").trim();
   if (!cleanAnalysis) return answer;
@@ -108,12 +173,17 @@ export function validateMarketAiDataReading(
   if (cleaned.length > MAX_ANALYSIS_LENGTH) {
     return { ok: false, cleaned, unexpectedNumbers: [], reason: "too_long" };
   }
-  const allowedNumbers = new Set(extractLanguagePilotNumbers(approvedAnswerBody));
+  const allowedNumbers = new Set(
+    extractLanguagePilotNumbers(approvedAnswerBody).map(canonicalizeNumberClaim),
+  );
   for (const derived of derivedPercentagePointDifferences(approvedAnswerBody)) {
-    allowedNumbers.add(derived);
+    allowedNumbers.add(canonicalizeNumberClaim(`${derived}p.p.`));
+  }
+  for (const concentration of deriveRankedShareConcentrations(approvedAnswerBody)) {
+    allowedNumbers.add(canonicalizeNumberClaim(concentration));
   }
   const unexpectedNumbers = extractLanguagePilotNumbers(cleaned)
-    .filter(value => !allowedNumbers.has(value));
+    .filter(value => !allowedNumbers.has(canonicalizeNumberClaim(value)));
   if (unexpectedNumbers.length > 0) {
     return { ok: false, cleaned, unexpectedNumbers, reason: "unexpected_numbers" };
   }
