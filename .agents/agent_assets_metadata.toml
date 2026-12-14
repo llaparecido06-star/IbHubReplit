@@ -343,3 +343,17 @@ mtime_ms = 1796994456264
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/9c09b368-4cc5-4e18-8d5f-310c88ca4611/8f66c008-3a2a-40d6-9f40-0e938a0add14"
 storage_version_token = "1796994456985602"
 content_type = "text/html"
+
+[[outputs]]
+id = "1tEZhJc1bvQBuBBbqlsI5"
+uri = "file://generated-artifacts/ibhub-clientes-pagantes-2026-12-14.xlsx"
+type = "table"
+title = "Clientes pagantes do ibhub"
+description = "Excel com 14 assinaturas recorrentes ativas confirmadas, incluindo plano, e-mail, provedor e datas de vigência."
+logical_id = "8825683a-2951-4320-83f8-d9a28f5b994f"
+content_hash = "sha256:e84a8aa74054b84d822a948983d447ada7d374f693eafd5e7eef8a76a2902a07"
+size = 4445
+mtime_ms = 1797254135771
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/8825683a-2951-4320-83f8-d9a28f5b994f/87892a5b-56be-46f1-8b5a-3b6e95d1faca"
+storage_version_token = "1797254175064824"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
