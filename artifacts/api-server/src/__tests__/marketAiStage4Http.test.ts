@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   credits: 3,
   calls: [] as Array<{ kind: string; name: string; args?: unknown }>,
   completions: 0,
+  modelError: false,
   portfolioRows: null as any[] | null,
   portfolioError: null as unknown,
   history: [] as any[],
@@ -174,6 +175,7 @@ vi.mock("openai", () => ({
   default: class MockOpenAI {
     chat = { completions: { create: async (request: any) => {
       state.completions += 1;
+      if (state.modelError) throw new Error("UNSUPPORTED_MODEL");
       if (state.interpretedIntent && request.tools?.[0]?.function?.name === "validate_market_query_intent") {
         return { choices: [{ message: { tool_calls: [{ function: {
           name: "validate_market_query_intent", arguments: JSON.stringify(state.interpretedIntent),
@@ -255,6 +257,7 @@ beforeEach(() => {
   state.credits = 3;
   state.calls.length = 0;
   state.completions = 0;
+  state.modelError = false;
   state.portfolioRows = null;
   state.portfolioError = null;
   state.history = [];
@@ -267,6 +270,27 @@ beforeEach(() => {
 });
 
 describe("Stage 4 HTTP Market AI contract", () => {
+  it("returns an interpreter outage before reading data or charging a credit", async () => {
+    delete state.filtros._validatedRankingIntent;
+    state.modelError = true;
+
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Pode analisar este mercado?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toContain("Não consegui interpretar");
+    expect(response.body.error).toContain("Nenhum crédito foi descontado");
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.calls.some(call =>
+      call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7",
+    )).toBe(false);
+    expect(state.credits).toBe(3);
+  });
+
   it("does not execute an old pending ranking after refusing an unavailable sell-out question", async () => {
     const preview = await request.post("/market-ai/chat").send({
       session_id: state.sessionId, question: "Quais são os principais distribuidores?",
