@@ -332,7 +332,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     });
     expect(revised.status).toBe(200);
     expect(revised.body.pending_confirmation).toBe(true);
-    expect(revised.body.answer).toContain("Preço US$/C9L: 40–1000000");
+    expect(revised.body.answer).toContain("Preço US$/C9L: ≥ 40");
     expect(revised.body.answer).not.toContain("participação no volume");
 
     const pending = state.filtros._pendingMarketIntentConfirmation as any;

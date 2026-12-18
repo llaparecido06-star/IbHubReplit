@@ -424,7 +424,13 @@ export function formatMarketIntentConfirmation(
       : []),
     ...(intent.country_scope_label ? [`- Região: ${intent.country_scope_label}`] : []),
     ...(intent.preco_min_usd != null || intent.preco_max_usd != null
-      ? [`- Preço US$/C9L: ${intent.preco_min_usd ?? "sem mínimo"}–${intent.preco_max_usd ?? "sem máximo"}`]
+      ? [`- Preço US$/C9L: ${
+        intent.preco_min_usd === 0 && intent.preco_max_usd != null
+          ? `≤ ${intent.preco_max_usd}`
+          : intent.preco_max_usd == null || intent.preco_max_usd >= 1_000_000
+            ? `≥ ${intent.preco_min_usd ?? 0}`
+            : `${intent.preco_min_usd ?? "sem mínimo"}–${intent.preco_max_usd}`
+      }`]
       : []),
   ];
   const basePeriod = intent.rolling_months
