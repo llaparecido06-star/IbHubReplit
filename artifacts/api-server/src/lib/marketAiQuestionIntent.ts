@@ -996,6 +996,59 @@ export function applyBrasilImportsPriceRangeConstraints(
   }
 }
 
+/**
+ * A short price-only edit after a ranking confirmation changes the price
+ * constraint, not the ranking dimension or the wine filters already approved.
+ * This deterministic path avoids asking for the dimension again or dropping
+ * the previous scope when the model treats the edit as a new incomplete query.
+ */
+export function inferBrasilImportsPriceFilterRevisionIntent(
+  question: string,
+  previous: ValidatedRankingIntent | null,
+): RawMarketQueryIntent | null {
+  if (!previous) return null;
+  const normalized = normalizeMarketQuestionTypos(question)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[?.!]+$/g, "")
+    .replace(/\s+/g, " ");
+  const priceOnlyCorrection = /^(?:e\s+)?(?:(?:o\s+)?preco(?:\s+(?:fob|cif))?|(?:fob|cif)(?:\s*\/\s*c9l)?)?\s*(?:acima\s+de|mais\s+de|maior(?:\s+que)?|superior\s+a|a\s+partir\s+de|desde|abaixo\s+de|ate|no\s+maximo)\s*(?:us\s*\$|usd|dolares?)?\s*[\d.,]+\s*(?:us\s*\$|usd|dolares?)?(?:\s+(?:a|por|cada)\s+(?:caixas?(?:\s+(?:de\s+)?9\s*litros?)?|c9l|cx9l))?$/.test(normalized);
+  const range = priceOnlyCorrection ? extractRequestedUsdPriceRange(question) : null;
+  if (!range) return null;
+
+  const explicitlyRanksByVolume = /\b(?:por|em)\s+(?:volume|c9l|cx9l)\b|\bparticipa[cç][aã]o\s+(?:no|do)\s+volume\b|\bshare\s+(?:de|do)\s+volume\b/.test(normalized);
+  const rankBy = explicitlyRanksByVolume ? "volume" : "value";
+  return {
+    action: "ranking",
+    dimension: previous.dimension,
+    dimensions: previous.dimensions?.length ? [...previous.dimensions] : [previous.dimension],
+    filters: structuredClone(previous.filters),
+    or_filters: previous.or_filters ? structuredClone(previous.or_filters) : undefined,
+    exclude_filters: previous.exclude_filters ? structuredClone(previous.exclude_filters) : undefined,
+    rank_by: rankBy,
+    rank_metrics: [rankBy],
+    metric: rankBy,
+    ano: previous.ano,
+    ano_inicio: previous.ano_inicio,
+    ano_fim: previous.ano_fim,
+    mes: previous.mes,
+    mes_fim: previous.mes_fim,
+    rolling_months: previous.rolling_months,
+    top_n: previous.top_n,
+    preco_min_usd: range.min,
+    preco_max_usd: range.max,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+  };
+}
+
 /** Applies an explicit free USD/C9L interval to any financial trade base. */
 export function applyTradePriceRangeConstraints(
   toolArgs: Record<string, unknown>,

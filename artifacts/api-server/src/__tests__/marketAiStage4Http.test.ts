@@ -291,6 +291,67 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(state.credits).toBe(3);
   });
 
+  it("applies a price-only edit to the pending ranking without losing its scope", async () => {
+    state.interpretedIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "tipo", val: "BRANCO" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+      rank_by: "volume",
+      rank_metrics: ["volume"],
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    };
+    const initial = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Quem são os 15 principais produtores de vinho branco?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+    expect(initial.body.pending_confirmation).toBe(true);
+
+    const editPrompt = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Alterar pesquisa",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+    expect(editPrompt.body.answer).toContain("Diga o que deseja adicionar");
+    const completionsBeforePriceEdit = state.completions;
+
+    const revised = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Preço acima de 40 dólares a caixa",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+    expect(revised.status).toBe(200);
+    expect(revised.body.pending_confirmation).toBe(true);
+    expect(revised.body.answer).toContain("Preço US$/C9L: 40–1000000");
+    expect(revised.body.answer).not.toContain("participação no volume");
+
+    const pending = state.filtros._pendingMarketIntentConfirmation as any;
+    expect(pending.intent.dimension).toBe("produtor");
+    expect(pending.intent.filters).toEqual([
+      { dim: "tipo", val: "BRANCO" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+    ]);
+    expect(pending.intent).toMatchObject({
+      rank_by: "value",
+      rank_metrics: ["value"],
+      preco_min_usd: 40,
+      preco_max_usd: 1_000_000,
+    });
+    expect(state.completions).toBe(completionsBeforePriceEdit);
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+  });
+
   it("does not execute an old pending ranking after refusing an unavailable sell-out question", async () => {
     const preview = await request.post("/market-ai/chat").send({
       session_id: state.sessionId, question: "Quais são os principais distribuidores?",

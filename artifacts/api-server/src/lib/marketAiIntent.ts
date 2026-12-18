@@ -302,6 +302,7 @@ export function normalizeMarketQuestionTypos(question: string): string {
     return candidates[0].candidate;
   });
   return correctedTokens
+    .replace(/\bacim\s+ade\b/gi, "acima de")
     .replace(/\b(pre[cç]o)\s+mediu\b/gi, "$1 medio")
     .replace(/\bbourgnone\b/gi, "bourgogne")
     // A common mobile-input omission: "análise dos últimos do volume e valor"
@@ -939,9 +940,14 @@ export function captureBrasilImportsExplicitIntentConstraints(
   const years = [...new Set(
     [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
   )].sort((left, right) => left - right);
-  const asksValue = /\b(?:valor(?:es)?|value|valeur|valore|revenue|fatturato|fob|faturamento)\b/.test(normalized);
+  const hasPriceUnitContext = /\b(?:preco|fob|cif|usd|us\$|dolares?)\b.{0,35}\b(?:c9l|cx9l|caixas?)\b|\b(?:c9l|cx9l|caixas?)\b.{0,35}\b(?:preco|fob|cif|usd|us\$|dolares?)\b/.test(normalized);
+  const explicitlyAsksVolume = /\b(?:volume(?:s)?|volumen)\b|\b(?:por|em)\s+(?:c9l|cx9l|caixas?)\b/.test(normalized);
+  const explicitlyAsksValue = /\b(?:por|em)\s+(?:valor|fob)\b|\bparticipa[cç][aã]o\s+(?:no|do)\s+(?:valor|fob)\b|\bshare\s+(?:de|do)\s+(?:valor|fob)\b|\bfaturamento\b/.test(normalized);
+  const asksValue = explicitlyAsksValue
+    || (!hasPriceUnitContext && /\b(?:valor(?:es)?|value|valeur|valore|revenue|fatturato|fob|faturamento)\b/.test(normalized));
   const withoutPriceUnit = normalized.replace(/\b(?:us\$|usd)\s*\/\s*c9l\b/g, " ");
-  const asksVolume = /\b(?:volume(?:s)?|volumen|c9l|cx9l|caixas?|mais\s+importad[oa]s?)\b/.test(withoutPriceUnit);
+  const asksVolume = explicitlyAsksVolume
+    || (!hasPriceUnitContext && /\b(?:c9l|cx9l|caixas?|mais\s+importad[oa]s?)\b/.test(withoutPriceUnit));
   const asksAveragePrice = /\b(?:preco\s+medio|media\s+de\s+preco|usd\s*\/?\s*c9l|us\$\s*\/?\s*c9l)\b/.test(normalized);
   const monthTokens = [...normalized.matchAll(
     /\b(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\b/g,
@@ -2205,7 +2211,9 @@ function validPrice(raw: unknown): number | undefined {
 export function extractRequestedUsdPriceRange(question: string): { min: number; max: number } | null {
   if (!question || /\br\$\s*\d/i.test(question)) return null;
   const mentionsUsd = /\b(?:us\s*\$|usd\b|d[oó]lares?\b|dollars?\b)/i.test(question);
-  const mentionsPrice = /\b(?:faixa\s+de\s+)?pre[çc]o|valor\s+por\s+(?:caixa|c9l|cx9l)|custo\b/i.test(question);
+  const mentionsUnitPrice = /\b(?:fob|cif)\b/i.test(question) && /\b(?:c9l|cx9l)\b/i.test(question);
+  const mentionsPrice = /\b(?:faixa\s+de\s+)?pre[çc]o|valor\s+por\s+(?:caixa|c9l|cx9l)|custo\b/i.test(question)
+    || mentionsUnitPrice;
   const hasDecimalOpenBound = /\b(?:at[eé]|no\s+m[aá]ximo|abaixo\s+de|menos\s+de)\s*(?:us\s*\$\s*|usd\s*)?\d+[.,]\d+/i.test(question);
   if (!mentionsUsd && !mentionsPrice && !hasDecimalOpenBound) return null;
   const parse = (value: string) => {
@@ -2231,7 +2239,7 @@ export function extractRequestedUsdPriceRange(question: string): { min: number; 
   const hasLocalPriceCue = (index: number, length: number, numericValue: string): boolean => {
     if (/[.,]/.test(numericValue)) return true;
     const localContext = question.slice(Math.max(0, index - 40), Math.min(question.length, index + length + 40));
-    return /\b(?:us\s*\$|usd\b|d[oó]lares?\b|pre[çc]o|valor\s+por\s+(?:caixa|c9l|cx9l)|custo)\b/i.test(localContext);
+    return /\b(?:us\s*\$|usd\b|d[oó]lares?\b|pre[çc]o|fob|cif|c9l|cx9l|valor\s+por\s+(?:caixa|c9l|cx9l)|custo)\b/i.test(localContext);
   };
   const upper = question.match(/\b(?:at[eé]|no\s+m[aá]ximo|abaixo\s+de|menos\s+de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)/i);
   if (upper) {
@@ -2268,11 +2276,26 @@ export function enforceBrasilImportsExactPriceRangeIntent(
     return dim !== "segmento" || explicitlyRequestsLetterSegment;
   });
 
+  const normalized = normalizeMarketQuestionTypos(question)
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const asksBothMetrics = /\b(?:valor|fob|faturamento)\b.{0,30}\b(?:e|mais)\b.{0,30}\b(?:volume|c9l|cx9l)\b|\b(?:volume|c9l|cx9l)\b.{0,30}\b(?:e|mais)\b.{0,30}\b(?:valor|fob|faturamento)\b/.test(normalized);
+  const explicitlyRanksByVolume = /\b(?:por|em)\s+(?:volume|c9l|cx9l)\b|\bparticipa[cç][aã]o\s+(?:no|do)\s+volume\b|\bshare\s+(?:de|do)\s+volume\b/.test(normalized);
+  const explicitlyRanksByValue = /\b(?:por|em)\s+(?:valor|fob)\b|\bparticipa[cç][aã]o\s+(?:no|do)\s+(?:valor|fob)\b|\bshare\s+(?:de|do)\s+(?:valor|fob)\b|\bfaturamento\b/.test(normalized);
+  const rankMetrics = asksBothMetrics
+    ? ["value", "volume"] as const
+    : explicitlyRanksByVolume && !explicitlyRanksByValue
+      ? ["volume"] as const
+      : ["value"] as const;
+  const rankBy = explicitlyRanksByVolume && !explicitlyRanksByValue ? "volume" : "value";
+
   return {
     ...raw,
     filters,
     preco_min_usd: range.min,
     preco_max_usd: range.max,
+    rank_by: rankBy,
+    rank_metrics: [...rankMetrics],
+    metric: asksBothMetrics ? "both" : rankBy,
   };
 }
 
@@ -3567,8 +3590,11 @@ export function revisePendingMarketIntent(
     : [];
   const years = [...new Set([...question.matchAll(/\b20\d{2}\b/g)].map(match => Number(match[0])))].sort();
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const asksVolume = /\b(?:volume|c9l|cx9l)\b/.test(normalized);
-  const asksValue = /\b(?:valor|fob|faturamento)\b/.test(normalized);
+  const hasPriceUnitContext = /\b(?:preco|fob|cif|usd|us\$|dolares?)\b.{0,35}\b(?:c9l|cx9l|caixas?)\b|\b(?:c9l|cx9l|caixas?)\b.{0,35}\b(?:preco|fob|cif|usd|us\$|dolares?)\b/.test(normalized);
+  const asksVolume = /\bvolume\b|\b(?:por|em)\s+(?:c9l|cx9l)\b/.test(normalized)
+    || (!hasPriceUnitContext && /\b(?:c9l|cx9l)\b/.test(normalized));
+  const asksValue = /\b(?:por|em)\s+(?:valor|fob)\b|\bparticipa[cç][aã]o\s+(?:no|do)\s+(?:valor|fob)\b|\bfaturamento\b/.test(normalized)
+    || (!hasPriceUnitContext && /\b(?:valor|fob)\b/.test(normalized));
   const periodChanged = years.length > 0;
   const monthChanged = explicit?.mes != null;
   const requestedMetric = explicit?.rank_by ?? (asksVolume !== asksValue ? asksVolume ? "volume" : "value" : undefined);
@@ -6262,7 +6288,7 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     ? '16. Retail: volume é medido em garrafas. C9L/CX9L não é uma unidade aplicável a esta base e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
     : tableName === "wine_imports"
       ? '16. Esta é uma base de catálogo, sem preço ou volume. C9L/CX9L não é uma unidade disponível e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
-    : '16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; o resultado representa market share de volume (%) e não deve expor C9L absoluto. Não trate C9L como filtro ou dimensão.';
+    : '16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; o resultado representa market share de volume (%) e não deve expor C9L absoluto. Não trate C9L como filtro ou dimensão. Exceção importante: em uma expressão de preço FOB/CIF por C9L (por exemplo, "FOB acima de 40 CX9L"), C9L é o denominador do preço, não um pedido de ranking por volume; aplique a faixa exata de preço e mantenha o ranking por valor, salvo se o usuário pedir volume explicitamente.';
   const priceRangeRule = getTradePriceInfo(tableName)
     ? `17. Para uma faixa numérica explícita em US$ por C9L (ex.: US$53–61), retorne preco_min_usd e preco_max_usd. Para “até US$18,99”, retorne preco_max_usd=18.99; para “acima de US$50”, retorne preco_min_usd=50. Preserve a faixa em follow-ups, a menos que o usuário peça outra. Nunca converta preço para segmento. ${getTradePriceInfo(tableName)?.metric === "CIF" ? "Nesta base, o preço é CIF/C9L, não FOB." : "Nesta base, o preço é FOB/C9L."}`
     : tableName === "wine_imports"
