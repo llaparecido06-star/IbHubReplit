@@ -1,6 +1,7 @@
 // Definições das tools OpenAI e interpretação da pergunta em intenção estruturada.
 import OpenAI from "openai";
 import { type RawMarketQueryIntent, buildIntentInterpreterPrompt } from "./marketAiIntent.js";
+import { MARKET_AI_OPENAI_MODEL } from "./marketAiModels.js";
 import { openai } from "./marketAiClients.js";
 import { RETAIL_NEW_DIMENSIONS } from "./marketAiRetailDimensions.js";
 
@@ -143,7 +144,7 @@ export async function interpretMarketQueryWithCompletion(
   history: OpenAI.Chat.ChatCompletionMessageParam[],
   tableName: string,
   lang: string,
-  model = "gpt-4o-mini",
+  model = MARKET_AI_OPENAI_MODEL,
   catalogContext = "",
 ): Promise<RawMarketQueryIntent> {
   const transcript = intentHistoryTranscript(history);
@@ -158,8 +159,7 @@ export async function interpretMarketQueryWithCompletion(
     ],
     tools: [MARKET_INTENT_TOOL],
     tool_choice: { type: "function", function: { name: "validate_market_query_intent" } },
-    max_tokens: 900,
-    temperature: 0,
+    max_completion_tokens: 900,
   });
 
   const toolCall = completion.choices[0]?.message.tool_calls?.[0] as any;
@@ -180,7 +180,7 @@ export async function interpretMarketQuery(
     history,
     tableName,
     lang,
-    "gpt-4o-mini",
+    MARKET_AI_OPENAI_MODEL,
     catalogContext,
   );
 }

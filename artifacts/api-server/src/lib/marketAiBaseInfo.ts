@@ -12,6 +12,7 @@
 import { createSupabaseClient as createClient } from "./supabase.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
+import { MARKET_AI_OPENAI_MODEL } from "./marketAiModels.js";
 import {
   COUNTRY_TRADE_MIN_YEAR,
   isCountryTradePeriodRestricted,
@@ -658,8 +659,8 @@ export async function translateIntro(intro: string, lang: string, cacheKey: stri
   const job = (async () => {
     try {
       const r = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        temperature: 0,
+        model: MARKET_AI_OPENAI_MODEL,
+        max_completion_tokens: 1200,
         messages: [
           { role: "system", content: `Traduza a mensagem a seguir do português para ${idioma}. Preserve EXATAMENTE a formatação markdown (negritos, emojis, quebras de linha), números, anos e siglas (FOB, CIF, C9L, NCM, HTS, US$). Responda SOMENTE com a tradução.` },
           { role: "user", content: intro },

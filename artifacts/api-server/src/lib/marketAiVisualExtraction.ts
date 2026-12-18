@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
+import { MARKET_AI_OPENAI_MODEL } from "./marketAiModels.js";
 
 export const MARKET_AI_VISUAL_PAGE_MARKER =
   /^\[\[IDEAL360_PAGE:(\d+);TYPE:(text|visual)\]\]\s*/;
@@ -8,7 +9,7 @@ export const MARKET_AI_VISUAL_RENDER_WIDTH = 1_600;
 const MARKET_AI_VISUAL_MAX_IMAGE_BYTES = 2_500_000;
 const MARKET_AI_VISUAL_MAX_OUTPUT_TOKENS = 1_200;
 const MARKET_AI_VISUAL_REQUEST_TIMEOUT_MS = 12_000;
-const MARKET_AI_VISUAL_MODEL = process.env.MARKET_AI_VISION_MODEL ?? "gpt-4o-mini";
+const MARKET_AI_VISUAL_MODEL = process.env.MARKET_AI_VISION_MODEL ?? MARKET_AI_OPENAI_MODEL;
 
 export interface MarketAiPdfPageText {
   num: number;
@@ -112,7 +113,7 @@ export async function analyzeMarketAiVisualPage(
   try {
     const completion = await getVisualClient().chat.completions.create({
       model: MARKET_AI_VISUAL_MODEL,
-      max_tokens: MARKET_AI_VISUAL_MAX_OUTPUT_TOKENS,
+      max_completion_tokens: MARKET_AI_VISUAL_MAX_OUTPUT_TOKENS,
       messages: [{
         role: "system",
         content: [

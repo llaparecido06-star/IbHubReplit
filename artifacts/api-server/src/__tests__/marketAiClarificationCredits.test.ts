@@ -20,6 +20,16 @@ describe("market-ai clarification and credit ordering", () => {
     expect(paidGate).toBeGreaterThan(paidGateComment);
   });
 
+  it("reports model interpretation failures as free service errors, not fake clarifications", () => {
+    const failureBranch = source.indexOf('logger.warn({ err, tableName }, "market-ai intent interpretation failed")');
+    const paidGateComment = source.indexOf("A partir daqui qualquer caminho pode consultar dados", failureBranch);
+
+    expect(failureBranch).toBeGreaterThan(-1);
+    expect(source.indexOf('res.status(503).json({ error });', failureBranch)).toBeGreaterThan(failureBranch);
+    expect(source.indexOf("rawIntent = looksLikeRankingQuestion(question)", failureBranch)).toBe(-1);
+    expect(paidGateComment).toBeGreaterThan(failureBranch);
+  });
+
   it("asks for a Região/DOC choice before the paid-query credit gate", () => {
     const standardIntentStart = source.indexOf("// ── Intenção validada server-side");
     const choiceBranch = source.indexOf("const sendGeographyChoice", standardIntentStart);

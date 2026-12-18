@@ -90,6 +90,7 @@ import { logger } from "../lib/logger.js";
 
 import { applyRetailQuestionConstraints, brasilImportsMarginUnavailableMsg, inferBrazilExportForeignOriginMismatch, inferRetailNamedBrandPriceQuery, inferRetailNamedProductPriceQueries, inferRetailStructuredFollowUp, inferRetailUnsupportedRegionClarification, isBrasilImportsMarginQuestion, isRetailMarginQuestion, retailMarginUnavailableMsg } from "../lib/marketAiRetailQuestion.js";
 import { openai, supabaseAdmin } from "../lib/marketAiClients.js";
+import { MARKET_AI_OPENAI_MODEL } from "../lib/marketAiModels.js";
 import { brasilImportsQueryInconsistencyMsg, buildPeriodFilter, emptyResultMsg, isToolDataResult, mapDimToColumn, retailNum, toolFailureMsg, type SessionFiltros } from "../lib/marketAiQueryBasics.js";
 import { buildDedicatedCountrySystemPrompt, buildGlobalSystemPrompt, buildIdeal360SystemMessage, buildSystemPrompt, buildSystemPromptRetail, getUserLang, ideal360PartnerRecommendationUnavailableMsg, isIdeal360PartnerRecommendationQuestion, resolveUserLang } from "../lib/marketAiPrompts.js";
 import { applyBrasilImportsDefaultEvolutionPeriod, attachExplicitBrasilImportsCountryFilter, attachExplicitBrasilImportsCountryToToolArgs, buildBrasilImportsGrowthContinuationArgs, buildGlobalGrowthContinuationArgs, extractBrasilImportsFourNamedWines, extractEvolutionYearRangeFromQuestion, getBrasilImportsRollingMonths, getBrasilImportsUnsupportedPriceClarification, getMarketIntentConfirmationAction, getTemporalContinuationDimensions, inferBrasilImportsConfidentialRankingFollowUp, inferBrasilImportsCountryMetricIntent, inferBrasilImportsFourNamedBordeauxIntent, inferBrasilImportsLabelShareAfterAbsoluteRefusal, inferBrasilImportsNamedWineAbsoluteRefusal, inferBrasilImportsOversizedBordeauxRanking, inferBrasilImportsPositionEntity, inferBrasilImportsProducerAveragePriceEvolutionIntent, inferBrasilImportsRegionListingIntent, inferBrasilImportsWineRegionRankingIntent, inferPublicAggregateEvolutionMetric, isBrasilImportsAveragePriceAnnualSeriesQuestion, isBrasilImportsDenominationVolumeQuestion, isBrasilImportsDenominationYearSeriesQuestion, isBrasilImportsNamedBusinessDetailEvolutionIntent, isBrasilImportsPublicAggregateEvolutionQuestion, isBrasilImportsRollingYearQuestion, isExplicitMarketIntentConfirmationSubmission, isGlobalEvolutionQuestion, materializeBrasilImportsTemporalExecutionIntent, preservePendingCountryRegionConflict, removeCountryFiltersDerivedFromCommercialNames, removeImplicitDedicatedImportMarketOrigin, requestedRankingLimit, requiresExactAbsoluteMetrics, resolveBrasilImportsEvolutionYearArgs, resolveBrasilImportsReceiptIntent } from "../lib/marketAiQuestionIntent.js";
@@ -99,7 +100,7 @@ import { extractBareGlobalCountry, extractGlobalAvailabilityCountry, extractGlob
 import { brasilImportsSourceConfirmsScope, buildBrasilImportsFilteredRpcParams, mergeValidatedTimeSeriesScope, queryBrasilImportsAnnualAveragePrice, queryBrasilImportsAnnualBrandComparison, queryBrasilImportsDenominationAnnualValue, queryBrasilImportsEntityPosition, queryBrasilImportsProducerVsMarketAnnualAveragePrice, queryBrasilImportsRollingBrandComparison, queryBrasilImportsRollingYearRanking, queryDedicatedTimeSeries, queryFourNamedWineShares } from "../lib/marketAiBrasilImportsQueries.js";
 import { explainRetailPriceSegment, queryRetailBrandPriceStats, queryRetailProductPriceStats, queryRetailProducts, queryRetailStats } from "../lib/marketAiRetailQueries.js";
 import { buildParetoContext, dispatchTool, finalizeRetailToolCall, queryRankingContinuation } from "../lib/marketAiToolDispatch.js";
-import { DEDICATED_TOOL_NAMES, buildBrasilTools, globalTools, interpretMarketQuery, looksLikeRankingQuestion, marketDataToolChoice, retailTools } from "../lib/marketAiTools.js";
+import { DEDICATED_TOOL_NAMES, buildBrasilTools, globalTools, interpretMarketQuery, marketDataToolChoice, retailTools } from "../lib/marketAiTools.js";
 import { appendSessionValidationReceipt, buildSessionTitle, loadHistory, loadSessionValidatedIntent, saveMessages, upsertSession } from "../lib/marketAiSessionStore.js";
 import { UNGROUNDED_MARKET_ANSWER_BLOCKED, extractSuggestions, isIdeal360ReportOverviewQuestion, isReliableIdeal360ShopperProfileChunk, prepareMarketAnswerSuggestions, sanitizeMarketAiUserAnswer, selectGroundedMarketAnswer } from "../lib/marketAiAnswerText.js";
 import { allRequiredMarketBlocksHaveData, buildValidatedIntentExecutionManifest, createMarketAiPaidTurnArtifacts, isMarketEmptyResult, matchesPlannedMarketExecution, materializeValidatedTemporalPlan, validateExecutedMarketBlocks } from "../lib/marketAiBillingDecisions.js";
@@ -1141,9 +1142,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     ];
 
         const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
+          model:       MARKET_AI_OPENAI_MODEL,
           messages:    msgs,
-          max_tokens:  1400,
+          max_completion_tokens:  1400,
         });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true;
@@ -1566,8 +1567,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           // Reuse the existing structured filter interpreter, but freeze a
           // dedicated price-comparison tool. No sales/ranking tool is executed.
           const completion = await openai.chat.completions.create({
-            model: "gpt-4o-mini", messages: msgs, tools: retailTools,
-            tool_choice: "required", max_tokens: 1400,
+            model: MARKET_AI_OPENAI_MODEL, messages: msgs, tools: retailTools,
+            tool_choice: "required", max_completion_tokens: 1400,
           });
           const calls = completion.choices[0]?.message.tool_calls ?? [];
           if (calls.length !== 1) {
@@ -1675,11 +1676,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = selectGroundedMarketAnswer("", [directResult]);
       } else while (round < MAX_ROUNDS) {
         const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
+          model:       MARKET_AI_OPENAI_MODEL,
           messages:    msgs,
           tools:       retailTools,
           tool_choice: marketDataToolChoice(round),
-          max_tokens:  1400,
+          max_completion_tokens:  1400,
         });
 
         const choice = completion.choices[0];
@@ -2117,11 +2118,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const MAX_ROUNDS = 8;
         while (round < MAX_ROUNDS) {
           const completion = await openai.chat.completions.create({
-            model:       "gpt-4o-mini",
+            model:       MARKET_AI_OPENAI_MODEL,
             messages:    msgs,
             tools:       globalTools,
             tool_choice: marketDataToolChoice(round),
-            max_tokens:  1400,
+            max_completion_tokens:  1400,
           });
 
           const choice = completion.choices[0];
@@ -3419,9 +3420,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               modelInterpretedIntent = true;
             } catch (err) {
               logger.warn({ err, tableName }, "market-ai intent interpretation failed");
-              rawIntent = looksLikeRankingQuestion(question)
-                ? { action: "clarify", clarification: null }
-                : { action: "other" };
+              const error = userLang === "en"
+                ? "I couldn't interpret this query right now. No credit was used. Please try again shortly."
+                : userLang === "es"
+                  ? "No pude interpretar la consulta ahora. No se descontaron créditos. Inténtalo de nuevo en unos instantes."
+                  : "Não consegui interpretar esta pesquisa agora. Nenhum crédito foi descontado. Tente novamente em instantes.";
+              res.status(503).json({ error });
+              return;
             }
           }
           if (tableName === "market_brasil_imports") {
@@ -4792,7 +4797,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
       while (round < MAX_ROUNDS) {
         const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
+          model:       MARKET_AI_OPENAI_MODEL,
           messages:    msgs,
           tools:       aiTools,
           tool_choice: forceGlobalEvolutionTool && round === 0
@@ -4800,7 +4805,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : forceValidatedTemporalContinuation && round === 0
               ? { type: "function", function: { name: "get_time_series" } }
               : marketDataToolChoice(round),
-          max_tokens:  1400,
+          max_completion_tokens:  1400,
         });
 
         const choice = completion.choices[0];
