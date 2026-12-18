@@ -352,6 +352,48 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(state.credits).toBe(3);
   });
 
+  it("confirms a fresh price-per-case ranking without treating the denominator as volume", async () => {
+    state.interpretedIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "tipo", val: "BRANCO" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+      rank_by: "volume",
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    };
+
+    const preview = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Quem são os 15 principais produtores de vinho branco com preço acima de 40 dólares a caixa?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation).toBe(true);
+    expect(preview.body.answer).toContain("Preço US$/C9L: ≥ 40");
+    expect(preview.body.answer).toContain("Métricas: participação no valor FOB (%)");
+    expect(preview.body.answer).not.toContain("participação no volume");
+    const pending = state.filtros._pendingMarketIntentConfirmation as any;
+    expect(pending.intent).toMatchObject({
+      dimension: "produtor",
+      rank_by: "value",
+      rank_metrics: ["value"],
+      preco_min_usd: 40,
+      preco_max_usd: 1_000_000,
+    });
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+  });
+
   it("does not execute an old pending ranking after refusing an unavailable sell-out question", async () => {
     const preview = await request.post("/market-ai/chat").send({
       session_id: state.sessionId, question: "Quais são os principais distribuidores?",
