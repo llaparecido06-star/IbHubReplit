@@ -1898,7 +1898,12 @@ export async function queryBrasilImportsPriceRangeFallback(
     if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
     for (const filter of filters) {
       const column = mapDimToColumn(filter.dim, "market_brasil_imports");
-      if (column) query = query.ilike(`"${column}"`, `%${filter.val}%`);
+      if (!column) continue;
+      if (filter.dim === "descricao_ncm" || filter.dim === "tipo") {
+        query = query.eq(column, filter.val);
+      } else {
+        query = query.ilike(`"${column}"`, `%${filter.val}%`);
+      }
     }
     if (segmentPrefixes.length) {
       const segmentFilters = segmentPrefixes
@@ -1946,7 +1951,8 @@ export async function queryBrasilImportsPriceRangeFallback(
     .sort((a, b) => b.share_pct - a.share_pct)
     .slice(0, Number(args.top_n) || 15);
 
-  return `**Faixa exata de preço FOB: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(rows, dimension, args.rank_by, {
+  const displayDimension = dimension === "marca" ? "produtor" : dimension;
+  return `**Faixa exata de preço FOB: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(rows, displayDimension, args.rank_by, {
     limit: Number(args.top_n) || 15,
     maxLimit: 100,
   })}`;

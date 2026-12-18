@@ -352,6 +352,16 @@ export async function dispatchTool(
       }
         if ((toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null)
           && !(Array.isArray(toolArgs.exclude_filters) && toolArgs.exclude_filters.length)) {
+          // A deployed exact-price RPC can silently ignore newer filters.
+          // Read Brasil source rows directly so category/type constraints are
+          // enforced for price rankings as well.
+          if (tableName === "market_brasil_imports") {
+            return await queryBrasilImportsPriceRangeFallback(
+              { ...toolArgs, dimension: requestedDim },
+              filtros,
+              filters,
+            );
+          }
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, filters);
         }
       if (tableName === "market_brasil_imports" && requestedDim === "doc") {
