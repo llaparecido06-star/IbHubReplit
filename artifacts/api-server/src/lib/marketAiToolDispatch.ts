@@ -357,7 +357,7 @@ export async function dispatchTool(
           // enforced for price rankings as well.
           if (tableName === "market_brasil_imports") {
             return await queryBrasilImportsPriceRangeFallback(
-              { ...toolArgs, dimension: requestedDim },
+              toolArgs,
               filtros,
               filters,
             );

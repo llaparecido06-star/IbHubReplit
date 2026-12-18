@@ -198,7 +198,7 @@ export function mapDimToColumn(dim: string, tableName: string): string | null {
     marca:          isBrasil ? "MARCA RELATORIO"       : "marca_completa",
     rotulo:         isBrasil ? "MARCA COMPLETA"        : "marca_completa",
     produtor:       isBrasil ? "MARCA RELATORIO"       : "marca_completa",
-    tipo:           PRODUCT_COLUMN[tableName]          ?? "tipo",
+    tipo:           isBrasil ? "TIPO" : PRODUCT_COLUMN[tableName] ?? "tipo",
     descricao_ncm:   isBrasil ? "DESCRICAO_NCM"        : "tipo",
     pais_origem:    isBrasil ? "PAIS ORIGEM"           : "pais_de_origem",
     importador:     "IMPORTADOR",
