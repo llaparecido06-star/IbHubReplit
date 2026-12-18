@@ -91,6 +91,7 @@ import { logger } from "../lib/logger.js";
 import { applyRetailQuestionConstraints, brasilImportsMarginUnavailableMsg, inferBrazilExportForeignOriginMismatch, inferRetailNamedBrandPriceQuery, inferRetailNamedProductPriceQueries, inferRetailStructuredFollowUp, inferRetailUnsupportedRegionClarification, isBrasilImportsMarginQuestion, isRetailMarginQuestion, retailMarginUnavailableMsg } from "../lib/marketAiRetailQuestion.js";
 import { openai, supabaseAdmin } from "../lib/marketAiClients.js";
 import { MARKET_AI_OPENAI_MODEL } from "../lib/marketAiModels.js";
+import { summarizeMarketAiIntentTrace } from "../lib/marketAiIntentDiagnostics.js";
 import { brasilImportsQueryInconsistencyMsg, buildPeriodFilter, emptyResultMsg, isToolDataResult, mapDimToColumn, retailNum, toolFailureMsg, type SessionFiltros } from "../lib/marketAiQueryBasics.js";
 import { buildDedicatedCountrySystemPrompt, buildGlobalSystemPrompt, buildIdeal360SystemMessage, buildSystemPrompt, buildSystemPromptRetail, getUserLang, ideal360PartnerRecommendationUnavailableMsg, isIdeal360PartnerRecommendationQuestion, resolveUserLang } from "../lib/marketAiPrompts.js";
 import { applyBrasilImportsDefaultEvolutionPeriod, attachExplicitBrasilImportsCountryFilter, attachExplicitBrasilImportsCountryToToolArgs, buildBrasilImportsGrowthContinuationArgs, buildGlobalGrowthContinuationArgs, extractBrasilImportsFourNamedWines, extractEvolutionYearRangeFromQuestion, getBrasilImportsRollingMonths, getBrasilImportsUnsupportedPriceClarification, getMarketIntentConfirmationAction, getTemporalContinuationDimensions, inferBrasilImportsConfidentialRankingFollowUp, inferBrasilImportsCountryMetricIntent, inferBrasilImportsFourNamedBordeauxIntent, inferBrasilImportsLabelShareAfterAbsoluteRefusal, inferBrasilImportsNamedWineAbsoluteRefusal, inferBrasilImportsOversizedBordeauxRanking, inferBrasilImportsPositionEntity, inferBrasilImportsProducerAveragePriceEvolutionIntent, inferBrasilImportsRegionListingIntent, inferBrasilImportsWineRegionRankingIntent, inferPublicAggregateEvolutionMetric, isBrasilImportsAveragePriceAnnualSeriesQuestion, isBrasilImportsDenominationVolumeQuestion, isBrasilImportsDenominationYearSeriesQuestion, isBrasilImportsNamedBusinessDetailEvolutionIntent, isBrasilImportsPublicAggregateEvolutionQuestion, isBrasilImportsRollingYearQuestion, isExplicitMarketIntentConfirmationSubmission, isGlobalEvolutionQuestion, materializeBrasilImportsTemporalExecutionIntent, preservePendingCountryRegionConflict, removeCountryFiltersDerivedFromCommercialNames, removeImplicitDedicatedImportMarketOrigin, requestedRankingLimit, requiresExactAbsoluteMetrics, resolveBrasilImportsEvolutionYearArgs, resolveBrasilImportsReceiptIntent } from "../lib/marketAiQuestionIntent.js";
@@ -3267,6 +3268,32 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         );
         let rawIntent: RawMarketQueryIntent;
         let modelInterpretedIntent = false;
+        const traceMarketIntent = (
+          stage: string,
+          intent: unknown,
+          validationStatus?: string,
+        ): void => {
+          if (tableName !== "market_brasil_imports") return;
+          const source = modelInterpretedIntent
+            ? "model"
+            : pendingIntentForRevision
+              ? "pending_revision"
+              : previousIntent
+                ? "server_follow_up"
+                : "server_rule";
+          logger.info({
+            diagnostic: summarizeMarketAiIntentTrace({
+              stage,
+              source,
+              intent,
+              validationStatus,
+              previousIntentPresent: Boolean(previousIntent),
+              previousIntentMergeAttempted: Boolean(previousIntent && !pendingIntentForRevision),
+              pendingRevisionPresent: Boolean(pendingIntentForRevision),
+              pendingClarificationPresent: Boolean(pendingProgressiveIntent),
+            }),
+          }, "market-ai intent trace");
+        };
         // Keep a server-owned geography result available even when the
         // database-derived catalog has not been installed or is refreshing.
         // Known places such as Provence have an unambiguous physical column,
@@ -3468,6 +3495,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         if (tableName === "EXP_ARGENTINA") {
           rawIntent = enforceExportArgentinaTypeQuestionFilter(rawIntent, question);
         }
+        traceMarketIntent("post_interpreter_normalization", rawIntent);
         const sendGeographyChoice = async (
           options: BrasilImportsGeographyChoice[],
           answer: string,
@@ -3597,6 +3625,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           ? focusedPilotQuestion(rawIntent, userLang) : null;
         if (focus) rawIntent = { ...rawIntent, clarification: focus.text, missing_fields: [focus.field] };
         if (rawIntent.action === "clarify") {
+          traceMarketIntent("progressive_clarification", rawIntent, "clarify");
           if (activeArm === "focused" && pendingProgressiveIntent?.pilot_focused) {
             const limit = rawIntent.unsupported_filters?.length
               ? `${rawIntent.clarification?.trim() || "O recorte solicitado não está disponível nesta base."} ${
@@ -3823,7 +3852,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             );
         }
       }
+      traceMarketIntent("pre_validation", mergedIntent);
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
+      traceMarketIntent("validation_result", mergedIntent, validation.status);
       if (validation.status === "clarify") {
         if (activeArm === "focused" && pendingProgressiveIntent?.pilot_focused) {
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -3908,6 +3939,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ano_fim: 2026,
           };
         }
+        traceMarketIntent("validated_intent", validatedRankingIntent, validation.status);
         if (
           !confirmedMarketIntent
           && (
@@ -4004,6 +4036,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         tool_args: [],
       },
     });
+    traceMarketIntent("execution_plan", standardPreDispatchPlan.intent ?? validatedRankingIntent);
     // Guarda 2: empty state check
     // Usa a MESMA semântica das RPCs (ILIKE parcial, case-insensitive) para não
     // declarar "não encontrei" quando a diferença é só maiúscula/acentuação/formato.
