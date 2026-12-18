@@ -33,6 +33,7 @@ function mockClient(text: string): MarketAiDataReadingClient {
 describe("marketAiDataReading", () => {
   it("never calls Anthropic for non-admin users", async () => {
     const client = mockClient('{"analysis":"O Chile lidera com 34,2%."}');
+    const info = vi.fn();
     const result = await maybeAttachMarketAiDataReading({
       userId: "user-1",
       question: "Top países",
@@ -41,9 +42,14 @@ describe("marketAiDataReading", () => {
       toolReturnedData: true,
       checkIsAdmin: async () => false,
       client,
+      logger: { warn: vi.fn(), info },
     });
     expect(result).toBe(BASELINE_WITH_SUGGESTIONS);
     expect(client.messages.create).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith(
+      { reason: "admin_check_denied" },
+      "market-ai data reading skipped",
+    );
   });
 
   it("never calls Anthropic when no tool data was returned or answer is empty", async () => {

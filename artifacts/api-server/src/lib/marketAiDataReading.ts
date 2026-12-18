@@ -385,17 +385,21 @@ export async function maybeAttachMarketAiDataReading(input: {
   logger?: MarketAiDataReadingLogger;
 }): Promise<string> {
   const { userId, question, answer, lang, toolReturnedData, checkIsAdmin, logger } = input;
+  const skip = (reason: string): string => {
+    logger?.info?.({ reason }, "market-ai data reading skipped");
+    return answer;
+  };
   if (!toolReturnedData) return answer;
-  if (process.env.MARKET_AI_CLAUDE_READING_ENABLED === "false") return answer;
-  if (process.env.VITEST && !input.client) return answer;
+  if (process.env.MARKET_AI_CLAUDE_READING_ENABLED === "false") return skip("feature_disabled");
+  if (process.env.VITEST && !input.client) return skip("test_without_client");
 
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim() ?? "";
-  if (!input.client && !apiKey) return answer;
+  if (!input.client && !apiKey) return skip("anthropic_key_missing");
 
   const { body } = splitAnswerAndSuggestions(answer);
-  if (body.length < MIN_BASELINE_LENGTH || isMarketEmptyResult(body) || DATA_READING_SECTION_RE.test(answer)) {
-    return answer;
-  }
+  if (body.length < MIN_BASELINE_LENGTH) return skip("answer_too_short");
+  if (isMarketEmptyResult(body)) return skip("empty_result");
+  if (DATA_READING_SECTION_RE.test(answer)) return skip("analysis_already_present");
 
   let isAdmin = false;
   try {
@@ -404,7 +408,7 @@ export async function maybeAttachMarketAiDataReading(input: {
     logger?.warn({ err, userId }, "market-ai data reading admin check failed; skipping");
     return answer;
   }
-  if (!isAdmin) return answer;
+  if (!isAdmin) return skip("admin_check_denied");
 
   const langCode = normalizeLangCode(lang);
   const langLabel = LANGUAGE_LABEL_BY_LANG[langCode];
