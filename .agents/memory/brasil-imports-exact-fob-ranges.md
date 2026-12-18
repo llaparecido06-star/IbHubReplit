@@ -11,10 +11,13 @@ segment.
 Open bounds are valid price requests too: “até US$18,99” uses a zero lower
 bound and the requested ceiling; “acima de US$50” uses the requested floor and
 the safe upper bound. They remain row-level price filters, not segment filters.
+Project semantics treat “acima de US$ X” as an inclusive floor (≥ X), retaining
+rows priced at exactly the stated threshold.
 
 **Why:** A request such as US$50–65 falls inside part of segment E
 (US$50–69.99); filtering only by E returns rows above the requested ceiling
-and silently changes the user's analysis.
+and silently changes the user's analysis. The project owner also confirmed that
+“acima de US$40” should retain the exact US$40 boundary.
 
 **How to apply:** Preserve the interval through intent and tool dispatch,
 combine it with all other filters (such as `pais_origem=CHILE`), and use an
