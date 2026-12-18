@@ -9,6 +9,7 @@ import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { readBuscadorCatalog } from "../lib/buscadorCatalogPages.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
+import { MARKET_AI_OPENAI_MODEL } from "../lib/marketAiModels.js";
 
 // Lazy singleton — prioriza OPENAI_API_KEY direto; cai para integração Replit se ausente
 let _openai: OpenAI | null = null;
@@ -187,7 +188,7 @@ REGRAS ESTRITAS:
 
 async function extractBrandName(userQuery: string): Promise<string | null> {
   const completion = await getOpenAI().chat.completions.create({
-    model: "gpt-4o-mini",
+    model: MARKET_AI_OPENAI_MODEL,
     max_completion_tokens: 64,
     messages: [
       { role: "system", content: EXTRACT_SYSTEM_PROMPT },
@@ -1075,7 +1076,7 @@ router.post("/wine-imports/spell-correct", async (req: Request, res: Response) =
   try {
     const openai = getOpenAI();
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: MARKET_AI_OPENAI_MODEL,
       messages: [
         {
           role: "system",
