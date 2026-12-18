@@ -4036,7 +4036,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         tool_args: [],
       },
     });
-    traceMarketIntent("execution_plan", standardPreDispatchPlan.intent ?? validatedRankingIntent);
     // Guarda 2: empty state check
     // Usa a MESMA semântica das RPCs (ILIKE parcial, case-insensitive) para não
     // declarar "não encontrei" quando a diferença é só maiúscula/acentuação/formato.
