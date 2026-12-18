@@ -1,6 +1,6 @@
 // Heurísticas determinísticas que leem a pergunta e montam ou ajustam a intenção da consulta.
 import { stripAccents, GEO_NAMES } from "./marketAiGeoNormalization.js";
-import { type RawMarketQueryIntent, inferBrasilImportsExcludedOriginFilter, extractBrasilImportsDistributorNames, type ValidatedRankingIntent, extractRequestedUsdPriceRange, normalizeIntentDimensionForRpc, normalizeMarketQuestionTypos, buildValidatedToolArgs } from "./marketAiIntent.js";
+import { type RawMarketQueryIntent, inferBrasilImportsExcludedOriginFilter, extractBrasilImportsDistributorNames, type ValidatedRankingIntent, extractRequestedUsdPriceRange, normalizeBrasilImportsTypeFilterValue, normalizeIntentDimensionForRpc, normalizeMarketQuestionTypos, buildValidatedToolArgs } from "./marketAiIntent.js";
 import OpenAI from "openai";
 import { requestedCommercialDimension, requestedLabelDimension } from "./marketAiRequestedAnswer.js";
 import { DEDICATED_IMPORT_MARKET_ALIASES } from "./marketAiPrompts.js";
@@ -1046,6 +1046,61 @@ export function inferBrasilImportsPriceFilterRevisionIntent(
     follow_up: true,
     clear_filters: false,
     clear_period: false,
+  };
+}
+
+/**
+ * A complete producer ranking with a numeric price bound is executable even
+ * when the interpreter mistakes "dollars per case" for an unclear unit. Keep
+ * this narrow to explicit producer + colored-wine requests; other price
+ * questions still go through the general interpreter.
+ */
+export function inferBrasilImportsExplicitPriceProducerRankingIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const normalized = normalizeMarketQuestionTypos(question)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
+  const range = extractRequestedUsdPriceRange(question);
+  if (
+    !range
+    || /\b20\d{2}\b/.test(normalized)
+    || /\b(?:champagnes?|espumantes?)\b/.test(normalized)
+    || !/\b(?:quem|quais|top|principais|maiores|ranking|liste|listar|mostre)\b/.test(normalized)
+    || !/\bprodutores?\b/.test(normalized)
+    || !/\bvinhos?\s+(?:tintos?|brancos?|roses?)\b/.test(normalized)
+  ) return null;
+
+  const color = normalized.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
+  if (!color) return null;
+  const explicitVolumeRanking = /\b(?:por|em)\s+(?:volume|c9l|cx9l)\b|\bparticipa[cç][aã]o\s+(?:no|do)\s+volume\b/.test(normalized);
+  const rankBy = explicitVolumeRanking ? "volume" : "value";
+  const requestedLimit = normalized.match(/\btop\s*(\d{1,3})\b|\b(\d{1,3})\s+principais\s+produtores?\b/);
+  const topN = Number(requestedLimit?.[1] ?? requestedLimit?.[2] ?? 15);
+
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor"],
+    filters: [
+      { dim: "descricao_ncm", val: "VINHOS" },
+      { dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(color) },
+    ],
+    rank_by: rankBy,
+    rank_metrics: [rankBy],
+    metric: rankBy,
+    top_n: Number.isInteger(topN) && topN > 0 && topN <= 100 ? topN : 15,
+    preco_min_usd: range.min,
+    preco_max_usd: range.max,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
   };
 }
 

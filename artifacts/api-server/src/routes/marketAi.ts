@@ -94,7 +94,10 @@ import { MARKET_AI_OPENAI_MODEL } from "../lib/marketAiModels.js";
 import { brasilImportsQueryInconsistencyMsg, buildPeriodFilter, emptyResultMsg, isToolDataResult, mapDimToColumn, retailNum, toolFailureMsg, type SessionFiltros } from "../lib/marketAiQueryBasics.js";
 import { buildDedicatedCountrySystemPrompt, buildGlobalSystemPrompt, buildIdeal360SystemMessage, buildSystemPrompt, buildSystemPromptRetail, getUserLang, ideal360PartnerRecommendationUnavailableMsg, isIdeal360PartnerRecommendationQuestion, resolveUserLang } from "../lib/marketAiPrompts.js";
 import { applyBrasilImportsDefaultEvolutionPeriod, attachExplicitBrasilImportsCountryFilter, attachExplicitBrasilImportsCountryToToolArgs, buildBrasilImportsGrowthContinuationArgs, buildGlobalGrowthContinuationArgs, extractBrasilImportsFourNamedWines, extractEvolutionYearRangeFromQuestion, getBrasilImportsRollingMonths, getBrasilImportsUnsupportedPriceClarification, getMarketIntentConfirmationAction, getTemporalContinuationDimensions, inferBrasilImportsConfidentialRankingFollowUp, inferBrasilImportsCountryMetricIntent, inferBrasilImportsFourNamedBordeauxIntent, inferBrasilImportsLabelShareAfterAbsoluteRefusal, inferBrasilImportsNamedWineAbsoluteRefusal, inferBrasilImportsOversizedBordeauxRanking, inferBrasilImportsPositionEntity, inferBrasilImportsProducerAveragePriceEvolutionIntent, inferBrasilImportsRegionListingIntent, inferBrasilImportsWineRegionRankingIntent, inferPublicAggregateEvolutionMetric, isBrasilImportsAveragePriceAnnualSeriesQuestion, isBrasilImportsDenominationVolumeQuestion, isBrasilImportsDenominationYearSeriesQuestion, isBrasilImportsNamedBusinessDetailEvolutionIntent, isBrasilImportsPublicAggregateEvolutionQuestion, isBrasilImportsRollingYearQuestion, isExplicitMarketIntentConfirmationSubmission, isGlobalEvolutionQuestion, materializeBrasilImportsTemporalExecutionIntent, preservePendingCountryRegionConflict, removeCountryFiltersDerivedFromCommercialNames, removeImplicitDedicatedImportMarketOrigin, requestedRankingLimit, requiresExactAbsoluteMetrics, resolveBrasilImportsEvolutionYearArgs, resolveBrasilImportsReceiptIntent } from "../lib/marketAiQuestionIntent.js";
-import { inferBrasilImportsPriceFilterRevisionIntent } from "../lib/marketAiQuestionIntent.js";
+import {
+  inferBrasilImportsExplicitPriceProducerRankingIntent,
+  inferBrasilImportsPriceFilterRevisionIntent,
+} from "../lib/marketAiQuestionIntent.js";
 import { canDisplayAbsoluteMetricsForDimension, canDisplayAbsoluteMetricsForScope, confidentialAbsoluteMetricsMsg, containsAbsoluteNumbers, formatAnnualRankingsUnderstanding, formatBrasilImportsDistributorScope, formatBrasilImportsScopeFilter, formatCompactAbsolute, formatDirectFirstMatchResult, formatMarketEvolutionGrowthLine, formatTemporalDimensionResults } from "../lib/marketAiResultFormatting.js";
 import { maybeAttachMarketAiDataReading } from "../lib/marketAiDataReading.js";
 import { extractBareGlobalCountry, extractGlobalAvailabilityCountry, extractGlobalImporterScopeCountry, formatGlobalCountryAvailability, formatGlobalUnsupportedBusinessDimensions, getGlobalUnsupportedBusinessDimensions, queryExactSinglePublicAggregate, queryExactSinglePublicAggregateTotals, queryExactSinglePublicShare, queryGlobalCountryAvailability, queryScopedGlobalTimeSeries } from "../lib/marketAiGlobalQueries.js";
@@ -3274,6 +3277,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const argentinaExportRankingIntent = tableName === "EXP_ARGENTINA"
           ? inferArgentinaExportRankingIntent(question, previousIntent)
           : null;
+        const explicitPriceProducerRankingIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsExplicitPriceProducerRankingIntent(question)
+          : null;
         if (argentinaExportRankingIntent) {
           // A complete supported ranking is a new executable request, not an
           // answer to a poisoned progressive draft (for example, an old
@@ -3313,6 +3319,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             clear_filters: false,
             clear_period: false,
           };
+        } else if (explicitPriceProducerRankingIntent) {
+          // The price unit is explicit in ordinary language ("dollars a
+          // case"); don't turn a complete ranking into a clarification when
+          // the model fails to map it to FOB/C9L.
+          rawIntent = explicitPriceProducerRankingIntent;
         } else {
           const relationshipIntent = pendingProgressiveIntent
             ? null

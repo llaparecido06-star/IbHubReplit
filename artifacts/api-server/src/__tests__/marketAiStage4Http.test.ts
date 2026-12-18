@@ -394,6 +394,42 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(state.credits).toBe(3);
   });
 
+  it("does not ask for clarification when the model misreads an explicit price per case", async () => {
+    state.interpretedIntent = {
+      action: "clarify",
+      clarification: "A expressão preço por caixa não deixa claro o critério.",
+      confidence: 1,
+      ambiguities: ["unidade de preço"],
+      unsupported_filters: [],
+    };
+    const completionsBefore = state.completions;
+
+    const preview = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Quem são os 15 principais produtores de vinho branco com preço acima de 40 dólares a caixa?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation).toBe(true);
+    expect(preview.body.answer).toContain("Preço US$/C9L: ≥ 40");
+    const pending = state.filtros._pendingMarketIntentConfirmation as any;
+    expect(pending.intent).toMatchObject({
+      dimension: "produtor",
+      filters: [
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      rank_by: "value",
+      preco_min_usd: 40,
+      preco_max_usd: 1_000_000,
+    });
+    expect(state.completions).toBe(completionsBefore);
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+  });
+
   it("does not execute an old pending ranking after refusing an unavailable sell-out question", async () => {
     const preview = await request.post("/market-ai/chat").send({
       session_id: state.sessionId, question: "Quais são os principais distribuidores?",

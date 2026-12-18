@@ -5,7 +5,10 @@ import {
   normalizeMarketQuestionTypos,
   type ValidatedRankingIntent,
 } from "../lib/marketAiIntent.js";
-import { inferBrasilImportsPriceFilterRevisionIntent } from "../lib/marketAiQuestionIntent.js";
+import {
+  inferBrasilImportsExplicitPriceProducerRankingIntent,
+  inferBrasilImportsPriceFilterRevisionIntent,
+} from "../lib/marketAiQuestionIntent.js";
 
 const previousIntent: ValidatedRankingIntent = {
   action: "ranking",
@@ -69,6 +72,25 @@ describe("Brasil Importação price filter revisions", () => {
       preco_max_usd: 1_000_000,
       follow_up: true,
       clear_filters: false,
+    });
+  });
+
+  it("builds a complete producer ranking when a model could misread dollars per case", () => {
+    expect(inferBrasilImportsExplicitPriceProducerRankingIntent(
+      "Quem são os 15 principais produtores de vinho branco com preço acima de 40 dólares a caixa?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value"],
+      top_n: 15,
+      preco_min_usd: 40,
+      preco_max_usd: 1_000_000,
     });
   });
 
