@@ -406,7 +406,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
 
     const preview = await request.post("/market-ai/chat").send({
       session_id: state.sessionId,
-      question: "Quem são os 15 principais produtores de vinho branco com preço acima de 40 dólares a caixa?",
+      question: "Quem são os 15 principais produtores de vinho branco com preço acima de 40 dólares a caixa em 2025?",
       lang: "pt",
       filtros: state.filtros,
     });
@@ -414,6 +414,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(preview.status).toBe(200);
     expect(preview.body.pending_confirmation).toBe(true);
     expect(preview.body.answer).toContain("Preço US$/C9L: ≥ 40");
+    expect(preview.body.answer).toContain("Período: 2025");
     const pending = state.filtros._pendingMarketIntentConfirmation as any;
     expect(pending.intent).toMatchObject({
       dimension: "produtor",
@@ -421,6 +422,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
         { dim: "descricao_ncm", val: "VINHOS" },
         { dim: "tipo", val: "BRANCO" },
       ],
+      ano: 2025,
       rank_by: "value",
       preco_min_usd: 40,
       preco_max_usd: 1_000_000,

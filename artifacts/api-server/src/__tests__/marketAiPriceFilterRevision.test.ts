@@ -94,6 +94,18 @@ describe("Brasil Importação price filter revisions", () => {
     });
   });
 
+  it("preserves an explicit year in a price-per-case producer ranking", () => {
+    expect(inferBrasilImportsExplicitPriceProducerRankingIntent(
+      "Quem são os 15 principais produtores de vinho branco com preço acima de 40 dólares a caixa em 2025?",
+    )).toMatchObject({
+      dimension: "produtor",
+      ano: 2025,
+      clear_period: true,
+      preco_min_usd: 40,
+      preco_max_usd: 1_000_000,
+    });
+  });
+
   it("keeps an explicitly requested volume ranking alongside the price filter", () => {
     const revised = enforceBrasilImportsExactPriceRangeIntent({
       action: "ranking",

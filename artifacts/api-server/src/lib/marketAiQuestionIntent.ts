@@ -1065,9 +1065,12 @@ export function inferBrasilImportsExplicitPriceProducerRankingIntent(
     .trim()
     .replace(/\s+/g, " ");
   const range = extractRequestedUsdPriceRange(question);
+  const years = [...normalized.matchAll(/\b(20\d{2})\b/g)]
+    .map(match => Number(match[1]));
   if (
     !range
-    || /\b20\d{2}\b/.test(normalized)
+    || years.length > 1
+    || years.some(year => year < 2000 || year > 2100)
     || /\b(?:champagnes?|espumantes?)\b/.test(normalized)
     || !/\b(?:quem|quais|top|principais|maiores|ranking|liste|listar|mostre)\b/.test(normalized)
     || !/\bprodutores?\b/.test(normalized)
@@ -1093,6 +1096,7 @@ export function inferBrasilImportsExplicitPriceProducerRankingIntent(
     rank_metrics: [rankBy],
     metric: rankBy,
     top_n: Number.isInteger(topN) && topN > 0 && topN <= 100 ? topN : 15,
+    ...(years.length === 1 ? { ano: years[0] } : {}),
     preco_min_usd: range.min,
     preco_max_usd: range.max,
     confidence: 1,
@@ -1101,6 +1105,7 @@ export function inferBrasilImportsExplicitPriceProducerRankingIntent(
     clarification: null,
     follow_up: false,
     clear_filters: true,
+    ...(years.length === 1 ? { clear_period: true } : {}),
   };
 }
 
